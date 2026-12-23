@@ -38,9 +38,15 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
     const DownloadTask& t = m_mgr->tasks().at(index.row());
 
     const int col = index.column();
+    const bool isHls = t.type == QLatin1String("hls");
     if (role == PercentRole) {
         if (t.status == TaskStatus::Completed)
             return 100;
+        if (isHls) {
+            if (!t.hlsParts.isEmpty())
+                return qBound(0, t.hlsPartsDone * 100 / t.hlsParts.size(), 100);
+            return -1;
+        }
         if (t.size > 0)
             return static_cast<int>(qBound<qint64>(0, t.downloaded * 100 / t.size, 100));
         return -1;
@@ -53,8 +59,21 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         case ColName:
             return t.fileName;
         case ColSize:
+            if (isHls) {
+                if (t.hlsParts.isEmpty())
+                    return QStringLiteral("-");
+                return QStringLiteral("%1 / %2 段").arg(t.hlsPartsDone).arg(t.hlsParts.size());
+            }
             return Fmt::size(t.size);
         case ColProgress: {
+            if (isHls) {
+                if (t.hlsParts.isEmpty())
+                    return QString();
+                const int p = t.status == TaskStatus::Completed
+                                  ? 100
+                                  : qBound(0, t.hlsPartsDone * 100 / t.hlsParts.size(), 100);
+                return QStringLiteral("%1%").arg(p);
+            }
             if (t.status == TaskStatus::Completed)
                 return QStringLiteral("100%");
             if (t.size > 0) {

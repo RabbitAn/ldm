@@ -14,6 +14,7 @@
 #include <QUuid>
 #include <QUrl>
 
+#include "hlsrunner.h"
 #include "settings.h"
 #include "urlutils.h"
 
@@ -25,6 +26,7 @@ constexpr qint64 kMinSegmentSize = 256 * 1024; // 小于该值不再分段
 DownloadManager::DownloadManager(QObject* parent)
     : QObject(parent)
 {
+    qRegisterMetaType<QList<HlsPart>>("QList<HlsPart>");
     m_tick = new QTimer(this);
     m_tick->setInterval(500);
     connect(m_tick, &QTimer::timeout, this, &DownloadManager::onTick);
@@ -40,6 +42,10 @@ DownloadManager::~DownloadManager()
         for (NetWorker* w : r->workers) {
             w->requestAbort();
             QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
+        }
+        if (r->hls) {
+            r->hls->requestAbort();
+            QMetaObject::invokeMethod(r->hls, "abort", Qt::QueuedConnection);
         }
     }
     const auto threads = findChildren<QThread*>();
@@ -190,6 +196,11 @@ void DownloadManager::startTask(const QString& id)
     if (!t || t->status != TaskStatus::Queued)
         return;
 
+    if (t->type == QLatin1String("hls")) {
+        startHls(id);
+        return;
+    }
+
     if (t->method.compare(QLatin1String("POST"), Qt::CaseInsensitive) == 0) {
         startSingleStream(id, WorkerConfig::Post);
         return;
@@ -244,6 +255,161 @@ void DownloadManager::startTask(const QString& id)
     }
     // 不支持分段：单连接从头下载
     startSingleStream(id, WorkerConfig::FullGet);
+}
+
+QString DownloadManager::partsDirFor(const DownloadTask& t) const
+{
+    return QFileInfo(t.tempPath).absolutePath() + QLatin1Char('/') + t.id
+           + QStringLiteral(".parts");
+}
+
+void DownloadManager::startHls(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    Runner* r = m_runners.value(id);
+    if (!r) {
+        r = new Runner;
+        m_runners.insert(id, r);
+    }
+    r->pausing = false;
+    r->failing = false;
+    r->retries = 0;
+
+    t->status = TaskStatus::Probing;
+    t->statusDetail = QStringLiteral("解析 HLS…");
+    t->speed = 0;
+    emit tasksChanged();
+
+    const Settings& st = Settings::instance();
+    WorkerConfig base = baseConfig(*t);
+    HlsConfig hcfg;
+    hcfg.url = t->url;
+    hcfg.headers = base.headers;
+    hcfg.partsDir = partsDirFor(*t);
+    hcfg.outputPath = t->tempPath;
+    hcfg.description = t->description;
+    hcfg.maxConcurrency = qMin(t->connections, 8);
+    hcfg.proxyType = st.proxyType;
+    hcfg.proxyHost = st.proxyAddress;
+    hcfg.proxyPort = st.proxyPort;
+    hcfg.proxyUser = st.proxyUser;
+    hcfg.proxyPassword = st.proxyPassword;
+    if (t->bandwidthLimit > 0) {
+        r->taskLimiter.setRate(t->bandwidthLimit);
+        hcfg.limiter = &r->taskLimiter;
+    } else {
+        hcfg.limiter = &m_globalLimiter;
+    }
+    hcfg.existingParts = t->hlsParsed ? t->hlsParts : QList<HlsPart>();
+    hcfg.existingFmp4 = t->hlsFmp4;
+
+    QThread* th = new QThread(this);
+    HlsRunner* runner = new HlsRunner(hcfg);
+    runner->moveToThread(th);
+    r->hls = runner;
+    connect(th, &QThread::started, runner, &HlsRunner::start);
+    connect(runner, &HlsRunner::playlistReady, this,
+            [this, id](bool ok, const QList<HlsPart>& parts, bool fmp4, const QString& baseName,
+                       const QString& err) {
+                onHlsPlaylist(id, ok, parts, fmp4, baseName, err);
+            });
+    connect(runner, &HlsRunner::progress, this,
+            [this, id](qint64 delta) { onHlsProgress(id, delta); });
+    connect(runner, &HlsRunner::partDone, this,
+            [this, id](int index, qint64 bytes) { onHlsPartDone(id, index, bytes); });
+    connect(runner, &HlsRunner::finished, this,
+            [this, id](bool ok, const QString& err) { onHlsFinished(id, ok, err); });
+    connect(runner, &HlsRunner::finished, th, &QThread::quit);
+    connect(th, &QThread::finished, runner, &QObject::deleteLater);
+    connect(th, &QThread::finished, th, &QObject::deleteLater);
+    th->start();
+}
+
+void DownloadManager::onHlsPlaylist(const QString& id, bool ok, const QList<HlsPart>& parts,
+                                    bool fmp4, const QString& baseName, const QString& err)
+{
+    Runner* r = m_runners.value(id);
+    if (!ok) {
+        if (r)
+            r->hls = nullptr;
+        failTask(id, err.isEmpty() ? QStringLiteral("HLS 解析失败") : err);
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    DownloadTask* t = findTask(id);
+    if (!t || !r
+        || (t->status != TaskStatus::Probing && t->status != TaskStatus::Downloading)) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+
+    t->hlsParts = parts;
+    t->hlsFmp4 = fmp4;
+    t->hlsParsed = true;
+    t->hlsPlaylistUrl = t->url;
+    t->probed = true;
+    if (!t->fileNameLocked && !baseName.isEmpty()) {
+        const QString name = baseName + (fmp4 ? QStringLiteral(".mp4") : QStringLiteral(".ts"));
+        t->fileName = name;
+        t->targetPath = UrlUtils::uniquePath(QFileInfo(t->targetPath).absolutePath(), name);
+    }
+    t->status = TaskStatus::Downloading;
+    t->errorText.clear();
+    t->statusDetail = QStringLiteral("HLS %1 个分片").arg(parts.size());
+
+    const QString pdir = partsDirFor(*t);
+    int done = 0;
+    for (int i = 0; i < parts.size(); ++i) {
+        const QString seg = parts.at(i).init
+                                ? QStringLiteral("init")
+                                : QStringLiteral("seg-%1").arg(i, 5, 10, QChar('0'));
+        if (QFileInfo::exists(pdir + QLatin1Char('/') + seg + QStringLiteral(".done")))
+            ++done;
+    }
+    t->hlsPartsDone = done;
+    saveState();
+    emit tasksChanged();
+}
+
+void DownloadManager::onHlsProgress(const QString& id, qint64 delta)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    t->downloaded += delta;
+    m_dirty = true;
+}
+
+void DownloadManager::onHlsPartDone(const QString& id, int index, qint64 bytes)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || index < 0 || index >= t->hlsParts.size())
+        return;
+    t->hlsParts[index].size = bytes;
+    ++t->hlsPartsDone;
+    saveState();
+    emit progressUpdated();
+}
+
+void DownloadManager::onHlsFinished(const QString& id, bool ok, const QString& err)
+{
+    Runner* r = m_runners.value(id);
+    if (r)
+        r->hls = nullptr;
+    DownloadTask* t = findTask(id);
+    if (!t || t->status == TaskStatus::Paused || t->status == TaskStatus::Error
+        || t->status == TaskStatus::Completed) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (!ok) {
+        failTask(id, err);
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    completeTask(id);
 }
 
 void DownloadManager::startProbe(const QString& id)
@@ -683,7 +849,7 @@ void DownloadManager::failTask(const QString& id, const QString& err)
 void DownloadManager::cleanupRunnerIfIdle(const QString& id)
 {
     Runner* r = m_runners.value(id);
-    if (r && r->workers.isEmpty()) {
+    if (r && r->workers.isEmpty() && r->hls == nullptr) {
         m_runners.remove(id);
         delete r;
     }
@@ -715,6 +881,10 @@ void DownloadManager::pauseTask(const QString& id)
             w->requestAbort();
             QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
         }
+        if (r->hls) {
+            r->hls->requestAbort();
+            QMetaObject::invokeMethod(r->hls, "abort", Qt::QueuedConnection);
+        }
     }
     saveState();
     emit tasksChanged();
@@ -732,7 +902,7 @@ void DownloadManager::resumeTask(const QString& id)
     t->errorText.clear();
     t->statusDetail.clear();
     t->status = TaskStatus::Queued;
-    if (!t->resumable && t->probed) {
+    if (t->type != QLatin1String("hls") && !t->resumable && t->probed) {
         t->downloaded = 0;
         t->segments.clear();
     }
@@ -770,9 +940,15 @@ void DownloadManager::removeTask(const QString& id, bool deleteFile)
             w->requestAbort();
             QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
         }
+        if (r->hls) {
+            r->hls->requestAbort();
+            QMetaObject::invokeMethod(r->hls, "abort", Qt::QueuedConnection);
+        }
     }
     if (!t.tempPath.isEmpty())
         QFile::remove(t.tempPath);
+    if (t.type == QLatin1String("hls"))
+        QDir(partsDirFor(t)).removeRecursively();
     if (deleteFile && t.status == TaskStatus::Completed && !t.targetPath.isEmpty())
         QFile::remove(t.targetPath);
     m_tasks.removeAt(idx);

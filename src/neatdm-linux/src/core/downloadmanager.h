@@ -12,6 +12,7 @@
 #include "ratelimiter.h"
 
 class QTimer;
+class HlsRunner;
 
 // 下载管理器：任务队列、分段调度、断点续传、持久化
 class DownloadManager : public QObject
@@ -61,6 +62,7 @@ private:
         QSet<NetWorker*> workers;
         QHash<NetWorker*, WorkerInfo> info;
         RateLimiter taskLimiter;
+        HlsRunner* hls = nullptr;
         bool pausing = false;
         bool failing = false;
         int retries = 0;
@@ -68,6 +70,13 @@ private:
 
     void schedule();
     void startTask(const QString& id);
+    void startHls(const QString& id);
+    void onHlsPlaylist(const QString& id, bool ok, const QList<HlsPart>& parts, bool fmp4,
+                       const QString& baseName, const QString& err);
+    void onHlsProgress(const QString& id, qint64 delta);
+    void onHlsPartDone(const QString& id, int index, qint64 bytes);
+    void onHlsFinished(const QString& id, bool ok, const QString& err);
+    QString partsDirFor(const DownloadTask& t) const;
     void startProbe(const QString& id);
     void startSingleStream(const QString& id, WorkerConfig::Mode mode);
     void launchSegmentWorkers(const QString& id);
