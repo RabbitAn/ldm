@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -30,6 +31,21 @@ struct Segment {
     qint64 length() const { return end - start + 1; }
     qint64 remaining() const { return length() - done; }
     bool finished() const { return done >= length(); }
+};
+
+// HLS 分片：一个媒体分片或初始化段的下载信息
+struct HlsPart {
+    QString url;
+    qint64 rangeStart = -1;   // EXT-X-BYTERANGE 起始（含），-1 表示整段
+    qint64 rangeEnd = -1;     // 结束（含）
+    QString keyUri;           // 空 = 不加密；AES-128 密钥绝对地址
+    QByteArray iv;            // 16 字节；空 = 用 seq 作为 IV
+    qint64 seq = 0;           // 媒体序号
+    bool init = false;        // EXT-X-MAP 初始化段
+    qint64 size = -1;         // 完成后写入的字节数
+
+    QJsonObject toJson() const;
+    static HlsPart fromJson(const QJsonObject& o);
 };
 
 struct DownloadTask {
@@ -64,6 +80,13 @@ struct DownloadTask {
     qint64 addedTime = 0;   // Unix 秒
     bool fileNameLocked = false; // 用户指定过文件名，不再自动改名
     qint64 lastTickBytes = 0;    // 运行时统计用，不持久化
+
+    // HLS 相关
+    QList<HlsPart> hlsParts;
+    bool hlsParsed = false;       // 播放列表是否已解析
+    QString hlsPlaylistUrl;       // m3u8 绝对地址
+    bool hlsFmp4 = false;         // 是否包含 EXT-X-MAP 初始化段
+    int hlsPartsDone = 0;         // 已完成的分片数
 
     QJsonObject toJson() const;
     static DownloadTask fromJson(const QJsonObject& o);
