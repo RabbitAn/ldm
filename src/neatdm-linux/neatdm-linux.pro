@@ -9,6 +9,7 @@ INCLUDEPATH += $$PWD/src
 SOURCES += \
     src/main.cpp \
     src/core/settings.cpp \
+    src/core/autostart.cpp \
     src/core/downloadtask.cpp \
     src/core/urlutils.cpp \
     src/core/ratelimiter.cpp \
@@ -24,6 +25,7 @@ HEADERS += \
     src/core/downloadrequest.h \
     src/core/downloadtask.h \
     src/core/settings.h \
+    src/core/autostart.h \
     src/core/urlutils.h \
     src/core/ratelimiter.h \
     src/core/networker.h \

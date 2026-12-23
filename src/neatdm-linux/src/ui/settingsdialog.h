@@ -36,4 +36,5 @@ private:
     QCheckBox* m_fox = nullptr;
     QCheckBox* m_edge = nullptr;
     QCheckBox* m_tray = nullptr;
+    QCheckBox* m_autoStart = nullptr;
 };
