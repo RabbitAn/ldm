@@ -61,6 +61,24 @@ qmake .. && make -j$(nproc)
 - 任务状态：`~/.local/share/NeatDM/neatdm-linux/tasks.json`
 - 临时文件：`~/.cache/NeatDM/neatdm-linux/temp/<任务ID>.part`（默认）
 
+## 安装 / 卸载 / 开机自启
+
+```bash
+cd src/neatdm-linux
+./install.sh      # 安装（默认前缀 ~/.local，未构建时自动 qmake && make）
+./uninstall.sh    # 卸载（保留配置与下载数据）
+```
+
+`install.sh` 会安装以下文件（可用 `PREFIX`、`XDG_DATA_HOME`、`XDG_CONFIG_HOME`、`DESTDIR` 覆盖默认位置）：
+
+- 程序：`~/.local/bin/neatdm-linux`
+- 图标：`~/.local/share/icons/hicolor/scalable/apps/neatdm-linux.svg`
+- 应用菜单项：`~/.local/share/applications/neatdm-linux.desktop`
+- 开机自启项：`~/.config/autostart/neatdm-linux.desktop`（`--minimized` 启动到托盘）
+
+安装后可从应用菜单启动 “Neat Download Manager for Linux”。开机自启也可在 “设置” 对话框中通过
+“开机自动启动（最小化到托盘）” 复选框启用或关闭。`uninstall.sh` 仅删除上述四个文件，不删除配置、任务状态与下载数据。
+
 ## 与 Windows 原版的差异 / 限制
 
 - 不做视频嗅探、HLS (m3u8) 分片下载与合并（扩展的 `6:media` / `6:hls` 请求按普通下载处理）
