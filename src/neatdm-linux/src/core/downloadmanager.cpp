@@ -163,6 +163,7 @@ QString DownloadManager::addRequest(const DownloadRequest& req)
     saveState();
     emit tasksChanged();
     schedule();
+    emit taskAdded(t.id);
     return t.id;
 }
 

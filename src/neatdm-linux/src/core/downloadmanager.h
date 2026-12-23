@@ -44,6 +44,7 @@ public:
 
 signals:
     void tasksChanged();
+    void taskAdded(const QString& id);
     void progressUpdated();
     void taskFinished(const QString& id, bool ok);
 

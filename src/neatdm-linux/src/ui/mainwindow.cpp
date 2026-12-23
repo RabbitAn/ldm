@@ -154,6 +154,7 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     statusBar()->addPermanentWidget(m_lblSpeed);
 
     connect(m_mgr, &DownloadManager::tasksChanged, this, &MainWindow::onTasksChanged);
+    connect(m_mgr, &DownloadManager::taskAdded, this, &MainWindow::onTaskAdded);
     connect(m_mgr, &DownloadManager::progressUpdated, this, &MainWindow::onProgressUpdated);
     connect(m_mgr, &DownloadManager::taskFinished, this, [this](const QString& id, bool ok) {
         if (!ok)
@@ -230,6 +231,11 @@ void MainWindow::setupTray()
             }
         }
     });
+    connect(m_tray, &QSystemTrayIcon::messageClicked, this, [this]() {
+        showNormal();
+        raise();
+        activateWindow();
+    });
     m_tray->show();
 }
 
@@ -282,6 +288,19 @@ void MainWindow::onTasksChanged()
     m_model->onTasksChanged(); // 任务列表增删后重置模型，刷新表格行数
     updateActions();
     updateStatusBar();
+}
+
+void MainWindow::onTaskAdded(const QString& id)
+{
+    if (!m_tray || !QSystemTrayIcon::supportsMessages())
+        return;
+    const DownloadTask* t = m_mgr->findTask(id);
+    if (!t)
+        return;
+    QString body = t->fileName;
+    if (t->size > 0)
+        body += QStringLiteral("（%1）").arg(Fmt::size(t->size));
+    m_tray->showMessage(QStringLiteral("已添加下载"), body, makeAppIcon(), 4000);
 }
 
 void MainWindow::onProgressUpdated()
