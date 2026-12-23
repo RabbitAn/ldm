@@ -1,0 +1,8 @@
+artifacts/
+notes/
+tools/
+src/neatdm-linux/build/
+tests/tmp/
+__pycache__/
+*.pyc
+.superpowers/

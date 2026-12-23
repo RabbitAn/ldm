@@ -1,0 +1,858 @@
+#include "downloadmanager.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QThread>
+#include <QTimer>
+#include <QUuid>
+#include <QUrl>
+
+#include "settings.h"
+#include "urlutils.h"
+
+namespace {
+constexpr int kMaxRetries = 5;
+constexpr qint64 kMinSegmentSize = 256 * 1024; // 小于该值不再分段
+} // namespace
+
+DownloadManager::DownloadManager(QObject* parent)
+    : QObject(parent)
+{
+    m_tick = new QTimer(this);
+    m_tick->setInterval(500);
+    connect(m_tick, &QTimer::timeout, this, &DownloadManager::onTick);
+    m_tick->start();
+    m_globalLimiter.setRate(Settings::instance().bandwidthLimit);
+}
+
+DownloadManager::~DownloadManager()
+{
+    // 中止所有工作线程并等待其退出，避免线程仍在运行时对象被销毁
+    for (Runner* r : m_runners) {
+        r->failing = true;
+        for (NetWorker* w : r->workers) {
+            w->requestAbort();
+            QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
+        }
+    }
+    const auto threads = findChildren<QThread*>();
+    for (QThread* th : threads)
+        th->quit();
+    for (QThread* th : threads)
+        th->wait(3000);
+    qDeleteAll(m_runners);
+    m_runners.clear();
+}
+
+QString DownloadManager::stateFilePath() const
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dir);
+    return dir + QStringLiteral("/tasks.json");
+}
+
+int DownloadManager::indexOf(const QString& id) const
+{
+    for (int i = 0; i < m_tasks.size(); ++i)
+        if (m_tasks.at(i).id == id)
+            return i;
+    return -1;
+}
+
+DownloadTask* DownloadManager::findTask(const QString& id)
+{
+    const int i = indexOf(id);
+    return i >= 0 ? &m_tasks[i] : nullptr;
+}
+
+const DownloadTask* DownloadManager::findTask(const QString& id) const
+{
+    const int i = indexOf(id);
+    return i >= 0 ? &m_tasks.at(i) : nullptr;
+}
+
+void DownloadManager::loadState()
+{
+    QFile f(stateFilePath());
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    f.close();
+    if (!doc.isArray())
+        return;
+    m_tasks.clear();
+    for (const QJsonValue& v : doc.array()) {
+        DownloadTask t = DownloadTask::fromJson(v.toObject());
+        if (t.id.isEmpty() || t.url.isEmpty())
+            continue;
+        // 崩溃恢复：上次运行中未完成的任务重新排队
+        if (t.status == TaskStatus::Probing || t.status == TaskStatus::Downloading)
+            t.status = TaskStatus::Queued;
+        t.speed = 0;
+        t.lastTickBytes = t.downloaded;
+        m_tasks.append(t);
+    }
+    emit tasksChanged();
+    schedule();
+}
+
+void DownloadManager::saveState()
+{
+    QJsonArray arr;
+    for (const DownloadTask& t : m_tasks)
+        arr.append(t.toJson());
+    QSaveFile f(stateFilePath());
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(arr).toJson(QJsonDocument::Indented));
+    f.commit();
+    m_dirty = false;
+}
+
+QString DownloadManager::addRequest(const DownloadRequest& req)
+{
+    if (req.url.trimmed().isEmpty())
+        return QString();
+
+    const Settings& st = Settings::instance();
+    DownloadTask t;
+    t.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    t.url = req.url.trimmed();
+    t.method = req.method.isEmpty() ? QStringLiteral("GET") : req.method.toUpper();
+    t.postData = req.postData;
+    t.headers = req.headers;
+    t.description = req.description;
+    t.type = req.type;
+    t.origin = req.origin;
+    t.connections = qBound(1, req.connections > 0 ? req.connections : st.maxConnections, 32);
+    t.contentType = req.contentTypeHint;
+    t.contentDisposition = req.contentDispositionHint;
+    t.size = req.sizeHint > 0 ? req.sizeHint : -1;
+    t.addedTime = QDateTime::currentSecsSinceEpoch();
+
+    // 文件名：用户指定 > Content-Disposition > URL 路径；无扩展名时按 Content-Type 补
+    QString fileName;
+    if (!req.fileNameHint.trimmed().isEmpty()) {
+        fileName = UrlUtils::sanitizeFilename(req.fileNameHint.trimmed());
+        t.fileNameLocked = !fileName.isEmpty();
+    }
+    if (fileName.isEmpty()) {
+        fileName = UrlUtils::chooseFileName(t.contentDisposition, t.url, t.contentType);
+        t.fileNameLocked = false;
+    }
+    t.fileName = fileName;
+
+    QString dir = req.directory.trimmed();
+    if (dir.isEmpty())
+        dir = st.downloadDirectory;
+    QDir().mkpath(dir);
+    t.targetPath = UrlUtils::uniquePath(dir, t.fileName);
+
+    QDir().mkpath(st.tempDirectory);
+    t.tempPath = QDir(st.tempDirectory).filePath(t.id + QStringLiteral(".part"));
+
+    t.status = TaskStatus::Queued;
+    m_tasks.append(t);
+    saveState();
+    emit tasksChanged();
+    schedule();
+    return t.id;
+}
+
+void DownloadManager::schedule()
+{
+    int active = 0;
+    for (const DownloadTask& t : m_tasks) {
+        if (t.status == TaskStatus::Probing || t.status == TaskStatus::Downloading)
+            ++active;
+    }
+    const int maxActive = qMax(1, Settings::instance().connectionsAtOnce);
+    for (int i = 0; i < m_tasks.size() && active < maxActive; ++i) {
+        if (m_tasks[i].status == TaskStatus::Queued) {
+            const QString id = m_tasks[i].id;
+            startTask(id);
+            ++active;
+        }
+    }
+}
+
+void DownloadManager::startTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->status != TaskStatus::Queued)
+        return;
+
+    if (t->method.compare(QLatin1String("POST"), Qt::CaseInsensitive) == 0) {
+        startSingleStream(id, WorkerConfig::Post);
+        return;
+    }
+    if (!t->probed) {
+        startProbe(id);
+        return;
+    }
+    if (t->resumable && t->size > 0) {
+        // 断点续传：校验分段与临时文件
+        bool valid = !t->segments.isEmpty();
+        if (valid) {
+            qint64 total = 0;
+            for (const Segment& s : t->segments)
+                total += s.length();
+            if (total != t->size)
+                valid = false;
+        }
+        QFileInfo fi(t->tempPath);
+        if (!fi.exists() || fi.size() != t->size) {
+            // 临时文件丢失：重置进度并重建
+            for (Segment& s : t->segments)
+                s.done = 0;
+            t->downloaded = 0;
+            QDir().mkpath(Settings::instance().tempDirectory);
+            QFile f(t->tempPath);
+            if (f.open(QIODevice::WriteOnly)) {
+                f.resize(t->size);
+                f.close();
+            }
+        }
+        if (!valid) {
+            // 分段信息损坏：重新探测重建
+            t->probed = false;
+            startProbe(id);
+            return;
+        }
+        t->status = TaskStatus::Downloading;
+        t->errorText.clear();
+        t->statusDetail = QStringLiteral("%1 个分段").arg(t->segments.size());
+        Runner* r = m_runners.value(id);
+        if (!r) {
+            r = new Runner;
+            m_runners.insert(id, r);
+        }
+        r->pausing = false;
+        r->failing = false;
+        r->retries = 0;
+        launchSegmentWorkers(id);
+        emit tasksChanged();
+        return;
+    }
+    // 不支持分段：单连接从头下载
+    startSingleStream(id, WorkerConfig::FullGet);
+}
+
+void DownloadManager::startProbe(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    Runner* r = m_runners.value(id);
+    if (!r) {
+        r = new Runner;
+        m_runners.insert(id, r);
+    }
+    t->status = TaskStatus::Probing;
+    t->statusDetail = QStringLiteral("获取信息…");
+    t->speed = 0;
+    WorkerConfig cfg = baseConfig(*t);
+    cfg.mode = WorkerConfig::Probe;
+    launchWorker(id, r, cfg, -1, true, false);
+    emit tasksChanged();
+}
+
+void DownloadManager::startSingleStream(const QString& id, WorkerConfig::Mode mode)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    Runner* r = m_runners.value(id);
+    if (!r) {
+        r = new Runner;
+        m_runners.insert(id, r);
+    }
+    r->pausing = false;
+    r->failing = false;
+
+    QDir().mkpath(Settings::instance().tempDirectory);
+    QFile f(t->tempPath);
+    if (f.open(QIODevice::WriteOnly)) {
+        f.resize(0);
+        f.close();
+    }
+    t->downloaded = 0;
+    t->segments.clear();
+    t->status = TaskStatus::Downloading;
+    t->speed = 0;
+    t->errorText.clear();
+    t->statusDetail = QStringLiteral("单连接");
+    t->lastTickBytes = 0;
+
+    WorkerConfig cfg = baseConfig(*t);
+    cfg.mode = mode;
+    cfg.writeOffset = 0;
+    cfg.expectedBytes = t->size >= 0 ? t->size : -1;
+    if (t->bandwidthLimit > 0) {
+        r->taskLimiter.setRate(t->bandwidthLimit);
+        cfg.limiter = &r->taskLimiter;
+    } else {
+        cfg.limiter = &m_globalLimiter;
+    }
+    launchWorker(id, r, cfg, -1, false, true);
+    emit tasksChanged();
+}
+
+void DownloadManager::launchSegmentWorkers(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    Runner* r = m_runners.value(id);
+    if (!r) {
+        r = new Runner;
+        m_runners.insert(id, r);
+    }
+    if (t->bandwidthLimit > 0)
+        r->taskLimiter.setRate(t->bandwidthLimit);
+
+    for (int i = 0; i < t->segments.size(); ++i) {
+        const Segment& s = t->segments.at(i);
+        if (s.finished())
+            continue;
+        WorkerConfig cfg = baseConfig(*t);
+        cfg.mode = WorkerConfig::RangeGet;
+        cfg.rangeStart = s.start + s.done;
+        cfg.rangeEnd = s.end;
+        cfg.writeOffset = s.start + s.done;
+        cfg.expectedBytes = s.remaining();
+        cfg.limiter = t->bandwidthLimit > 0 ? &r->taskLimiter : &m_globalLimiter;
+        launchWorker(id, r, cfg, i, false, false);
+    }
+    if (r->workers.isEmpty())
+        completeTask(id);
+}
+
+WorkerConfig DownloadManager::baseConfig(const DownloadTask& t) const
+{
+    const Settings& st = Settings::instance();
+    WorkerConfig cfg;
+    cfg.url = t.finalUrl.isEmpty() ? t.url : t.finalUrl;
+    cfg.method = t.method;
+    cfg.postData = t.postData;
+    cfg.headers = t.headers;
+    cfg.filePath = t.tempPath;
+
+    bool hasUA = false;
+    for (const auto& h : cfg.headers) {
+        if (h.first.compare(QLatin1String("User-Agent"), Qt::CaseInsensitive) == 0)
+            hasUA = true;
+    }
+    if (!hasUA && st.useUAgent && !st.defaultAgent.isEmpty())
+        cfg.headers.append({QStringLiteral("User-Agent"), st.defaultAgent});
+
+    cfg.proxyType = st.proxyType;
+    cfg.proxyHost = st.proxyAddress;
+    cfg.proxyPort = st.proxyPort;
+    cfg.proxyUser = st.proxyUser;
+    cfg.proxyPassword = st.proxyPassword;
+    return cfg;
+}
+
+void DownloadManager::launchWorker(const QString& id, Runner* r, const WorkerConfig& cfg,
+                                   int segIndex, bool isProbe, bool isSingle)
+{
+    QThread* th = new QThread(this);
+    NetWorker* w = new NetWorker(cfg);
+    w->moveToThread(th);
+    r->workers.insert(w);
+    WorkerInfo wi;
+    wi.segIndex = segIndex;
+    wi.probe = isProbe;
+    wi.single = isSingle;
+    r->info.insert(w, wi);
+
+    connect(th, &QThread::started, w, &NetWorker::start);
+    if (isProbe) {
+        connect(w, &NetWorker::probeDone, this,
+                [this, id, w](bool ok, qint64 size, bool resumable, const QString& ct,
+                              const QString& cd, const QString& finalUrl, const QString& err) {
+                    onProbeDone(id, w, ok, size, resumable, ct, cd, finalUrl, err);
+                });
+        connect(w, &NetWorker::probeDone, th, &QThread::quit);
+    } else {
+        connect(w, &NetWorker::progress, this,
+                [this, id, segIndex, isSingle](qint64 n) {
+                    onWorkerProgress(id, segIndex, isSingle, n);
+                });
+        connect(w, &NetWorker::done, this,
+                [this, id, w, segIndex, isSingle](bool ok, bool aborted, const QString& err) {
+                    onWorkerDone(id, w, segIndex, isSingle, ok, aborted, err);
+                });
+        connect(w, &NetWorker::done, th, &QThread::quit);
+    }
+    connect(th, &QThread::finished, w, &QObject::deleteLater);
+    connect(th, &QThread::finished, th, &QObject::deleteLater);
+    th->start();
+}
+
+void DownloadManager::onProbeDone(const QString& id, NetWorker* w, bool ok, qint64 size,
+                                  bool resumable, const QString& ct, const QString& cd,
+                                  const QString& finalUrl, const QString& err)
+{
+    Runner* r = m_runners.value(id);
+    if (r) {
+        r->workers.remove(w);
+        r->info.remove(w);
+    }
+    DownloadTask* t = findTask(id);
+    if (!t || !r || t->status != TaskStatus::Probing) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (!ok) {
+        failTask(id, err.isEmpty() ? QStringLiteral("探测失败") : err);
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+
+    t->probed = true;
+    t->finalUrl = finalUrl.isEmpty() ? t->url : finalUrl;
+    t->size = size;
+    t->resumable = resumable;
+    if (!ct.isEmpty())
+        t->contentType = ct;
+    if (!cd.isEmpty())
+        t->contentDisposition = cd;
+
+    // 用探测结果修正文件名（用户指定的不改）
+    if (!t->fileNameLocked) {
+        const QString dir = QFileInfo(t->targetPath).absolutePath();
+        const QString name = UrlUtils::chooseFileName(t->contentDisposition, t->finalUrl,
+                                                      t->contentType);
+        if (name != t->fileName) {
+            t->fileName = name;
+            t->targetPath = UrlUtils::uniquePath(dir, name);
+        }
+    }
+
+    if (t->size == 0) {
+        QDir().mkpath(QFileInfo(t->targetPath).absolutePath());
+        QFile f(t->targetPath);
+        if (f.open(QIODevice::WriteOnly))
+            f.close();
+        t->status = TaskStatus::Completed;
+        t->downloaded = 0;
+        t->statusDetail = QStringLiteral("已完成");
+        saveState();
+        emit tasksChanged();
+        emit taskFinished(id, true);
+        cleanupRunnerIfIdle(id);
+        schedule();
+        return;
+    }
+
+    if (t->resumable && t->size > 0) {
+        int n = t->connections;
+        if (t->size < kMinSegmentSize)
+            n = 1;
+        else
+            n = qMin(n, static_cast<int>(qMax<qint64>(1, t->size / kMinSegmentSize)));
+        n = qMax(1, qMin(n, 32));
+
+        t->segments.clear();
+        const qint64 base = t->size / n;
+        for (int i = 0; i < n; ++i) {
+            Segment s;
+            s.start = i * base;
+            s.end = (i == n - 1) ? t->size - 1 : (i + 1) * base - 1;
+            s.done = 0;
+            t->segments.append(s);
+        }
+        t->downloaded = 0;
+        t->lastTickBytes = 0;
+
+        QDir().mkpath(Settings::instance().tempDirectory);
+        QFile f(t->tempPath);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.resize(t->size);
+            f.close();
+        }
+        t->status = TaskStatus::Downloading;
+        t->errorText.clear();
+        t->statusDetail = QStringLiteral("%1 个分段").arg(n);
+        launchSegmentWorkers(id);
+        emit tasksChanged();
+    } else {
+        startSingleStream(id, WorkerConfig::FullGet);
+    }
+}
+
+void DownloadManager::onWorkerProgress(const QString& id, int segIndex, bool single, qint64 bytes)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    if (single) {
+        t->downloaded += bytes;
+    } else if (segIndex >= 0 && segIndex < t->segments.size()) {
+        t->segments[segIndex].done += bytes;
+        t->downloaded += bytes;
+    }
+    m_dirty = true;
+}
+
+void DownloadManager::onWorkerDone(const QString& id, NetWorker* w, int segIndex, bool single,
+                                   bool ok, bool aborted, const QString& err)
+{
+    Runner* r = m_runners.value(id);
+    if (r) {
+        r->workers.remove(w);
+        r->info.remove(w);
+    }
+    DownloadTask* t = findTask(id);
+    if (!t) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (t->status == TaskStatus::Paused || (r && r->pausing)) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (t->status == TaskStatus::Completed) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (r && r->failing) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (aborted) {
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+    if (!ok) {
+        if (!r) {
+            failTask(id, err);
+            return;
+        }
+        ++r->retries;
+        if (r->retries <= kMaxRetries) {
+            QTimer::singleShot(1000, this, [this, id, segIndex, single]() {
+                retryLater(id, segIndex, single);
+            });
+            return;
+        }
+        failTask(id, err);
+        cleanupRunnerIfIdle(id);
+        return;
+    }
+
+    if (r)
+        r->retries = 0;
+
+    if (single) {
+        completeTask(id);
+        return;
+    }
+    bool all = true;
+    for (const Segment& s : t->segments) {
+        if (!s.finished()) {
+            all = false;
+            break;
+        }
+    }
+    if (all)
+        completeTask(id);
+    else
+        cleanupRunnerIfIdle(id);
+}
+
+void DownloadManager::retryLater(const QString& id, int segIndex, bool single)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->status != TaskStatus::Downloading)
+        return;
+    Runner* r = m_runners.value(id);
+    if (!r) {
+        r = new Runner;
+        m_runners.insert(id, r);
+    }
+    if (single) {
+        const WorkerConfig::Mode mode =
+            t->method.compare(QLatin1String("POST"), Qt::CaseInsensitive) == 0
+                ? WorkerConfig::Post
+                : WorkerConfig::FullGet;
+        startSingleStream(id, mode);
+        return;
+    }
+    if (segIndex < 0 || segIndex >= t->segments.size())
+        return;
+    const Segment s = t->segments.at(segIndex);
+    if (s.finished()) {
+        bool all = true;
+        for (const Segment& x : t->segments) {
+            if (!x.finished()) {
+                all = false;
+                break;
+            }
+        }
+        if (all)
+            completeTask(id);
+        return;
+    }
+    WorkerConfig cfg = baseConfig(*t);
+    cfg.mode = WorkerConfig::RangeGet;
+    cfg.rangeStart = s.start + s.done;
+    cfg.rangeEnd = s.end;
+    cfg.writeOffset = s.start + s.done;
+    cfg.expectedBytes = s.remaining();
+    if (t->bandwidthLimit > 0) {
+        r->taskLimiter.setRate(t->bandwidthLimit);
+        cfg.limiter = &r->taskLimiter;
+    } else {
+        cfg.limiter = &m_globalLimiter;
+    }
+    launchWorker(id, r, cfg, segIndex, false, false);
+}
+
+void DownloadManager::completeTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->status == TaskStatus::Completed)
+        return; // 多个 worker 的 done 信号可能先后触发，避免重复完成
+    if (t->size < 0 || t->segments.isEmpty())
+        t->size = t->downloaded; // 单连接下载以实际收到字节数为准
+
+    QString target = t->targetPath;
+    if (QFile::exists(target)) {
+        target = UrlUtils::uniquePath(QFileInfo(target).absolutePath(), QFileInfo(target).fileName());
+        t->targetPath = target;
+    }
+    bool moved = QFile::rename(t->tempPath, target);
+    if (!moved) {
+        if (QFile::copy(t->tempPath, target)) {
+            QFile::remove(t->tempPath);
+            moved = true;
+        }
+    }
+    if (!moved) {
+        failTask(id, QStringLiteral("无法将文件移动到目标位置：%1").arg(target));
+        return;
+    }
+
+    t->status = TaskStatus::Completed;
+    t->speed = 0;
+    t->errorText.clear();
+    t->statusDetail = QStringLiteral("已完成");
+    if (t->size >= 0)
+        t->downloaded = t->size;
+    saveState();
+    emit tasksChanged();
+    emit taskFinished(id, true);
+    cleanupRunnerIfIdle(id);
+    schedule();
+}
+
+void DownloadManager::failTask(const QString& id, const QString& err)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->status == TaskStatus::Completed)
+        return;
+    t->status = TaskStatus::Error;
+    t->errorText = err;
+    t->speed = 0;
+    t->statusDetail = err;
+    Runner* r = m_runners.value(id);
+    if (r) {
+        r->failing = true;
+        for (NetWorker* w : r->workers) {
+            w->requestAbort();
+            QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
+        }
+    }
+    saveState();
+    emit tasksChanged();
+    emit taskFinished(id, false);
+    schedule();
+}
+
+void DownloadManager::cleanupRunnerIfIdle(const QString& id)
+{
+    Runner* r = m_runners.value(id);
+    if (r && r->workers.isEmpty()) {
+        m_runners.remove(id);
+        delete r;
+    }
+}
+
+void DownloadManager::pauseTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    if (t->status == TaskStatus::Completed || t->status == TaskStatus::Error)
+        return;
+    if (t->status == TaskStatus::Queued || t->status == TaskStatus::Paused) {
+        if (t->status == TaskStatus::Queued) {
+            t->status = TaskStatus::Paused;
+            t->statusDetail = QStringLiteral("已暂停");
+            saveState();
+            emit tasksChanged();
+        }
+        return;
+    }
+    t->status = TaskStatus::Paused;
+    t->speed = 0;
+    t->statusDetail = QStringLiteral("已暂停");
+    Runner* r = m_runners.value(id);
+    if (r) {
+        r->pausing = true;
+        for (NetWorker* w : r->workers) {
+            w->requestAbort();
+            QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
+        }
+    }
+    saveState();
+    emit tasksChanged();
+    cleanupRunnerIfIdle(id);
+    schedule();
+}
+
+void DownloadManager::resumeTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    if (t->status != TaskStatus::Paused && t->status != TaskStatus::Error)
+        return;
+    t->errorText.clear();
+    t->statusDetail.clear();
+    t->status = TaskStatus::Queued;
+    if (!t->resumable && t->probed) {
+        t->downloaded = 0;
+        t->segments.clear();
+    }
+    if (t->status == TaskStatus::Queued && t->method.compare(QLatin1String("POST"), Qt::CaseInsensitive) == 0) {
+        t->downloaded = 0;
+    }
+    saveState();
+    emit tasksChanged();
+    schedule();
+}
+
+void DownloadManager::restartTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    if (t->status == TaskStatus::Downloading || t->status == TaskStatus::Probing)
+        return;
+    if (t->status == TaskStatus::Error || t->status == TaskStatus::Paused) {
+        resumeTask(id);
+        return;
+    }
+}
+
+void DownloadManager::removeTask(const QString& id, bool deleteFile)
+{
+    const int idx = indexOf(id);
+    if (idx < 0)
+        return;
+    const DownloadTask t = m_tasks.at(idx);
+    Runner* r = m_runners.value(id);
+    if (r) {
+        r->failing = true;
+        for (NetWorker* w : r->workers) {
+            w->requestAbort();
+            QMetaObject::invokeMethod(w, "abort", Qt::QueuedConnection);
+        }
+    }
+    if (!t.tempPath.isEmpty())
+        QFile::remove(t.tempPath);
+    if (deleteFile && t.status == TaskStatus::Completed && !t.targetPath.isEmpty())
+        QFile::remove(t.targetPath);
+    m_tasks.removeAt(idx);
+    saveState();
+    emit tasksChanged();
+    cleanupRunnerIfIdle(id);
+    schedule();
+}
+
+qint64 DownloadManager::totalSpeed() const
+{
+    qint64 sum = 0;
+    for (const DownloadTask& t : m_tasks)
+        sum += t.speed;
+    return sum;
+}
+
+int DownloadManager::activeCount() const
+{
+    int n = 0;
+    for (const DownloadTask& t : m_tasks) {
+        if (t.status == TaskStatus::Probing || t.status == TaskStatus::Downloading)
+            ++n;
+    }
+    return n;
+}
+
+bool DownloadManager::hasActiveBrowserTasks() const
+{
+    for (const DownloadTask& t : m_tasks) {
+        if (t.origin == QLatin1String("browser")
+            && (t.status == TaskStatus::Queued || t.status == TaskStatus::Probing
+                || t.status == TaskStatus::Downloading))
+            return true;
+    }
+    return false;
+}
+
+bool DownloadManager::hasPendingWork() const
+{
+    for (const DownloadTask& t : m_tasks) {
+        if (t.status == TaskStatus::Queued || t.status == TaskStatus::Probing
+            || t.status == TaskStatus::Downloading)
+            return true;
+    }
+    return false;
+}
+
+void DownloadManager::onSettingsChanged()
+{
+    const Settings& st = Settings::instance();
+    m_globalLimiter.setRate(st.bandwidthLimit);
+    schedule();
+}
+
+void DownloadManager::onTick()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_lastTickMs == 0) {
+        m_lastTickMs = now;
+        for (DownloadTask& t : m_tasks)
+            t.lastTickBytes = t.downloaded;
+        return;
+    }
+    const qint64 dt = now - m_lastTickMs;
+    if (dt <= 0)
+        return;
+    m_lastTickMs = now;
+
+    bool anyActive = false;
+    for (DownloadTask& t : m_tasks) {
+        if (t.status == TaskStatus::Downloading) {
+            anyActive = true;
+            const qint64 diff = t.downloaded - t.lastTickBytes;
+            t.speed = qMax<qint64>(0, diff * 1000 / dt);
+        } else {
+            t.speed = 0;
+        }
+        t.lastTickBytes = t.downloaded;
+    }
+    emit progressUpdated();
+    if (anyActive && m_dirty)
+        saveState();
+}

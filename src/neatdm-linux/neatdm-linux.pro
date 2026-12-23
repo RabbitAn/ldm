@@ -1,0 +1,37 @@
+QT += core gui widgets network
+CONFIG += c++17
+TARGET = neatdm-linux
+TEMPLATE = app
+DESTDIR = $$PWD/build
+
+INCLUDEPATH += $$PWD/src
+
+SOURCES += \
+    src/main.cpp \
+    src/core/settings.cpp \
+    src/core/downloadtask.cpp \
+    src/core/urlutils.cpp \
+    src/core/ratelimiter.cpp \
+    src/core/networker.cpp \
+    src/core/downloadmanager.cpp \
+    src/ext/websocketserver.cpp \
+    src/ui/downloadmodel.cpp \
+    src/ui/mainwindow.cpp \
+    src/ui/adddialog.cpp \
+    src/ui/settingsdialog.cpp
+
+HEADERS += \
+    src/core/downloadrequest.h \
+    src/core/downloadtask.h \
+    src/core/settings.h \
+    src/core/urlutils.h \
+    src/core/ratelimiter.h \
+    src/core/networker.h \
+    src/core/downloadmanager.h \
+    src/ext/websocketserver.h \
+    src/ui/downloadmodel.h \
+    src/ui/mainwindow.h \
+    src/ui/adddialog.h \
+    src/ui/settingsdialog.h
+
+QMAKE_CXXFLAGS += -Wall -Wextra

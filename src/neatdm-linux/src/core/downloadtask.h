@@ -1,0 +1,70 @@
+#pragma once
+
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QPair>
+#include <QString>
+
+// 下载任务状态
+enum class TaskStatus {
+    Queued,      // 排队中
+    Probing,     // 探测中（获取大小/是否支持分段/文件名）
+    Downloading, // 下载中
+    Paused,      // 已暂停
+    Completed,   // 已完成
+    Error        // 出错
+};
+
+QString statusText(TaskStatus s);
+QString statusKey(TaskStatus s);
+TaskStatus statusFromKey(const QString& k);
+
+// 一个分段：文件偏移 [start, end]（闭区间），已写入 done 字节
+struct Segment {
+    qint64 start = 0;
+    qint64 end = 0;
+    qint64 done = 0;
+
+    qint64 length() const { return end - start + 1; }
+    qint64 remaining() const { return length() - done; }
+    bool finished() const { return done >= length(); }
+};
+
+struct DownloadTask {
+    QString id;
+    QString url;
+    QString finalUrl;
+    QString method = QStringLiteral("GET");
+    QByteArray postData;
+    QList<QPair<QString, QString>> headers;
+    QString description;
+    QString type = QStringLiteral("normal");
+    QString origin = QStringLiteral("user");
+
+    QString fileName;      // 文件名（不含目录）
+    QString targetPath;    // 最终完整路径
+    QString tempPath;      // 临时 .part 文件路径
+
+    qint64 size = -1;      // 总大小，-1 未知
+    QString contentType;
+    QString contentDisposition;
+    bool resumable = false; // 是否支持分段/断点续传
+    bool probed = false;    // 是否已经完成过一次探测
+    int connections = 8;    // 本任务连接数
+    qint64 bandwidthLimit = 0; // 单任务限速（字节/秒），0 = 使用全局
+
+    TaskStatus status = TaskStatus::Queued;
+    QList<Segment> segments;
+    qint64 downloaded = 0;  // 已写入的总字节数
+    qint64 speed = 0;       // 字节/秒（运行时计算）
+    QString errorText;
+    QString statusDetail;   // 例如 "8 个分段"
+    qint64 addedTime = 0;   // Unix 秒
+    bool fileNameLocked = false; // 用户指定过文件名，不再自动改名
+    qint64 lastTickBytes = 0;    // 运行时统计用，不持久化
+
+    QJsonObject toJson() const;
+    static DownloadTask fromJson(const QJsonObject& o);
+};

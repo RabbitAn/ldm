@@ -1,0 +1,94 @@
+#pragma once
+
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QSet>
+#include <QString>
+
+#include "downloadrequest.h"
+#include "downloadtask.h"
+#include "networker.h"
+#include "ratelimiter.h"
+
+class QTimer;
+
+// 下载管理器：任务队列、分段调度、断点续传、持久化
+class DownloadManager : public QObject
+{
+    Q_OBJECT
+public:
+    explicit DownloadManager(QObject* parent = nullptr);
+    ~DownloadManager() override;
+
+    void loadState();
+    void saveState();
+
+    QString addRequest(const DownloadRequest& req);
+    void pauseTask(const QString& id);
+    void resumeTask(const QString& id);
+    void removeTask(const QString& id, bool deleteFile);
+    void restartTask(const QString& id); // 出错后重试
+
+    const QList<DownloadTask>& tasks() const { return m_tasks; }
+    DownloadTask* findTask(const QString& id);
+    const DownloadTask* findTask(const QString& id) const;
+    int indexOf(const QString& id) const;
+
+    qint64 totalSpeed() const;
+    int activeCount() const;
+    bool hasActiveBrowserTasks() const;
+    bool hasPendingWork() const; // 是否还有排队/进行中的任务
+
+    void onSettingsChanged();
+
+signals:
+    void tasksChanged();
+    void progressUpdated();
+    void taskFinished(const QString& id, bool ok);
+
+private slots:
+    void onTick();
+
+private:
+    struct WorkerInfo {
+        int segIndex = -1;
+        bool probe = false;
+        bool single = false;
+    };
+    struct Runner {
+        QSet<NetWorker*> workers;
+        QHash<NetWorker*, WorkerInfo> info;
+        RateLimiter taskLimiter;
+        bool pausing = false;
+        bool failing = false;
+        int retries = 0;
+    };
+
+    void schedule();
+    void startTask(const QString& id);
+    void startProbe(const QString& id);
+    void startSingleStream(const QString& id, WorkerConfig::Mode mode);
+    void launchSegmentWorkers(const QString& id);
+    void launchWorker(const QString& id, Runner* r, const WorkerConfig& cfg,
+                      int segIndex, bool isProbe, bool isSingle);
+    void onProbeDone(const QString& id, NetWorker* w, bool ok, qint64 size, bool resumable,
+                     const QString& ct, const QString& cd, const QString& finalUrl,
+                     const QString& err);
+    void onWorkerProgress(const QString& id, int segIndex, bool single, qint64 bytes);
+    void onWorkerDone(const QString& id, NetWorker* w, int segIndex, bool single,
+                      bool ok, bool aborted, const QString& err);
+    void completeTask(const QString& id);
+    void failTask(const QString& id, const QString& err);
+    void cleanupRunnerIfIdle(const QString& id);
+    void retryLater(const QString& id, int segIndex, bool single);
+    WorkerConfig baseConfig(const DownloadTask& t) const;
+    QString stateFilePath() const;
+
+    QList<DownloadTask> m_tasks;
+    QHash<QString, Runner*> m_runners;
+    RateLimiter m_globalLimiter;
+    QTimer* m_tick = nullptr;
+    qint64 m_lastTickMs = 0;
+    bool m_dirty = false;
+};
