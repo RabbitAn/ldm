@@ -10,12 +10,14 @@
   /echo                        回显请求信息（method/headers/body）
   /headers/<name>?size=N       返回确定性内容，同时记录请求头到日志
   /big/<name>?size=N           支持 Range；同 /file
+  /hls/<name>                  HLS 测试播放列表与分片（plain/master/crlf/aes/byrange/fmp4/slow/flaky/badseg）
 日志：每个请求打印一行 "METHOD PATH RANGE HEADER..."
 """
 import argparse
 import base64
 import hashlib
 import json
+import re
 import sys
 import threading
 import time
@@ -42,6 +44,185 @@ def content_sha256(size: int, seed: int = 0) -> str:
     return hashlib.sha256(make_content(size, seed)).hexdigest()
 
 
+# ---------------- HLS 测试数据 ----------------
+HLS_KEY = bytes(range(16))
+HLS_KEY_HEX = HLS_KEY.hex()
+HLS_AES_IV1_HEX = "0f0e0d0c0b0a09080706050403020100"
+HLS_FLAKY_COUNTS = {}
+
+# 分片前缀 -> (大小, 起始 seed)
+HLS_SEGMENT_SPECS = {
+    "plain": (60000, 100),
+    "low": (40000, 300),
+    "high": (40000, 200),
+    "crlf": (30000, 900),
+    "aes": (30000, 400),
+    "fmp4": (40000, 610),
+    "slow": (150000, 700),
+    "flaky": (30000, 800),
+    "bad": (30000, 820),
+}
+
+
+def _aes_encrypt(data: bytes, iv_hex: str) -> bytes:
+    import subprocess
+    p = subprocess.run(["openssl", "enc", "-aes-128-cbc", "-K", HLS_KEY_HEX, "-iv", iv_hex],
+                       input=data, capture_output=True, check=True)
+    return p.stdout
+
+
+def hls_plain_expected() -> bytes:
+    return b"".join(make_content(60000, 100 + i) for i in range(4))
+
+
+def hls_master_expected() -> bytes:
+    return b"".join(make_content(40000, 200 + i) for i in range(2))
+
+
+def hls_crlf_expected() -> bytes:
+    return b"".join(make_content(30000, 900 + i) for i in range(2))
+
+
+def hls_aes_expected() -> bytes:
+    # 下载端解密后的明文拼接结果
+    return b"".join(make_content(30000, 400 + i) for i in range(3))
+
+
+def hls_byrange_expected() -> bytes:
+    return make_content(90000, 500)
+
+
+def hls_fmp4_expected() -> bytes:
+    return make_content(1024, 600) + b"".join(make_content(40000, 610 + i) for i in range(2))
+
+
+def hls_slow_expected() -> bytes:
+    return b"".join(make_content(150000, 700 + i) for i in range(6))
+
+
+def hls_flaky_expected() -> bytes:
+    return b"".join(make_content(30000, 800 + i) for i in range(2))
+
+
+def _hls_text(lines, crlf=False) -> bytes:
+    return ("\r\n".join(lines) + "\r\n" if crlf else "\n".join(lines) + "\n").encode("utf-8")
+
+
+def _build_hls_playlists():
+    p = {}
+
+    lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10",
+             "#EXT-X-MEDIA-SEQUENCE:0"]
+    for i in range(4):
+        lines += ["#EXTINF:10.0,", f"plain-{i}.ts"]
+    lines.append("#EXT-X-ENDLIST")
+    p["plain.m3u8"] = _hls_text(lines)
+
+    p["master.m3u8"] = _hls_text([
+        "#EXTM3U",
+        "#EXT-X-STREAM-INF:BANDWIDTH=500000",
+        "low.m3u8",
+        "#EXT-X-STREAM-INF:BANDWIDTH=2000000",
+        "high.m3u8",
+    ])
+    for variant in ("low", "high"):
+        lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10",
+                 "#EXT-X-MEDIA-SEQUENCE:0"]
+        for i in range(2):
+            lines += ["#EXTINF:10.0,", f"{variant}-{i}.ts"]
+        lines.append("#EXT-X-ENDLIST")
+        p[f"{variant}.m3u8"] = _hls_text(lines)
+
+    # UTF-8 BOM、CRLF、注释、未知标签与空行
+    p["crlf.m3u8"] = b"\xef\xbb\xbf" + _hls_text([
+        "#EXTM3U",
+        "#EXT-X-VERSION:3",
+        "#EXT-X-TARGETDURATION:10",
+        "# comment",
+        "#EXT-X-PROGRAM-DATE-TIME:2026-01-01T00:00:00Z",
+        "#EXT-X-MEDIA-SEQUENCE:0",
+        "#EXTINF:10.0,",
+        "crlf-0.ts",
+        "",
+        "#EXTINF:10.0,",
+        "crlf-1.ts",
+        "#EXT-X-ENDLIST",
+    ], crlf=True)
+
+    p["aes.m3u8"] = _hls_text([
+        "#EXTM3U",
+        "#EXT-X-VERSION:3",
+        "#EXT-X-TARGETDURATION:10",
+        "#EXT-X-MEDIA-SEQUENCE:5",
+        f'#EXT-X-KEY:METHOD=AES-128,URI="key.bin",IV=0x{HLS_AES_IV1_HEX}',
+        "#EXTINF:10.0,",
+        "aes-0.ts",
+        "#EXTINF:10.0,",
+        "aes-1.ts",
+        '#EXT-X-KEY:URI="key.bin",METHOD=AES-128',
+        "#EXTINF:10.0,",
+        "aes-2.ts",
+        "#EXT-X-ENDLIST",
+    ])
+
+    p["byrange.m3u8"] = _hls_text([
+        "#EXTM3U",
+        "#EXT-X-VERSION:4",
+        "#EXT-X-TARGETDURATION:10",
+        "#EXT-X-MEDIA-SEQUENCE:0",
+        "#EXTINF:10.0,",
+        "#EXT-X-BYTERANGE:30000@0",
+        "all.ts",
+        "#EXTINF:10.0,",
+        "#EXT-X-BYTERANGE:30000",
+        "all.ts",
+        "#EXTINF:10.0,",
+        "#EXT-X-BYTERANGE:30000",
+        "all.ts",
+        "#EXT-X-ENDLIST",
+    ])
+
+    p["fmp4.m3u8"] = _hls_text([
+        "#EXTM3U",
+        "#EXT-X-VERSION:7",
+        "#EXT-X-TARGETDURATION:10",
+        "#EXT-X-MEDIA-SEQUENCE:0",
+        '#EXT-X-MAP:URI="init.mp4"',
+        "#EXTINF:10.0,",
+        "fmp4-0.m4s",
+        "#EXTINF:10.0,",
+        "fmp4-1.m4s",
+        "#EXT-X-ENDLIST",
+    ])
+
+    lines = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10",
+             "#EXT-X-MEDIA-SEQUENCE:0"]
+    for i in range(6):
+        lines += ["#EXTINF:10.0,", f"slow-{i}.ts"]
+    lines.append("#EXT-X-ENDLIST")
+    p["slow.m3u8"] = _hls_text(lines)
+
+    p["flaky.m3u8"] = _hls_text([
+        "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10",
+        "#EXT-X-MEDIA-SEQUENCE:0",
+        "#EXTINF:10.0,", "flaky-0.ts",
+        "#EXTINF:10.0,", "flaky-1.ts",
+        "#EXT-X-ENDLIST",
+    ])
+
+    p["badseg.m3u8"] = _hls_text([
+        "#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:10",
+        "#EXT-X-MEDIA-SEQUENCE:0",
+        "#EXTINF:10.0,", "bad-0.ts",
+        "#EXTINF:10.0,", "bad-1.ts",
+        "#EXT-X-ENDLIST",
+    ])
+    return p
+
+
+HLS_PLAYLISTS = _build_hls_playlists()
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "NDMTest/1.0"
@@ -64,8 +245,10 @@ class Handler(BaseHTTPRequestHandler):
         seed = int(q.get("seed", ["0"])[0])
         return u, q, size, seed
 
-    def _send_content(self, size, seed, cd=None, allow_range=True, chunked=False, rate=0, head=False):
-        data = make_content(size, seed)
+    def _send_content(self, size, seed, cd=None, allow_range=True, chunked=False, rate=0, head=False, data=None):
+        if data is None:
+            data = make_content(size, seed)
+        size = len(data)
         rng = self.headers.get("Range")
         start, end = 0, size - 1
         partial = False
@@ -129,6 +312,62 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def _send_body(self, body, content_type="text/plain"):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _hls(self, u, q):
+        name = unquote(u.path[len("/hls/"):])
+        rate = int(q.get("rate", ["0"])[0])
+        if name in HLS_PLAYLISTS:
+            self._send_body(HLS_PLAYLISTS[name], "text/plain")
+            return
+        if name == "key.bin":
+            self._send_body(HLS_KEY, "application/octet-stream")
+            return
+        if name == "flaky-0.ts":
+            with LOCK:
+                HLS_FLAKY_COUNTS[name] = HLS_FLAKY_COUNTS.get(name, 0) + 1
+                n = HLS_FLAKY_COUNTS[name]
+            if n == 1:
+                self.send_response(500)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self._send_content(30000, 800, rate=rate)
+            return
+        if name == "bad-0.ts":
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if name == "all.ts":
+            self._send_content(90000, 500, rate=rate)
+            return
+        if name == "init.mp4":
+            self._send_content(1024, 600, rate=rate)
+            return
+        m = re.match(r"^(plain|low|high|crlf|aes|fmp4|slow|flaky|bad)-(\d+)\.(?:ts|m4s)$", name)
+        if m:
+            prefix, idx = m.group(1), int(m.group(2))
+            size, base_seed = HLS_SEGMENT_SPECS[prefix]
+            seed = base_seed + idx
+            if prefix == "aes":
+                iv = HLS_AES_IV1_HEX if idx < 2 else f"{5 + idx:032x}"
+                data = _aes_encrypt(make_content(size, seed), iv)
+                self._send_content(len(data), seed, rate=rate, data=data)
+            elif prefix == "slow":
+                self._send_content(size, seed, rate=rate or 80000)
+            else:
+                self._send_content(size, seed, rate=rate)
+            return
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_HEAD(self):
         self._log("HEAD")
         u, q, size, seed = self._parse()
@@ -155,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_content(size, seed, rate=rate)
         elif p.startswith("/headers/"):
             self._send_content(size, seed)
+        elif p.startswith("/hls/"):
+            self._hls(u, q)
         elif p == "/page":
             name = q.get("name", ["browser.bin"])[0]
             size = int(q.get("size", ["400000"])[0])
