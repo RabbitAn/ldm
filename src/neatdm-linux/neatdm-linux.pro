@@ -9,11 +9,13 @@ INCLUDEPATH += $$PWD/src
 SOURCES += \
     src/main.cpp \
     src/core/settings.cpp \
+    src/core/autostart.cpp \
     src/core/downloadtask.cpp \
     src/core/urlutils.cpp \
     src/core/ratelimiter.cpp \
     src/core/networker.cpp \
     src/core/downloadmanager.cpp \
+    src/core/hlsrunner.cpp \
     src/ext/websocketserver.cpp \
     src/ui/downloadmodel.cpp \
     src/ui/mainwindow.cpp \
@@ -24,10 +26,12 @@ HEADERS += \
     src/core/downloadrequest.h \
     src/core/downloadtask.h \
     src/core/settings.h \
+    src/core/autostart.h \
     src/core/urlutils.h \
     src/core/ratelimiter.h \
     src/core/networker.h \
     src/core/downloadmanager.h \
+    src/core/hlsrunner.h \
     src/ext/websocketserver.h \
     src/ui/downloadmodel.h \
     src/ui/mainwindow.h \
@@ -35,3 +39,4 @@ HEADERS += \
     src/ui/settingsdialog.h
 
 QMAKE_CXXFLAGS += -Wall -Wextra
+LIBS += -lcrypto

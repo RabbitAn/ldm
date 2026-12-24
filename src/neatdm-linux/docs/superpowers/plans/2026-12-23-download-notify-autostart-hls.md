@@ -781,7 +781,7 @@ int main(int argc, char** argv) {
     return app.exec();
 }
 ```
-（期望输出文件 `$TEST_OUT/Slow HLS.ts`，字节 = `hls_slow_expected()`；完成后 `<tempDir>/<id>.parts` 目录应被删除——测试在 shell 侧检查 `tests/tmp/t_hls_pause/cache/temp` 下没有 `.parts` 目录。）
+（期望输出文件 `$TEST_OUT/slow.ts`，字节 = `hls_slow_expected()`；完成后 `<tempDir>/<id>.parts` 目录应被删除——测试在 shell 侧检查 `tests/tmp/t_hls_pause/cache/temp` 下没有 `.parts` 目录。）
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -805,7 +805,7 @@ cd /home/Computer/ndm-re && mkdir -p tests/tmp/t_hls_pause/config/NeatDM/neatdm-
 printf '[General]\nDownloadDirectory=%s\nTempDirectory=%s\nMaxConnections=4\n' "$PWD/tests/tmp/t_hls_pause/out" "$PWD/tests/tmp/t_hls_pause/cache/temp" > tests/tmp/t_hls_pause/config/NeatDM/neatdm-linux/config.ini
 XDG_CONFIG_HOME=$PWD/tests/tmp/t_hls_pause/config XDG_DATA_HOME=$PWD/tests/tmp/t_hls_pause/data XDG_CACHE_HOME=$PWD/tests/tmp/t_hls_pause/cache TEST_OUT=$PWD/tests/tmp/t_hls_pause/out QT_QPA_PLATFORM=offscreen timeout 50 tests/tmp/hls_pause_test
 ls tests/tmp/t_hls_pause/cache/temp
-python3 -c "import sys; sys.path.insert(0,'tests'); import testserver as ts; got=open('tests/tmp/t_hls_pause/out/Slow HLS.ts','rb').read(); print('HASH_PASS' if got==ts.hls_slow_expected() else 'HASH_FAIL')"
+python3 -c "import sys; sys.path.insert(0,'tests'); import testserver as ts; got=open('tests/tmp/t_hls_pause/out/slow.ts','rb').read(); print('HASH_PASS' if got==ts.hls_slow_expected() else 'HASH_FAIL')"
 ```
 Expected: 全部 PASS、`HASH_PASS`、`ls` 无 `.parts` 目录
 

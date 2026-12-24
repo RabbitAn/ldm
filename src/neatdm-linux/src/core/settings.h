@@ -34,6 +34,7 @@ public:
     bool completionDialog = false; // CompletionDialog
 
     bool minimizeToTray = true;
+    bool autoStart = false; // AppAutoStart：开机自启
 
     QString configFilePath() const;
 

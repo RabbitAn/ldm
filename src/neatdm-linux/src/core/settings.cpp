@@ -48,6 +48,7 @@ void Settings::load()
     edgePanel = s.value("EdgePanel", edgePanel).toBool();
     completionDialog = s.value("CompletionDialog", completionDialog).toBool();
     minimizeToTray = s.value("MinimizeToTray", minimizeToTray).toBool();
+    autoStart = s.value("AppAutoStart", autoStart).toBool();
 }
 
 void Settings::save()
@@ -70,6 +71,7 @@ void Settings::save()
     s.setValue("EdgePanel", edgePanel);
     s.setValue("CompletionDialog", completionDialog);
     s.setValue("MinimizeToTray", minimizeToTray);
+    s.setValue("AppAutoStart", autoStart);
     s.sync();
     emit changed();
 }

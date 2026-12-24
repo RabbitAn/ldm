@@ -4,9 +4,10 @@
 //   moc-qt5 src/neatdm-linux/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
 //   moc-qt5 src/neatdm-linux/src/core/networker.h -o tests/tmp/moc_networker.cpp
 //   moc-qt5 src/neatdm-linux/src/core/settings.h -o tests/tmp/moc_settings.cpp
+//   moc-qt5 src/neatdm-linux/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
 //   g++ -std=c++17 -fPIC -I src/neatdm-linux/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
 //       tests/pause_resume_test.cpp tests/tmp/moc_*.cpp src/neatdm-linux/src/core/*.cpp \
-//       $(pkg-config --libs Qt5Core Qt5Network) -o tests/tmp/pause_resume_test
+//       $(pkg-config --libs Qt5Core Qt5Network) -lcrypto -o tests/tmp/pause_resume_test
 // 运行：需要 testserver.py 在 18080 端口运行，并设置 TEST_OUT 与 XDG_* 指向临时目录。
 #include <QCoreApplication>
 #include <QTimer>

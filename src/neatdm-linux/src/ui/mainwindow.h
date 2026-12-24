@@ -39,6 +39,7 @@ private slots:
     void onRemove();
     void onSettings();
     void onTasksChanged();
+    void onTaskAdded(const QString& id);
     void onProgressUpdated();
     void onSelectionChanged();
     void onDoubleClicked(const QModelIndex& index);

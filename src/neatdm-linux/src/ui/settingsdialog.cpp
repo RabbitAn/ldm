@@ -2,16 +2,19 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include "core/autostart.h"
 #include "core/settings.h"
 
 SettingsDialog::SettingsDialog(QWidget* parent)
@@ -95,6 +98,8 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_edge->setChecked(st.edgePanel);
     m_tray = new QCheckBox(QStringLiteral("关闭窗口时最小化到托盘"), this);
     m_tray->setChecked(st.minimizeToTray);
+    m_autoStart = new QCheckBox(QStringLiteral("开机自动启动（最小化到托盘）"), this);
+    m_autoStart->setChecked(isAutostartEnabled());
 
     auto* extBox = new QGroupBox(QStringLiteral("浏览器扩展"), this);
     auto* extForm = new QVBoxLayout(extBox);
@@ -102,6 +107,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     extForm->addWidget(m_fox);
     extForm->addWidget(m_edge);
     extForm->addWidget(m_tray);
+    extForm->addWidget(m_autoStart);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(QStringLiteral("确定"));
@@ -152,5 +158,12 @@ void SettingsDialog::apply()
     st.foxPanel = m_fox->isChecked();
     st.edgePanel = m_edge->isChecked();
     st.minimizeToTray = m_tray->isChecked();
+    st.autoStart = m_autoStart->isChecked();
+    if (!setAutostartEnabled(st.autoStart, QCoreApplication::applicationFilePath())) {
+        // 自启动文件写入失败：回退到实际状态，避免设置与真实状态不一致
+        st.autoStart = isAutostartEnabled();
+        QMessageBox::warning(this, QStringLiteral("设置"),
+                             QStringLiteral("无法更新开机自启动设置，请检查自启动目录的写入权限。"));
+    }
     st.save();
 }

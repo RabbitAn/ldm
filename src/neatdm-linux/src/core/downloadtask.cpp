@@ -38,6 +38,34 @@ TaskStatus statusFromKey(const QString& k)
     return TaskStatus::Queued;
 }
 
+QJsonObject HlsPart::toJson() const
+{
+    QJsonObject o;
+    o["url"] = url;
+    o["rangeStart"] = rangeStart;
+    o["rangeEnd"] = rangeEnd;
+    o["keyUri"] = keyUri;
+    o["iv"] = QString::fromLatin1(iv.toBase64());
+    o["seq"] = seq;
+    o["init"] = init;
+    o["size"] = size;
+    return o;
+}
+
+HlsPart HlsPart::fromJson(const QJsonObject& o)
+{
+    HlsPart p;
+    p.url = o["url"].toString();
+    p.rangeStart = static_cast<qint64>(o["rangeStart"].toDouble(-1));
+    p.rangeEnd = static_cast<qint64>(o["rangeEnd"].toDouble(-1));
+    p.keyUri = o["keyUri"].toString();
+    p.iv = QByteArray::fromBase64(o["iv"].toString().toLatin1());
+    p.seq = static_cast<qint64>(o["seq"].toDouble(0));
+    p.init = o["init"].toBool(false);
+    p.size = static_cast<qint64>(o["size"].toDouble(-1));
+    return p;
+}
+
 QJsonObject DownloadTask::toJson() const
 {
     QJsonObject o;
@@ -83,6 +111,14 @@ QJsonObject DownloadTask::toJson() const
         segs.append(so);
     }
     o["segments"] = segs;
+    QJsonArray parts;
+    for (const HlsPart& p : hlsParts)
+        parts.append(p.toJson());
+    o["hlsParts"] = parts;
+    o["hlsParsed"] = hlsParsed;
+    o["hlsPlaylistUrl"] = hlsPlaylistUrl;
+    o["hlsFmp4"] = hlsFmp4;
+    o["hlsPartsDone"] = hlsPartsDone;
     return o;
 }
 
@@ -125,5 +161,11 @@ DownloadTask DownloadTask::fromJson(const QJsonObject& o)
         s.done = static_cast<qint64>(so["done"].toDouble(0));
         t.segments.append(s);
     }
+    for (const QJsonValue& v : o["hlsParts"].toArray())
+        t.hlsParts.append(HlsPart::fromJson(v.toObject()));
+    t.hlsParsed = o["hlsParsed"].toBool(false);
+    t.hlsPlaylistUrl = o["hlsPlaylistUrl"].toString();
+    t.hlsFmp4 = o["hlsFmp4"].toBool(false);
+    t.hlsPartsDone = o["hlsPartsDone"].toInt(0);
     return t;
 }

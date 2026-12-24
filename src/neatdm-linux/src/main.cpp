@@ -69,7 +69,9 @@ int main(int argc, char** argv)
     QString addUrl = parser.value(addOpt);
     if (addUrl.isEmpty() && !parser.positionalArguments().isEmpty())
         addUrl = parser.positionalArguments().first();
-    if (!addUrl.isEmpty()) {
+    auto addFromCli = [&]() {
+        if (addUrl.isEmpty())
+            return;
         DownloadRequest req;
         req.url = addUrl;
         req.directory = parser.value(dirOpt);
@@ -77,9 +79,10 @@ int main(int argc, char** argv)
         req.connections = parser.value(connOpt).toInt();
         req.origin = QStringLiteral("user");
         mgr.addRequest(req);
-    }
+    };
 
     if (parser.isSet(headlessOpt)) {
+        addFromCli();
         if (parser.isSet(quitOpt)) {
             auto checkDone = [&mgr, &app]() {
                 if (!mgr.hasPendingWork())
@@ -93,6 +96,7 @@ int main(int argc, char** argv)
     }
 
     MainWindow w(&mgr, &server);
+    addFromCli();
     if (parser.isSet(minOpt) && QSystemTrayIcon::isSystemTrayAvailable())
         w.hide();
     else
