@@ -42,4 +42,8 @@ QString modeToString(Mode mode);
 QString styleSheet();
 void apply(QApplication& app);
 
+// 按平台选择本机可用的界面 / 等宽字体族；无 QGuiApplication 时返回平台首选字面名
+QString uiFontFamily();
+QString monoFontFamily();
+
 } // namespace Theme

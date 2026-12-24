@@ -6,11 +6,14 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <cstdio>
+#if defined(Q_OS_UNIX)
 #include <unistd.h>
+#endif
 
 #include "core/downloadmanager.h"
 #include "core/settings.h"
@@ -20,11 +23,33 @@
 
 int main(int argc, char** argv)
 {
+#if defined(Q_OS_LINUX)
+    // 兼容 Debian/Ubuntu 的 Qt5 平台插件路径：仅加入实际存在的目录，已有 QT_PLUGIN_PATH 追加保留
+    {
+        QStringList pluginDirs;
+        const QStringList candidates = {
+            QStringLiteral("/usr/lib/x86_64-linux-gnu/qt5/plugins"),
+            QStringLiteral("/usr/lib/aarch64-linux-gnu/qt5/plugins"),
+            QStringLiteral("/usr/lib/qt5/plugins"),
+        };
+        for (const QString& dir : candidates) {
+            if (QDir(dir).exists())
+                pluginDirs << dir;
+        }
+        const QByteArray existing = qgetenv("QT_PLUGIN_PATH");
+        if (!existing.isEmpty())
+            pluginDirs << QString::fromLocal8Bit(existing);
+        if (!pluginDirs.isEmpty())
+            qputenv("QT_PLUGIN_PATH", pluginDirs.join(QLatin1Char(':')).toLocal8Bit());
+    }
+#endif
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("NeatDM"));
     QCoreApplication::setApplicationName(QStringLiteral("neatdm-linux"));
     QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
+#if defined(Q_OS_LINUX)
     QGuiApplication::setDesktopFileName(QStringLiteral("neatdm-linux"));
+#endif
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
     app.setQuitOnLastWindowClosed(false);
@@ -55,12 +80,22 @@ int main(int argc, char** argv)
     parser.process(app);
 
     // 单实例保护：同一用户只允许一个 NeatDM 进程，重复启动时唤醒已有窗口后退出
+#if defined(Q_OS_UNIX)
     const QString instanceName = QStringLiteral("neatdm-linux-%1").arg(static_cast<qulonglong>(getuid()));
+#else
+    const QString userName = qEnvironmentVariable("USERNAME");
+    const QString instanceName = QStringLiteral("neatdm-linux-%1")
+                                     .arg(userName.isEmpty() ? QStringLiteral("user") : userName);
+#endif
     QString lockDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (lockDir.isEmpty())
         lockDir = QDir::tempPath();
     QLockFile instanceLock(lockDir + QLatin1Char('/') + instanceName + QStringLiteral(".lock"));
+#if defined(Q_OS_WIN)
+    const QString socketPath = instanceName; // Windows 本地套接字即命名管道名
+#else
     const QString socketPath = lockDir + QLatin1Char('/') + instanceName + QStringLiteral(".sock");
+#endif
     if (!instanceLock.tryLock(0)) {
         QLocalSocket sock;
         sock.connectToServer(socketPath);

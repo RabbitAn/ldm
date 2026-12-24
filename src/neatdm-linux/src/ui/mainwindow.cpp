@@ -116,7 +116,7 @@ StatusStyle statusStyle(TaskStatus s)
 
 QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal)
 {
-    QFont f(QStringLiteral("Noto Sans CJK SC"));
+    QFont f(Theme::uiFontFamily());
     f.setPixelSize(pixelSize);
     f.setWeight(weight);
     return f;
@@ -124,7 +124,7 @@ QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal)
 
 QFont monoFont(int pixelSize, QFont::Weight weight = QFont::Normal)
 {
-    QFont f(QStringLiteral("Noto Sans Mono CJK SC"));
+    QFont f(Theme::monoFontFamily());
     f.setPixelSize(pixelSize);
     f.setWeight(weight);
     return f;

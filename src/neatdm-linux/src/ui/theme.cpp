@@ -2,14 +2,25 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#if defined(Q_OS_LINUX)
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusVariant>
+#endif
 #include <QFont>
+#include <QFontDatabase>
+#include <QGuiApplication>
 #include <QObject>
 #include <QPalette>
+#include <QStringList>
 #include <QWidget>
+#if defined(Q_OS_MACOS)
+#include <QProcess>
+#endif
+#if defined(Q_OS_WIN)
+#include <QSettings>
+#endif
 
 namespace Theme {
 
@@ -176,12 +187,14 @@ const bool g_initialTokens = []() {
     return true;
 }();
 
+#if defined(Q_OS_LINUX)
 // 桌面门户设置服务：org.freedesktop.appearance / color-scheme
 const char kPortalService[] = "org.freedesktop.portal.Desktop";
 const char kPortalPath[] = "/org/freedesktop/portal/desktop";
 const char kPortalInterface[] = "org.freedesktop.portal.Settings";
 const char kAppearanceNamespace[] = "org.freedesktop.appearance";
 const char kColorSchemeKey[] = "color-scheme";
+#endif
 
 // 首次应用主题前缓存平台调色板判定，避免主题覆盖 QPalette 后误判
 bool g_fallbackResolved = false;
@@ -204,6 +217,7 @@ bool platformPaletteDark()
     return g_fallbackResolved && g_fallbackDark;
 }
 
+#if defined(Q_OS_LINUX)
 // 解析嵌套 variant 中的 color-scheme：1 深色，2 浅色，0/其他 浅色；无法解析返回 -1
 int parseColorScheme(const QVariant& value)
 {
@@ -237,10 +251,13 @@ int readPortalColorScheme()
 
 void handlePortalSettingChanged(const QString& nameSpace, const QString& key,
                                 const QDBusVariant& value);
+#endif
 
 } // namespace
 
+#if defined(Q_OS_LINUX) || defined(Q_MOC_RUN)
 // 门户信号接收器：仅在 System 模式下响应 color-scheme 变化
+// 额外判断 Q_MOC_RUN：测试直接运行 moc 时未传入 qmake 的平台预定义宏，需让 moc 仍能解析该类
 class ThemePortalWatcher : public QObject
 {
     Q_OBJECT
@@ -253,11 +270,15 @@ public slots:
         handlePortalSettingChanged(nameSpace, key, value);
     }
 };
+#endif
 
 namespace {
 
+#if defined(Q_OS_LINUX)
 bool g_watcherInstalled = false;
 ThemePortalWatcher* g_watcher = nullptr;
+
+void applyResolved(bool dark);
 
 void ensurePortalWatcher()
 {
@@ -277,11 +298,55 @@ void ensurePortalWatcher()
     g_watcherInstalled = true;
 }
 
+void handlePortalSettingChanged(const QString& nameSpace, const QString& key,
+                                const QDBusVariant& value)
+{
+    if (nameSpace != QLatin1String(kAppearanceNamespace)
+        || key != QLatin1String(kColorSchemeKey))
+        return;
+    if (g_mode != Mode::System)
+        return;
+    int scheme = parseColorScheme(QVariant::fromValue(value));
+    if (scheme < 0)
+        scheme = readPortalColorScheme();
+    if (scheme < 0)
+        return;
+    const bool dark = (scheme == 1);
+    if (dark == g_dark)
+        return;
+    applyResolved(dark);
+}
+#endif
+
+// 解析系统深浅色：Linux 走门户 → 调色板；Windows 读注册表；macOS 询问 defaults
 bool resolveSystemDark()
 {
+#if defined(Q_OS_LINUX)
     const int scheme = readPortalColorScheme();
     if (scheme >= 0)
         return scheme == 1;
+#elif defined(Q_OS_WIN)
+    QSettings reg(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+                  QSettings::NativeFormat);
+    if (reg.contains(QStringLiteral("AppsUseLightTheme"))) {
+        bool ok = false;
+        const int value = reg.value(QStringLiteral("AppsUseLightTheme")).toInt(&ok);
+        if (ok)
+            return value == 0;
+    }
+#elif defined(Q_OS_MACOS)
+    QProcess proc;
+    proc.start(QStringLiteral("/usr/bin/defaults"),
+               {QStringLiteral("read"), QStringLiteral("-g"), QStringLiteral("AppleInterfaceStyle")});
+    if (!proc.waitForFinished(500)) {
+        proc.kill();
+        proc.waitForFinished(100);
+        return platformPaletteDark();
+    }
+    if (proc.error() == QProcess::FailedToStart || proc.exitStatus() != QProcess::NormalExit)
+        return platformPaletteDark();
+    return proc.readAllStandardOutput().contains("Dark");
+#endif
     return platformPaletteDark();
 }
 
@@ -300,23 +365,37 @@ void applyResolved(bool dark)
     }
 }
 
-void handlePortalSettingChanged(const QString& nameSpace, const QString& key,
-                                const QDBusVariant& value)
+// 无 GUI 时返回的平台首选字体族名
+QString preferredUiFontFamily()
 {
-    if (nameSpace != QLatin1String(kAppearanceNamespace)
-        || key != QLatin1String(kColorSchemeKey))
-        return;
-    if (g_mode != Mode::System)
-        return;
-    int scheme = parseColorScheme(QVariant::fromValue(value));
-    if (scheme < 0)
-        scheme = readPortalColorScheme();
-    if (scheme < 0)
-        return;
-    const bool dark = (scheme == 1);
-    if (dark == g_dark)
-        return;
-    applyResolved(dark);
+#if defined(Q_OS_WIN)
+    return QStringLiteral("Microsoft YaHei UI");
+#elif defined(Q_OS_MACOS)
+    return QStringLiteral("PingFang SC");
+#else
+    return QStringLiteral("Noto Sans CJK SC");
+#endif
+}
+
+QString preferredMonoFontFamily()
+{
+#if defined(Q_OS_WIN)
+    return QStringLiteral("Consolas");
+#elif defined(Q_OS_MACOS)
+    return QStringLiteral("SF Mono");
+#else
+    return QStringLiteral("Noto Sans Mono CJK SC");
+#endif
+}
+
+QString chooseFontFamily(const QStringList& candidates, QFontDatabase::SystemFont systemFont)
+{
+    const QStringList families = QFontDatabase().families();
+    for (const QString& candidate : candidates) {
+        if (families.contains(candidate, Qt::CaseInsensitive))
+            return candidate;
+    }
+    return QFontDatabase::systemFont(systemFont).family();
 }
 
 } // namespace
@@ -362,17 +441,60 @@ void setMode(Mode mode)
     if (mode == Mode::Dark) {
         dark = true;
     } else if (mode == Mode::System) {
+#if defined(Q_OS_LINUX)
         ensurePortalWatcher();
+#endif
         dark = resolveSystemDark();
     }
     applyResolved(dark);
+}
+
+QString uiFontFamily()
+{
+    // 无 QGuiApplication 时不构造 QFontDatabase（Qt5 在无 GUI 场景下会异常）
+    if (!qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+        return preferredUiFontFamily();
+    const QStringList candidates = {
+#if defined(Q_OS_WIN)
+        QStringLiteral("Microsoft YaHei UI"),
+        QStringLiteral("Microsoft YaHei"),
+        QStringLiteral("Segoe UI"),
+#elif defined(Q_OS_MACOS)
+        QStringLiteral("PingFang SC"),
+        QStringLiteral("Hiragino Sans GB"),
+        QStringLiteral("Helvetica Neue"),
+#else
+        QStringLiteral("Noto Sans CJK SC"),
+#endif
+    };
+    return chooseFontFamily(candidates, QFontDatabase::GeneralFont);
+}
+
+QString monoFontFamily()
+{
+    if (!qobject_cast<QGuiApplication*>(QCoreApplication::instance()))
+        return preferredMonoFontFamily();
+    const QStringList candidates = {
+#if defined(Q_OS_WIN)
+        QStringLiteral("Consolas"),
+        QStringLiteral("Cascadia Mono"),
+        QStringLiteral("Courier New"),
+#elif defined(Q_OS_MACOS)
+        QStringLiteral("SF Mono"),
+        QStringLiteral("Menlo"),
+        QStringLiteral("Courier New"),
+#else
+        QStringLiteral("Noto Sans Mono CJK SC"),
+#endif
+    };
+    return chooseFontFamily(candidates, QFontDatabase::FixedFont);
 }
 
 QString styleSheet()
 {
     QString qss = QStringLiteral(R"QSS(
 QWidget {
-    font-family: "Noto Sans CJK SC";
+    font-family: "@uiFont@";
     font-size: 12px;
     color: @ink@;
 }
@@ -449,7 +571,7 @@ QLabel#statusText {
 }
 QLabel#statusSpeed {
     color: @ink@;
-    font-family: "Noto Sans Mono CJK SC";
+    font-family: "@monoFont@";
     font-size: 12px;
 }
 QLabel#statusDotOn {
@@ -561,7 +683,7 @@ QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
     background-color: @window@;
 }
 QLineEdit#monoInput {
-    font-family: "Noto Sans Mono CJK SC";
+    font-family: "@monoFont@";
     font-size: 12px;
 }
 QComboBox::drop-down {
@@ -735,12 +857,14 @@ QMessageBox QLabel {
     qss.replace(QStringLiteral("@scrollHandleHover@"), alpha(Ink, 34));
     qss.replace(QStringLiteral("@chevronDown@"), chevronDown);
     qss.replace(QStringLiteral("@chevronUp@"), chevronUp);
+    qss.replace(QStringLiteral("@uiFont@"), uiFontFamily());
+    qss.replace(QStringLiteral("@monoFont@"), monoFontFamily());
     return qss;
 }
 
 void apply(QApplication& app)
 {
-    QFont font(QStringLiteral("Noto Sans CJK SC"));
+    QFont font(uiFontFamily());
     font.setPixelSize(12);
     app.setFont(font);
 
@@ -766,4 +890,6 @@ void apply(QApplication& app)
 
 } // namespace Theme
 
+#if defined(Q_OS_LINUX)
 #include "theme.moc"
+#endif

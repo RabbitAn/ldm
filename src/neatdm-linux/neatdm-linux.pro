@@ -1,4 +1,5 @@
-QT += core gui widgets network dbus concurrent
+QT += core gui widgets network concurrent
+unix:!macx: QT += dbus
 CONFIG += c++17
 TARGET = neatdm-linux
 TEMPLATE = app
@@ -50,4 +51,11 @@ HEADERS += \
 
 RESOURCES += resources/resources.qrc
 
-QMAKE_CXXFLAGS += -Wall -Wextra
+win32: RC_ICONS = resources/neatdm.ico
+macx {
+    CONFIG += app_bundle
+    ICON = resources/neatdm.icns
+    QMAKE_INFO_PLIST = resources/Info.plist
+}
+
+!msvc: QMAKE_CXXFLAGS += -Wall -Wextra

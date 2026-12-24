@@ -171,6 +171,10 @@ int main(int argc, char** argv)
     Theme::setMode(Theme::Mode::Dark);
     check("System 后切 Dark 覆盖系统", Theme::isDark());
 
+    // 字体族：QCoreApplication 下不构造 QFontDatabase，返回平台首选字面名
+    check("uiFontFamily 非空", !Theme::uiFontFamily().isEmpty());
+    check("monoFontFamily 非空", !Theme::monoFontFamily().isEmpty());
+
     printf("%s\n", fails == 0 ? "全部通过" : "存在失败项");
     return fails == 0 ? 0 : 1;
 }
