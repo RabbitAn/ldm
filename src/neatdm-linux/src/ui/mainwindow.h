@@ -70,8 +70,6 @@ private:
     void setupTray();
     void updateTrayIcon();
     Qt::Edges edgesAt(const QPoint& globalPos) const;
-    // phase < 0 为静态图标；phase 0..7 为下载中的动画帧
-    static QIcon makeAppIcon(int phase = -1);
 
     DownloadManager* m_mgr = nullptr;
     ExtensionServer* m_server = nullptr;
@@ -99,7 +97,10 @@ private:
     QLabel* m_dotPort = nullptr;
     QSystemTrayIcon* m_tray = nullptr;
     QTimer* m_trayTimer = nullptr;
+    QTimer* m_trayFlashTimer = nullptr;
+    qint64 m_trayFlashUntil = 0;
     int m_trayFrame = 0;
+    int m_trayIconKey = -1;
     bool m_quitting = false;
     // 无窗口管理器支持时的边缘缩放兜底状态
     bool m_resizing = false;

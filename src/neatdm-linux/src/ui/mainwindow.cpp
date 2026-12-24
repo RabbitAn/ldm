@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -29,6 +30,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWidgetAction>
 #include <QWindow>
 
 #include "adddialog.h"
@@ -40,6 +42,7 @@
 #include "format.h"
 #include "settingsdialog.h"
 #include "theme.h"
+#include "ui/trayicon.h"
 
 namespace {
 
@@ -491,7 +494,7 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     : QMainWindow(parent), m_mgr(mgr), m_server(server)
 {
     setWindowTitle(QStringLiteral("NeatDM · Neat Download Manager for Linux"));
-    setWindowIcon(makeAppIcon());
+    setWindowIcon(makeTrayIcon());
     // 去掉系统窗口外框，标题栏、窗口按钮、边缘缩放全部自绘/自管
     setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
     resize(1040, 700);
@@ -746,13 +749,18 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     connect(m_mgr, &DownloadManager::taskFinished, this, [this](const QString& id, bool ok) {
         if (!ok)
             return;
+        // 完成后托盘图标闪现绿色 3 秒
+        m_trayFlashUntil = QDateTime::currentMSecsSinceEpoch() + 3000;
+        if (m_trayFlashTimer)
+            m_trayFlashTimer->start();
+        updateTrayIcon();
         const DownloadTask* t = m_mgr->findTask(id);
         if (!t)
             return;
         const QString body = QStringLiteral("%1\n%2").arg(t->fileName, t->targetPath);
         if (!Notifier::notify(QStringLiteral("下载完成"), body, 6000)) {
             if (m_tray && QSystemTrayIcon::supportsMessages())
-                m_tray->showMessage(QStringLiteral("下载完成"), body, makeAppIcon(), 6000);
+                m_tray->showMessage(QStringLiteral("下载完成"), body, makeTrayIcon(), 6000);
         }
         if (Settings::instance().completionDialog) {
             QMessageBox::information(this, QStringLiteral("下载完成"),
@@ -760,6 +768,12 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
         }
     });
     connect(m_server, &ExtensionServer::clientCountChanged, this, &MainWindow::updateStatusBar);
+
+    // 完成闪现到期后恢复常规状态
+    m_trayFlashTimer = new QTimer(this);
+    m_trayFlashTimer->setSingleShot(true);
+    m_trayFlashTimer->setInterval(3000);
+    connect(m_trayFlashTimer, &QTimer::timeout, this, &MainWindow::updateTrayIcon);
 
     setupTray();
     updateActions();
@@ -889,49 +903,32 @@ void MainWindow::showFromSecondInstance()
     activateWindow();
 }
 
-QIcon MainWindow::makeAppIcon(int phase)
-{
-    QPixmap pm(64, 64);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    p.setPen(Qt::NoPen);
-    p.setBrush(Theme::Accent);
-    p.drawRoundedRect(QRectF(4, 4, 56, 56), 14, 14);
-    // 下载中：箭头上下跳动，底部横线随帧推进
-    static const int kOffsets[8] = {0, 2, 4, 6, 6, 4, 2, 0};
-    const bool animated = phase >= 0;
-    const qreal dy = animated ? kOffsets[phase % 8] : 0.0;
-    QPen pen(Theme::Surface, 4.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-    p.setPen(pen);
-    p.drawLine(QPointF(32, 17 + dy), QPointF(32, 38 + dy));
-    QPainterPath chev;
-    chev.moveTo(21.5, 27 + dy);
-    chev.lineTo(32, 38 + dy);
-    chev.lineTo(42.5, 27 + dy);
-    p.drawPath(chev);
-    if (!animated) {
-        p.drawLine(QPointF(20.5, 47), QPointF(43.5, 47));
-    } else {
-        QColor track = Theme::Surface;
-        track.setAlpha(90);
-        p.setPen(QPen(track, 4.2, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(20.5, 47), QPointF(43.5, 47));
-        const qreal progress = (phase % 8 + 1) / 8.0;
-        p.setPen(pen);
-        p.drawLine(QPointF(20.5, 47), QPointF(20.5 + 23.0 * progress, 47));
-    }
-    p.end();
-    return QIcon(pm);
-}
-
 void MainWindow::setupTray()
 {
     if (!QSystemTrayIcon::isSystemTrayAvailable())
         return;
-    m_tray = new QSystemTrayIcon(makeAppIcon(), this);
-    m_tray->setToolTip(QStringLiteral("NeatDM · Neat Download Manager for Linux"));
+    m_tray = new QSystemTrayIcon(makeTrayIcon(), this);
     QMenu* menu = new QMenu(this);
+    // 菜单顶部标题：应用图标 + 名称，不响应鼠标
+    QWidgetAction* headerAction = new QWidgetAction(menu);
+    QWidget* header = new QWidget(menu);
+    header->setAttribute(Qt::WA_TransparentForMouseEvents);
+    QHBoxLayout* headerLay = new QHBoxLayout(header);
+    headerLay->setContentsMargins(10, 6, 10, 6);
+    headerLay->setSpacing(8);
+    QLabel* headerIcon = new QLabel(header);
+    headerIcon->setPixmap(makeTrayIcon().pixmap(16, 16));
+    headerIcon->setFixedSize(16, 16);
+    headerIcon->setAttribute(Qt::WA_TransparentForMouseEvents);
+    headerLay->addWidget(headerIcon);
+    QLabel* headerTitle = new QLabel(QStringLiteral("NeatDM"), header);
+    headerTitle->setObjectName(QStringLiteral("trayMenuHeaderTitle"));
+    headerTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    headerLay->addWidget(headerTitle);
+    headerLay->addStretch(1);
+    headerAction->setDefaultWidget(header);
+    menu->addAction(headerAction);
+    menu->addSeparator();
     QAction* actShow = menu->addAction(QStringLiteral("显示主窗口"));
     connect(actShow, &QAction::triggered, this, [this]() {
         showNormal();
@@ -968,12 +965,12 @@ void MainWindow::setupTray()
         raise();
         activateWindow();
     });
-    // 下载中托盘图标动效：约 8 帧循环
+    // 下载中托盘图标动效：150ms 逐帧刷新，由 updateTrayIcon 控制启停
     m_trayTimer = new QTimer(this);
     m_trayTimer->setInterval(150);
     connect(m_trayTimer, &QTimer::timeout, this, [this]() {
         m_trayFrame = (m_trayFrame + 1) % 8;
-        m_tray->setIcon(makeAppIcon(m_trayFrame));
+        updateTrayIcon();
     });
     m_tray->show();
     updateTrayIcon();
@@ -983,16 +980,47 @@ void MainWindow::updateTrayIcon()
 {
     if (!m_tray || !m_trayTimer)
         return;
-    if (m_mgr->activeCount() > 0) {
+    int active = 0;
+    bool hasError = false;
+    bool hasPaused = false;
+    const QList<DownloadTask>& tasks = m_mgr->tasks();
+    for (const DownloadTask& t : tasks) {
+        switch (t.status) {
+        case TaskStatus::Probing:
+        case TaskStatus::Downloading:
+            ++active;
+            break;
+        case TaskStatus::Error:
+            hasError = true;
+            break;
+        case TaskStatus::Paused:
+            hasPaused = true;
+            break;
+        case TaskStatus::Queued:
+        case TaskStatus::Completed:
+            break;
+        }
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const bool flash = m_trayFlashUntil > now;
+    const TrayState state = trayStateFor(active > 0, flash, hasError, hasPaused);
+    m_tray->setToolTip(trayTooltip(active > 0, active));
+
+    if (state == TrayState::Active) {
         if (!m_trayTimer->isActive()) {
             m_trayFrame = 0;
-            m_tray->setIcon(makeAppIcon(m_trayFrame));
             m_trayTimer->start();
         }
-    } else if (m_trayTimer->isActive() || m_trayFrame != 0) {
-        m_trayTimer->stop();
+    } else {
+        if (m_trayTimer->isActive())
+            m_trayTimer->stop();
         m_trayFrame = 0;
-        m_tray->setIcon(makeAppIcon());
+    }
+    const int phase = state == TrayState::Active ? m_trayFrame : -1;
+    const int key = static_cast<int>(state) * 16 + (phase + 1);
+    if (key != m_trayIconKey) {
+        m_trayIconKey = key;
+        m_tray->setIcon(makeTrayIcon(phase, state));
     }
 }
 
@@ -1102,7 +1130,7 @@ void MainWindow::onTaskAdded(const QString& id)
         return;
     if (!m_tray || !QSystemTrayIcon::supportsMessages())
         return;
-    m_tray->showMessage(QStringLiteral("已添加下载"), body, makeAppIcon(), 4000);
+    m_tray->showMessage(QStringLiteral("已添加下载"), body, makeTrayIcon(), 4000);
 }
 
 void MainWindow::onProgressUpdated()
