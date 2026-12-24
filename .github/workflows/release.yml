@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布到的 Release tag（例如 v1.0.0）'
+        description: '要发布到的 Release tag（例如 v2.0.0）'
         required: true
-        default: 'v1.0.0'
+        default: 'v2.0.0'
 
 permissions:
   contents: write
@@ -27,7 +27,7 @@ jobs:
 
       - name: 构建
         run: |
-          cd src/neatdm-linux
+          cd src/loofah
           mkdir -p build
           cd build
           qmake ..
@@ -35,7 +35,7 @@ jobs:
 
       - name: 打包 tar.gz 与 deb
         run: |
-          cd src/neatdm-linux
+          cd src/loofah
           bash package_deb.sh
           bash package.sh
 
@@ -74,7 +74,7 @@ jobs:
       - name: 构建
         shell: pwsh
         run: |
-          cd src\neatdm-linux
+          cd src\loofah
           New-Item -ItemType Directory -Path build -Force | Out-Null
           cd build
           qmake .. CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
@@ -86,8 +86,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = Get-ChildItem -Path "src\neatdm-linux\build" -Recurse -Filter "neatdm-linux.exe" | Select-Object -First 1
-          if (-not $exe) { throw "未找到 neatdm-linux.exe" }
+          $exe = Get-ChildItem -Path "src\loofah\build" -Recurse -Filter "loofah.exe" | Select-Object -First 1
+          if (-not $exe) { throw "未找到 loofah.exe" }
 
           $stage = Join-Path (Get-Location) "dist\win-stage"
           if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -95,7 +95,7 @@ jobs:
 
           & windeployqt --release --compiler-runtime --no-translations --dir $stage $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "windeployqt 失败" }
-          Copy-Item $exe.FullName (Join-Path $stage "neatdm-linux.exe") -Force
+          Copy-Item $exe.FullName (Join-Path $stage "loofah.exe") -Force
 
           # 确保必要插件与 DLL 存在，缺失时从 Qt 安装目录复制
           $qtRoot = "C:\Qt\5.15.2\msvc2019_64"
@@ -116,25 +116,25 @@ jobs:
           }
 
           $readme = @'
-          NeatDM for Windows（neatdm-linux）
+          Loofah for Windows（loofah）
 
           绿色版（免安装）：
-              双击 neatdm-linux.exe 即可运行，可将本目录移动到任意位置。
+              双击 loofah.exe 即可运行，可将本目录移动到任意位置。
 
           安装程序：
-              运行 neatdm-linux-1.0.0-windows-x64-setup.exe
-              默认安装到 %LOCALAPPDATA%\Programs\NeatDM，无需管理员权限。
+              运行 loofah-2.0.0-windows-x64-setup.exe
+              默认安装到 %LOCALAPPDATA%\Programs\Loofah，无需管理员权限。
 
           卸载：
-              通过「设置 → 应用 → 已安装的应用 → NeatDM → 卸载」（或运行 %LOCALAPPDATA%\Programs\NeatDM\Uninstall.exe）。
-              用户配置与下载数据位于 %APPDATA%\NeatDM，卸载时会保留。
+              通过「设置 → 应用 → 已安装的应用 → Loofah → 卸载」（或运行 %LOCALAPPDATA%\Programs\Loofah\Uninstall.exe）。
+              用户配置与下载数据位于 %APPDATA%\Loofah，卸载时会保留。
 
           说明：
               本程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
           '@
           Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
 
-          $zipName = "neatdm-linux-1.0.0-windows-x64"
+          $zipName = "loofah-2.0.0-windows-x64"
           $zipStage = Join-Path (Get-Location) "dist\zip-stage"
           if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
           $zipRoot = Join-Path $zipStage $zipName
@@ -154,13 +154,13 @@ jobs:
           if (-not (Test-Path $makensis)) { $makensis = "makensis" }
 
           $absStage = (Resolve-Path "dist\win-stage").Path
-          $absOut = Join-Path (Get-Location) "dist\neatdm-linux-1.0.0-windows-x64-setup.exe"
-          & $makensis /DVERSION=1.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\neatdm.nsi"
+          $absOut = Join-Path (Get-Location) "dist\loofah-2.0.0-windows-x64-setup.exe"
+          & $makensis /DVERSION=2.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\loofah.nsi"
           if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
           $names = @(
-            "neatdm-linux-1.0.0-windows-x64.zip",
-            "neatdm-linux-1.0.0-windows-x64-setup.exe"
+            "loofah-2.0.0-windows-x64.zip",
+            "loofah-2.0.0-windows-x64-setup.exe"
           )
           foreach ($name in $names) {
             $path = Join-Path (Get-Location) "dist\$name"
@@ -173,10 +173,10 @@ jobs:
         with:
           name: windows
           path: |
-            dist/neatdm-linux-1.0.0-windows-x64.zip
-            dist/neatdm-linux-1.0.0-windows-x64.zip.sha256
-            dist/neatdm-linux-1.0.0-windows-x64-setup.exe
-            dist/neatdm-linux-1.0.0-windows-x64-setup.exe.sha256
+            dist/loofah-2.0.0-windows-x64.zip
+            dist/loofah-2.0.0-windows-x64.zip.sha256
+            dist/loofah-2.0.0-windows-x64-setup.exe
+            dist/loofah-2.0.0-windows-x64-setup.exe.sha256
           if-no-files-found: error
 
   build-macos:
@@ -197,7 +197,7 @@ jobs:
 
       - name: 构建
         run: |
-          cd src/neatdm-linux
+          cd src/loofah
           mkdir -p build
           cd build
           qmake ..
@@ -205,27 +205,27 @@ jobs:
 
       - name: 部署运行时、签名并打包 dmg
         run: |
-          cd src/neatdm-linux
-          macdeployqt build/neatdm-linux.app
-          test -f build/neatdm-linux.app/Contents/PlugIns/imageformats/libqsvg.dylib
-          test -d build/neatdm-linux.app/Contents/Frameworks/QtSvg.framework
-          codesign --force --deep --sign - build/neatdm-linux.app
-          codesign --verify --deep --strict build/neatdm-linux.app
+          cd src/loofah
+          macdeployqt build/loofah.app
+          test -f build/loofah.app/Contents/PlugIns/imageformats/libqsvg.dylib
+          test -d build/loofah.app/Contents/Frameworks/QtSvg.framework
+          codesign --force --deep --sign - build/loofah.app
+          codesign --verify --deep --strict build/loofah.app
           stage="$(mktemp -d)"
-          cp -R build/neatdm-linux.app "$stage/"
+          cp -R build/loofah.app "$stage/"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname NeatDM -srcfolder "$stage" -ov -format UDZO build/neatdm-linux.dmg
+          hdiutil create -volname Loofah -srcfolder "$stage" -ov -format UDZO build/loofah.dmg
           mkdir -p ../../dist
-          cp build/neatdm-linux.dmg ../../dist/neatdm-linux-1.0.0-macos-x86_64.dmg
-          (cd ../../dist && shasum -a 256 neatdm-linux-1.0.0-macos-x86_64.dmg > neatdm-linux-1.0.0-macos-x86_64.dmg.sha256)
+          cp build/loofah.dmg ../../dist/loofah-2.0.0-macos-x86_64.dmg
+          (cd ../../dist && shasum -a 256 loofah-2.0.0-macos-x86_64.dmg > loofah-2.0.0-macos-x86_64.dmg.sha256)
 
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            dist/neatdm-linux-1.0.0-macos-x86_64.dmg
-            dist/neatdm-linux-1.0.0-macos-x86_64.dmg.sha256
+            dist/loofah-2.0.0-macos-x86_64.dmg
+            dist/loofah-2.0.0-macos-x86_64.dmg.sha256
           if-no-files-found: error
 
   build-extension:
@@ -241,8 +241,8 @@ jobs:
         with:
           name: extension
           path: |
-            dist/neatdm-chrome-extension-1.0.0.zip
-            dist/neatdm-chrome-extension-1.0.0.zip.sha256
+            dist/loofah-chrome-extension-2.0.0.zip
+            dist/loofah-chrome-extension-2.0.0.zip.sha256
           if-no-files-found: error
 
   publish:
@@ -269,5 +269,5 @@ jobs:
           git fetch --tags
           test "$(git rev-list -n1 "$TAG")" = "$(git rev-parse HEAD)" || { echo "tag 不指向当前提交"; exit 1; }
           ls -la dist
-          gh release view "$TAG" || gh release create "$TAG" --title "NeatDM $TAG" --notes "NeatDM $TAG"
+          gh release view "$TAG" || gh release create "$TAG" --title "Loofah $TAG" --notes "Loofah $TAG"
           gh release upload "$TAG" dist/* --clobber
