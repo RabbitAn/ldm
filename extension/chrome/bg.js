@@ -1,4 +1,4 @@
-// NeatDM Chrome extension background service worker (classic, not a module).
+// NeatDM Chrome 扩展后台 Service Worker（经典脚本，非 module）。
 importScripts("protocol.js");
 
 const WS_URL = "ws://127.0.0.1:10007/download";
@@ -17,11 +17,11 @@ let reconnectTimer = null;
 let interceptDownloads = true;
 let settingsLoaded = false;
 
-// Recent request data captured via webRequest, keyed by URL.
+// 通过 webRequest 捕获的最近请求数据，按 URL 索引。
 const postCache = new Map();
 const headerCache = new Map();
 
-// Media candidates per tab; populated by media sniffing (content script / response observation).
+// 每个标签页的媒体候选列表；由媒体嗅探（内容脚本 / 响应观察）填充。
 const mediaByTab = new Map();
 
 function stateStorage() {
@@ -355,7 +355,7 @@ async function handleDownloadCreated(item) {
   const initialHeader = headerCache.get(initialUrl) || headerCache.get(item.url || "") || {};
   const initialReferrer = stripHash(item.referrer || initialHeader.referer || "");
 
-  // Run the metadata lookups in parallel so the browser download can be cancelled quickly.
+  // 并行查询元数据，以便尽快取消浏览器下载。
   const results = await Promise.all([
     (async () => {
       try {
