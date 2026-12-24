@@ -59,3 +59,8 @@ macx {
 }
 
 !msvc: QMAKE_CXXFLAGS += -Wall -Wextra
+msvc {
+    # 源码为无 BOM 的 UTF-8，强制 MSVC 以 UTF-8 解析源码与执行字符集，避免中文 QStringLiteral 乱码
+    QMAKE_CXXFLAGS += /utf-8
+    QMAKE_CFLAGS += /utf-8
+}

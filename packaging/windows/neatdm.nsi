@@ -53,6 +53,7 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
+  SetOutPath "$TEMP"
   Delete "$DESKTOP\NeatDM.lnk"
   Delete "$SMPROGRAMS\NeatDM\NeatDM.lnk"
   RMDir "$SMPROGRAMS\NeatDM"

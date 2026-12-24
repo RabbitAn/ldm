@@ -126,7 +126,7 @@ jobs:
               默认安装到 %LOCALAPPDATA%\Programs\NeatDM，无需管理员权限。
 
           卸载：
-              通过「设置 → 应用」或开始菜单卸载 NeatDM。
+              通过「设置 → 应用 → 已安装的应用 → NeatDM → 卸载」（或运行 %LOCALAPPDATA%\Programs\NeatDM\Uninstall.exe）。
               用户配置与下载数据位于 %APPDATA%\NeatDM，卸载时会保留。
 
           说明：
@@ -211,7 +211,10 @@ jobs:
           test -d build/neatdm-linux.app/Contents/Frameworks/QtSvg.framework
           codesign --force --deep --sign - build/neatdm-linux.app
           codesign --verify --deep --strict build/neatdm-linux.app
-          hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZO build/neatdm-linux.dmg
+          stage="$(mktemp -d)"
+          cp -R build/neatdm-linux.app "$stage/"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname NeatDM -srcfolder "$stage" -ov -format UDZO build/neatdm-linux.dmg
           mkdir -p ../../dist
           cp build/neatdm-linux.dmg ../../dist/neatdm-linux-1.0.0-macos-x86_64.dmg
           (cd ../../dist && shasum -a 256 neatdm-linux-1.0.0-macos-x86_64.dmg > neatdm-linux-1.0.0-macos-x86_64.dmg.sha256)
@@ -246,6 +249,11 @@ jobs:
     needs: [build-linux, build-windows, build-macos, build-extension]
     runs-on: ubuntu-22.04
     steps:
+      - name: 检出仓库（含完整 tag）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: 下载全部构建产物
         uses: actions/download-artifact@v4
         with:
@@ -256,8 +264,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
         run: |
-          TAG="${{ github.event_name == 'push' && github.ref_name || inputs.tag }}"
+          git fetch --tags
+          test "$(git rev-list -n1 "$TAG")" = "$(git rev-parse HEAD)" || { echo "tag 不指向当前提交"; exit 1; }
           ls -la dist
           gh release view "$TAG" || gh release create "$TAG" --title "NeatDM $TAG" --notes "NeatDM $TAG"
           gh release upload "$TAG" dist/* --clobber

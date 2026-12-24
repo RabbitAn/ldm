@@ -250,7 +250,7 @@ void SettingsDialog::apply()
         // 自启动文件写入失败：回退到实际状态，避免设置与真实状态不一致
         st.autoStart = isAutostartEnabled();
         QMessageBox::warning(this, QStringLiteral("设置"),
-                             QStringLiteral("无法更新开机自启动设置，请检查自启动目录的写入权限。"));
+                             QStringLiteral("无法写入开机自启设置，请检查权限。"));
     }
     st.save();
 }

@@ -27,6 +27,8 @@ const headerCache = new Map();
 const mediaByTab = new Map();
 // 用户关闭面板的标签页集合，持久化在 chrome.storage.local 的 panelHiddenTabs。
 let hiddenTabs = new Set();
+// 浏览器启动或扩展安装/更新后清空旧的标签页 ID，避免陈旧记录误隐藏新标签页。
+let hiddenTabsReset = false;
 
 function stateStorage() {
   try {
@@ -40,12 +42,6 @@ function defaultUserAgent() {
     if (typeof navigator !== "undefined" && navigator.userAgent) return navigator.userAgent;
   } catch (e) {}
   return "";
-}
-
-function stripHash(url) {
-  if (typeof url !== "string") return "";
-  const idx = url.indexOf("#");
-  return idx >= 0 ? url.slice(0, idx) : url;
 }
 
 function originOf(url) {
@@ -75,31 +71,9 @@ function urlBaseName(url) {
       return name;
     }
   } catch (e) {
-    const clean = stripHash(String(url)).split("?")[0];
+    const clean = neatStripHash(String(url)).split("?")[0];
     return pathBaseName(clean);
   }
-}
-
-function utf8ByteLength(str) {
-  try {
-    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(str).length;
-  } catch (e) {}
-  let len = 0;
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    if (code < 0x80) len += 1;
-    else if (code < 0x800) len += 2;
-    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
-      const next = str.charCodeAt(i + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        len += 4;
-        i++;
-      } else {
-        len += 3;
-      }
-    } else len += 3;
-  }
-  return len;
 }
 
 function cacheSet(map, key, value) {
@@ -271,15 +245,19 @@ async function loadState() {
       if (typeof stored.showPanel === "boolean") showPanel = stored.showPanel;
     }
   } catch (e) {}
-  try {
-    const local = await chrome.storage.local.get(["panelHiddenTabs"]);
-    const arr = local && Array.isArray(local.panelHiddenTabs) ? local.panelHiddenTabs : [];
-    hiddenTabs = new Set();
-    for (let i = 0; i < arr.length; i++) {
-      const id = Number(arr[i]);
-      if (Number.isFinite(id)) hiddenTabs.add(id);
-    }
-  } catch (e) {}
+  if (!hiddenTabsReset) {
+    try {
+      const local = await chrome.storage.local.get(["panelHiddenTabs"]);
+      if (!hiddenTabsReset) {
+        const arr = local && Array.isArray(local.panelHiddenTabs) ? local.panelHiddenTabs : [];
+        hiddenTabs = new Set();
+        for (let i = 0; i < arr.length; i++) {
+          const id = Number(arr[i]);
+          if (Number.isFinite(id)) hiddenTabs.add(id);
+        }
+      }
+    } catch (e) {}
+  }
   await loadSettings();
 }
 
@@ -292,7 +270,7 @@ async function init() {
 
 async function getCookieString(url) {
   try {
-    const cookies = await chrome.cookies.getAll({ url: stripHash(url) });
+    const cookies = await chrome.cookies.getAll({ url: neatStripHash(url) });
     if (!Array.isArray(cookies) || cookies.length === 0) return "";
     return cookies
       .map((c) => c.name + "=" + (c.value === undefined || c.value === null ? "" : c.value))
@@ -342,11 +320,11 @@ function extractPostBody(requestBody) {
 }
 
 async function findPageTitle(pageUrl, fallback) {
-  const target = stripHash(pageUrl || "");
+  const target = neatStripHash(pageUrl || "");
   try {
     const tabs = await chrome.tabs.query({});
     if (Array.isArray(tabs) && target) {
-      const exact = tabs.find((t) => t && t.url && stripHash(t.url) === target);
+      const exact = tabs.find((t) => t && t.url && neatStripHash(t.url) === target);
       if (exact && exact.title) return exact.title;
     }
   } catch (e) {}
@@ -367,7 +345,7 @@ async function handleDownloadCreated(item) {
   if (!isWsOpen()) return;
 
   const initialHeader = headerCache.get(initialUrl) || headerCache.get(item.url || "") || {};
-  const initialReferrer = stripHash(item.referrer || initialHeader.referer || "");
+  const initialReferrer = neatStripHash(item.referrer || initialHeader.referer || "");
 
   // 并行查询元数据，以便尽快取消浏览器下载。
   const results = await Promise.all([
@@ -392,7 +370,7 @@ async function handleDownloadCreated(item) {
   const header = headerCache.get(targetUrl) || headerCache.get(info.url || "") || initialHeader;
   const post = postCache.get(targetUrl) || postCache.get(info.url || "") || null;
   const method = post ? "POST" : "GET";
-  const referrer = stripHash(info.referrer || header.referer || initialReferrer);
+  const referrer = neatStripHash(info.referrer || header.referer || initialReferrer);
   const pageUrl = referrer;
   let pageTitle = results[2];
   let cookie = results[1];
@@ -407,7 +385,7 @@ async function handleDownloadCreated(item) {
     ? (post.contentType || header.contentType || "")
     : (info.mime || header.contentType || "");
   const contentLength = method === "POST"
-    ? (body.length > 0 ? utf8ByteLength(body) : 0)
+    ? (body.length > 0 ? neatUtf8ByteLength(body) : 0)
     : (typeof info.totalBytes === "number" && info.totalBytes > 0 ? info.totalBytes : undefined);
 
   const message = buildMessage({
@@ -512,7 +490,7 @@ function headerValue(headers, name) {
 function addMediaCandidate(tabId, candidate) {
   if (typeof tabId !== "number" || tabId < 0 || !candidate || !candidate.url) return false;
   if (!isInterceptableUrl(candidate.url)) return false;
-  const url = stripHash(candidate.url);
+  const url = neatStripHash(candidate.url);
   if (!url) return false;
   let list = mediaByTab.get(tabId);
   if (!Array.isArray(list)) {
@@ -522,7 +500,7 @@ function addMediaCandidate(tabId, candidate) {
   const hasContentType = typeof candidate.contentType === "string" && candidate.contentType !== "";
   const hasSize = candidate.size !== undefined && candidate.size !== null && candidate.size !== "";
   const title = candidate.title ? String(candidate.title) : urlBaseName(url);
-  const idx = list.findIndex((c) => c && stripHash(c.url) === url);
+  const idx = list.findIndex((c) => c && neatStripHash(c.url) === url);
   if (idx >= 0) {
     const existing = list[idx];
     let changed = false;
@@ -607,6 +585,14 @@ function handleMediaResponse(details) {
 async function persistHiddenTabs() {
   try {
     await chrome.storage.local.set({ panelHiddenTabs: Array.from(hiddenTabs) });
+  } catch (e) {}
+}
+
+async function clearHiddenTabs() {
+  hiddenTabsReset = true;
+  hiddenTabs = new Set();
+  try {
+    await chrome.storage.local.remove("panelHiddenTabs");
   } catch (e) {}
 }
 
@@ -698,7 +684,12 @@ async function handleDownloadMedia(message, sender) {
   return { ok: ok };
 }
 
+chrome.runtime.onStartup.addListener(() => {
+  clearHiddenTabs();
+});
+
 chrome.runtime.onInstalled.addListener(() => {
+  clearHiddenTabs();
   try {
     chrome.contextMenus.removeAll(() => {
       void chrome.runtime.lastError;

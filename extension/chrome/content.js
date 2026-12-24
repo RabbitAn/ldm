@@ -41,7 +41,12 @@
     "  padding: 10px 12px;",
     "  border-bottom: 1px solid rgba(255, 255, 255, 0.08);",
     "  flex: 0 0 auto;",
+    "  cursor: grab;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "  touch-action: none;",
     "}",
+    ".header.dragging { cursor: grabbing; }",
     ".logo { display: inline-flex; width: 18px; height: 18px; color: #5D9BDB; flex: 0 0 auto; }",
     ".logo svg { width: 18px; height: 18px; display: block; }",
     ".title {",
@@ -142,6 +147,12 @@
   var candidates = [];
   var showPanel = true;
   var panelHidden = false;
+
+  var PANEL_POS_KEY = "panelPos";
+  var PANEL_MARGIN = 8;
+  var panelPos = null;
+  var panelPosApplied = false;
+  var dragState = null;
 
   var host = null;
   var shadow = null;
@@ -338,6 +349,123 @@
     return t("panelTypeMedia", "Media");
   }
 
+  function clampPanelPosition(left, top) {
+    var rect = host ? host.getBoundingClientRect() : { width: 300, height: 200 };
+    var width = rect.width || 300;
+    var height = rect.height || 200;
+    var maxLeft = Math.max(PANEL_MARGIN, window.innerWidth - width - PANEL_MARGIN);
+    var maxTop = Math.max(PANEL_MARGIN, window.innerHeight - height - PANEL_MARGIN);
+    return {
+      left: Math.round(Math.min(Math.max(left, PANEL_MARGIN), maxLeft)),
+      top: Math.round(Math.min(Math.max(top, PANEL_MARGIN), maxTop))
+    };
+  }
+
+  function applyPanelPos() {
+    if (!host || !panelPos || panelPosApplied) return;
+    var left = Number(panelPos.left);
+    var top = Number(panelPos.top);
+    if (!isFinite(left) || !isFinite(top)) return;
+    var pos = clampPanelPosition(left, top);
+    host.style.left = pos.left + "px";
+    host.style.top = pos.top + "px";
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    panelPosApplied = true;
+  }
+
+  function savePanelPos(left, top) {
+    panelPos = { left: Math.round(left), top: Math.round(top) };
+    try {
+      chrome.storage.local.set({ panelPos: panelPos }, function () {
+        void chrome.runtime.lastError;
+      });
+    } catch (e) {}
+  }
+
+  function loadPanelPos() {
+    try {
+      chrome.storage.local.get([PANEL_POS_KEY], function (items) {
+        if (chrome.runtime.lastError || !items) return;
+        var pos = items[PANEL_POS_KEY];
+        if (!pos || typeof pos.left !== "number" || typeof pos.top !== "number") return;
+        if (!isFinite(pos.left) || !isFinite(pos.top)) return;
+        panelPos = pos;
+        panelPosApplied = false;
+        applyPanelPos();
+      });
+    } catch (e) {}
+  }
+
+  function onHeaderPointerDown(e) {
+    if (!e || e.button !== 0 || !host) return;
+    var target = e.target;
+    if (target && target.closest && target.closest(".close")) return;
+    e.preventDefault();
+    var rect = host.getBoundingClientRect();
+    dragState = {
+      pointerId: e.pointerId,
+      header: e.currentTarget,
+      startX: e.clientX,
+      startY: e.clientY,
+      left: rect.left,
+      top: rect.top,
+      moved: false
+    };
+    // 首次拖动时从默认的 right/bottom 定位切换为 left/top 定位
+    host.style.left = Math.round(rect.left) + "px";
+    host.style.top = Math.round(rect.top) + "px";
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    if (e.currentTarget && e.currentTarget.classList) {
+      e.currentTarget.classList.add("dragging");
+    }
+    try {
+      if (e.currentTarget && e.currentTarget.setPointerCapture) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+    } catch (err) {}
+    window.addEventListener("pointermove", onHeaderPointerMove);
+    window.addEventListener("pointerup", onHeaderPointerUp);
+    window.addEventListener("pointercancel", onHeaderPointerUp);
+  }
+
+  function onHeaderPointerMove(e) {
+    if (!dragState || !host || e.pointerId !== dragState.pointerId) return;
+    var dx = e.clientX - dragState.startX;
+    var dy = e.clientY - dragState.startY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragState.moved = true;
+    var pos = clampPanelPosition(dragState.left + dx, dragState.top + dy);
+    host.style.left = pos.left + "px";
+    host.style.top = pos.top + "px";
+    host.style.right = "auto";
+    host.style.bottom = "auto";
+    e.preventDefault();
+  }
+
+  function onHeaderPointerUp(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    var state = dragState;
+    dragState = null;
+    window.removeEventListener("pointermove", onHeaderPointerMove);
+    window.removeEventListener("pointerup", onHeaderPointerUp);
+    window.removeEventListener("pointercancel", onHeaderPointerUp);
+    if (state.header && state.header.classList) state.header.classList.remove("dragging");
+    try {
+      if (state.header && state.header.releasePointerCapture &&
+          state.header.hasPointerCapture && state.header.hasPointerCapture(e.pointerId)) {
+        state.header.releasePointerCapture(e.pointerId);
+      }
+    } catch (err) {}
+    if (state.moved && host) {
+      var rect = host.getBoundingClientRect();
+      var pos = clampPanelPosition(rect.left, rect.top);
+      host.style.left = pos.left + "px";
+      host.style.top = pos.top + "px";
+      savePanelPos(pos.left, pos.top);
+    }
+  }
+
   function createPanel() {
     if (!isTopFrame) return false;
     if (host && host.isConnected) return true;
@@ -348,6 +476,7 @@
       shadow = host.shadowRoot;
       listEl = shadow.querySelector(".list");
       toastEl = shadow.querySelector(".toast");
+      panelPosApplied = false;
       return !!listEl;
     }
 
@@ -369,6 +498,7 @@
 
     var header = document.createElement("div");
     header.className = "header";
+    header.addEventListener("pointerdown", onHeaderPointerDown);
 
     var logo = document.createElement("span");
     logo.className = "logo";
@@ -403,6 +533,7 @@
 
     listEl = list;
     toastEl = toast;
+    panelPosApplied = false;
     document.documentElement.appendChild(host);
     return true;
   }
@@ -419,6 +550,7 @@
     }
     if (!createPanel()) return;
     host.style.display = "block";
+    applyPanelPos();
     var key = candidates.map(function (c) {
       return (c.url || "") + "\n" + (c.title || "") + "\n" +
         (c.size === undefined || c.size === null ? "" : c.size) + "\n" + (c.contentType || "");
@@ -546,7 +678,10 @@
 
   function init() {
     startObservers();
-    if (isTopFrame) requestPanelState();
+    if (isTopFrame) {
+      requestPanelState();
+      loadPanelPos();
+    }
   }
 
   if (document.readyState === "loading") {

@@ -86,7 +86,7 @@ neatdm-linux
 - 应用菜单项：`~/.local/share/applications/neatdm-linux.desktop`
 - 开机自启项：`~/.config/autostart/neatdm-linux.desktop`（`--minimized` 启动到托盘）
 
-便携包需要系统提供 Qt 5.15 运行时及 Qt SVG 图片插件（Debian/Ubuntu：`qtbase5-dev` / `libqt5svg5`；Arch：`qt5-base` / `qt5-svg`）。安装后可从应用菜单启动 “Neat Download Manager for Linux”。开机自启也可在「设置」对话框中通过「开机自动启动（最小化到托盘）」复选框启用或关闭。`uninstall.sh` 仅删除上述四个文件，不删除配置、任务状态与下载数据。发布包内的 `README.txt` 有同样的说明。
+便携包需要系统提供 Qt 5.15 运行时及 Qt SVG 图片插件（Debian/Ubuntu 运行时包：`libqt5core5a libqt5gui5 libqt5widgets5 libqt5network5 libqt5dbus5 libqt5concurrent5 libqt5svg5`；Arch：`qt5-base` / `qt5-svg`；`qtbase5-dev` / `libqt5svg5-dev` 等开发包仅构建时需要）。安装后可从应用菜单启动 “Neat Download Manager for Linux”。开机自启也可在「设置」对话框中通过「开机自动启动（最小化到托盘）」复选框启用或关闭。`uninstall.sh` 仅删除上述四个文件，不删除配置、任务状态与下载数据。发布包内的 `README.txt` 有同样的说明。
 
 ### Windows（x64）
 
@@ -94,7 +94,7 @@ neatdm-linux
 
 **NSIS 安装程序：** 运行 `neatdm-linux-1.0.0-windows-x64-setup.exe`。按当前用户安装（无需管理员权限），默认安装到 `%LOCALAPPDATA%\Programs\NeatDM`，并创建开始菜单与桌面快捷方式。
 
-- **卸载：** 通过「设置 → 应用」或开始菜单卸载 NeatDM。卸载器会删除安装目录、快捷方式、卸载注册表项以及开机自启值 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM`；`%APPDATA%\NeatDM` 中的用户配置与任务状态以及已下载文件会保留。
+- **卸载：** 打开「设置 → 应用 → 已安装的应用 → NeatDM → 卸载」（或运行 `%LOCALAPPDATA%\Programs\NeatDM\Uninstall.exe`）。卸载器会删除安装目录、快捷方式、卸载注册表项以及开机自启值 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM`；`%APPDATA%\NeatDM` 中的用户配置与任务状态以及已下载文件会保留。
 - **未签名提示：** 可执行文件与安装程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
 
 ### macOS（x86_64）
@@ -191,7 +191,10 @@ qmake .. && make -j"$(sysctl -n hw.ncpu)"
 ```bash
 macdeployqt build/neatdm-linux.app
 codesign --force --deep --sign - build/neatdm-linux.app
-hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZO build/neatdm-linux.dmg
+stage="$(mktemp -d)"
+cp -R build/neatdm-linux.app "$stage/"
+ln -s /Applications "$stage/Applications"
+hdiutil create -volname NeatDM -srcfolder "$stage" -ov -format UDZO build/neatdm-linux.dmg
 ```
 
 ## 运行
@@ -203,6 +206,8 @@ hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZ
 ./build/neatdm-linux --headless --quit-when-done --add URL --dir /tmp/out   # 无界面模式（自动化测试用）
 ./build/neatdm-linux --minimized                       # 启动后隐藏到托盘
 ```
+
+Windows 下可执行文件为 `build\release\neatdm-linux.exe`；macOS 下运行 `build/neatdm-linux.app/Contents/MacOS/neatdm-linux` 或打开 `build/neatdm-linux.app`。
 
 命令行选项：
 

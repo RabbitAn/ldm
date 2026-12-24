@@ -6,7 +6,7 @@
 //   moc-qt5 src/neatdm-linux/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
 //   g++ -std=c++17 -fPIC -I src/neatdm-linux/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
 //       tests/hls_pause_test.cpp tests/tmp/moc_*.cpp src/neatdm-linux/src/core/*.cpp \
-//       $(pkg-config --libs Qt5Core Qt5Network) -lcrypto -o tests/tmp/hls_pause_test
+//       $(pkg-config --libs Qt5Core Qt5Network) -o tests/tmp/hls_pause_test
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>

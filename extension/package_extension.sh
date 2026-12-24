@@ -31,6 +31,23 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
             full = os.path.join(root, name)
             rel = os.path.relpath(full, src).replace(os.sep, "/")
             zf.write(full, rel)
+required = [
+    "manifest.json",
+    "bg.js",
+    "protocol.js",
+    "content.js",
+    "popup.html",
+    "_locales/en/messages.json",
+    "_locales/zh_CN/messages.json",
+    "icons/icon128.png",
+]
+with zipfile.ZipFile(out, "r") as zf:
+    names = set(zf.namelist())
+missing = [name for name in required if name not in names]
+if missing:
+    sys.stderr.write("打包结果缺少必要文件: %s\n" % ", ".join(missing))
+    os.remove(out)
+    sys.exit(1)
 print("已生成: %s" % out)
 PY
 

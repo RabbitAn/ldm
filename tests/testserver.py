@@ -16,6 +16,7 @@
   /flakyprobe/<name>?size=N&fails=K  前 K 次连接直接关闭（模拟 Connection closed），之后同 /file
   /hls/<name>                  HLS 测试播放列表与分片（plain/master/crlf/aes/byrange/fmp4/slow/flaky/badseg）
 日志：每个请求打印一行 "METHOD PATH RANGE HEADER..."
+依赖：`openssl` 命令行工具仅用于测试（生成 HLS AES-128 加密测试数据），不是运行时依赖。
 """
 import argparse
 import base64

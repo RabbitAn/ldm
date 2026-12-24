@@ -8,7 +8,7 @@
 //   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src -I tests/tmp
 //       $(pkg-config --cflags Qt5Core Qt5Network Qt5Concurrent Qt5DBus)
 //       tests/hash_verify_test.cpp tests/tmp/moc_*.cpp src/neatdm-linux/src/core/*.cpp
-//       $(pkg-config --libs Qt5Core Qt5Network Qt5Concurrent Qt5DBus) -lcrypto
+//       $(pkg-config --libs Qt5Core Qt5Network Qt5Concurrent Qt5DBus)
 //       -o tests/tmp/hash_verify_test
 // 运行：需要 testserver.py 在 18080 端口运行，并设置 TEST_OUT 与 XDG_* 指向临时目录。
 #include <QCoreApplication>

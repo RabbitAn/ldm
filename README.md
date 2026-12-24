@@ -76,7 +76,7 @@ cd neatdm-linux-1.0.0-linux-x86_64
 neatdm-linux
 ```
 
-`install.sh` installs the binary to `~/.local/bin/neatdm-linux`, the icon to `~/.local/share/icons/hicolor/scalable/apps/neatdm-linux.svg`, the menu entry to `~/.local/share/applications/neatdm-linux.desktop` and an autostart entry to `~/.config/autostart/neatdm-linux.desktop` (`--minimized`). The portable build needs a Qt 5.15 runtime with the Qt SVG image plugin on the system (e.g. `qtbase5-dev`/`libqt5svg5` on Debian/Ubuntu, `qt5-base`/`qt5-svg` on Arch). Uninstall with `./uninstall.sh` (removes those four files only; configuration, task state and downloads are kept). See `README.txt` inside the archive.
+`install.sh` installs the binary to `~/.local/bin/neatdm-linux`, the icon to `~/.local/share/icons/hicolor/scalable/apps/neatdm-linux.svg`, the menu entry to `~/.local/share/applications/neatdm-linux.desktop` and an autostart entry to `~/.config/autostart/neatdm-linux.desktop` (`--minimized`). The portable build needs a Qt 5.15 runtime with the Qt SVG image plugin on the system (runtime packages on Debian/Ubuntu: `libqt5core5a libqt5gui5 libqt5widgets5 libqt5network5 libqt5dbus5 libqt5concurrent5 libqt5svg5`; Arch: `qt5-base`/`qt5-svg`; dev packages such as `qtbase5-dev`/`libqt5svg5-dev` are only needed for building). Uninstall with `./uninstall.sh` (removes those four files only; configuration, task state and downloads are kept). See `README.txt` inside the archive.
 
 ### Windows (x64)
 
@@ -84,7 +84,7 @@ neatdm-linux
 
 **NSIS installer:** run `neatdm-linux-1.0.0-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\NeatDM`, and creates Start Menu and Desktop shortcuts.
 
-- **Uninstall:** use "Settings → Apps" or the Start Menu uninstaller. The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` autostart value. User configuration and task state in `%APPDATA%\NeatDM` and downloaded files are kept.
+- **Uninstall:** open Settings → Apps → Installed apps → NeatDM → Uninstall (or run `%LOCALAPPDATA%\Programs\NeatDM\Uninstall.exe`). The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` autostart value. User configuration and task state in `%APPDATA%\NeatDM` and downloaded files are kept.
 - **Unsigned binary:** the executable and installer are not code-signed. On first launch Windows SmartScreen may warn; choose "More info → Run anyway".
 
 ### macOS (x86_64)
@@ -181,7 +181,10 @@ Bundle the runtime, ad-hoc sign and create the DMG (as in the release workflow):
 ```bash
 macdeployqt build/neatdm-linux.app
 codesign --force --deep --sign - build/neatdm-linux.app
-hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZO build/neatdm-linux.dmg
+stage="$(mktemp -d)"
+cp -R build/neatdm-linux.app "$stage/"
+ln -s /Applications "$stage/Applications"
+hdiutil create -volname NeatDM -srcfolder "$stage" -ov -format UDZO build/neatdm-linux.dmg
 ```
 
 ## Run
@@ -193,6 +196,8 @@ hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZ
 ./build/neatdm-linux --headless --quit-when-done --add URL --dir /tmp/out   # no UI (for automated tests)
 ./build/neatdm-linux --minimized                       # start hidden in the tray
 ```
+
+On Windows the binary is `build\release\neatdm-linux.exe`; on macOS run `build/neatdm-linux.app/Contents/MacOS/neatdm-linux` or open `build/neatdm-linux.app`.
 
 Command-line options:
 
