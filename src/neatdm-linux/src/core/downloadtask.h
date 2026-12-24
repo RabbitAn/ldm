@@ -88,6 +88,13 @@ struct DownloadTask {
     bool hlsFmp4 = false;         // 是否包含 EXT-X-MAP 初始化段
     int hlsPartsDone = 0;         // 已完成的分片数
 
+    // 哈希校验相关
+    QString expectedHash;   // 规范化后的期望值（十六进制小写）
+    QString hashAlgorithm;  // "MD5" / "SHA-256" / 空
+    QString md5;            // 计算得到的 MD5 十六进制值
+    QString sha256;         // 计算得到的 SHA-256 十六进制值
+    QString hashState;      // "" / computing / verified / computed / mismatch
+
     QJsonObject toJson() const;
     static DownloadTask fromJson(const QJsonObject& o);
 };

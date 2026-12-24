@@ -22,4 +22,5 @@ struct DownloadRequest
     QString directory;              // 用户指定保存目录（可空则用设置）
     int connections = 0;            // 0 = 使用设置默认值
     QString origin = QStringLiteral("user"); // user / browser
+    QString expectedHash;           // 用户填写的期望校验值（可空）
 };

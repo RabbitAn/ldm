@@ -11,6 +11,7 @@ SOURCES += \
     src/core/settings.cpp \
     src/core/autostart.cpp \
     src/core/downloadtask.cpp \
+    src/core/hashutils.cpp \
     src/core/urlutils.cpp \
     src/core/ratelimiter.cpp \
     src/core/networker.cpp \
@@ -28,6 +29,7 @@ SOURCES += \
 HEADERS += \
     src/core/downloadrequest.h \
     src/core/downloadtask.h \
+    src/core/hashutils.h \
     src/core/settings.h \
     src/core/autostart.h \
     src/core/urlutils.h \

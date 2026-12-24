@@ -119,6 +119,11 @@ QJsonObject DownloadTask::toJson() const
     o["hlsPlaylistUrl"] = hlsPlaylistUrl;
     o["hlsFmp4"] = hlsFmp4;
     o["hlsPartsDone"] = hlsPartsDone;
+    o["expectedHash"] = expectedHash;
+    o["hashAlgorithm"] = hashAlgorithm;
+    o["md5"] = md5;
+    o["sha256"] = sha256;
+    o["hashState"] = hashState;
     return o;
 }
 
@@ -167,5 +172,10 @@ DownloadTask DownloadTask::fromJson(const QJsonObject& o)
     t.hlsPlaylistUrl = o["hlsPlaylistUrl"].toString();
     t.hlsFmp4 = o["hlsFmp4"].toBool(false);
     t.hlsPartsDone = o["hlsPartsDone"].toInt(0);
+    t.expectedHash = o["expectedHash"].toString();
+    t.hashAlgorithm = o["hashAlgorithm"].toString();
+    t.md5 = o["md5"].toString();
+    t.sha256 = o["sha256"].toString();
+    t.hashState = o["hashState"].toString();
     return t;
 }
