@@ -262,7 +262,7 @@ Windows 与 macOS 产物由 [`.github/workflows/release.yml`](.github/workflows/
 | 系统通知 | `org.freedesktop.Notifications` D-Bus 服务；不可用时回退托盘气泡 | `QSystemTrayIcon::showMessage`（托盘气泡 / Toast） | `QSystemTrayIcon::showMessage`（通知中心） |
 | 开机自启 | XDG autostart `~/.config/autostart/neatdm-linux.desktop`（`--minimized`） | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` = `"<程序路径>" --minimized` | LaunchAgent `~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist`（`RunAtLoad=true`，`--minimized`） |
 | 主题检测 | XDG Desktop Portal `org.freedesktop.portal.Settings`（`org.freedesktop.appearance color-scheme`），通过 `SettingChanged` 实时切换；失败回退平台调色板 | 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 的 `AppsUseLightTheme`（0 深色 / 1 浅色）；缺失回退调色板 | `/usr/bin/defaults read -g AppleInterfaceStyle`（输出 `Dark` 为深色）；失败视为浅色/调色板 |
-| 系统主题刷新 | 通过门户实时生效 | 重新打开设置或重启应用后生效 | 重新打开设置或重启应用后生效（不监听实时切换） |
+| 系统主题刷新 | 通过门户实时生效 | 重启应用（或将 ThemeMode 切到其他模式再切回「跟随系统」）后重新检测 | 重启应用（或将 ThemeMode 切到其他模式再切回「跟随系统」）后重新检测（不监听实时切换） |
 | 界面字体 | `Noto Sans CJK SC`、`Noto Sans Mono CJK SC` | `Microsoft YaHei UI` / `Microsoft YaHei` / `Segoe UI`；`Consolas` / `Cascadia Mono` / `Courier New` | `PingFang SC` / `Hiragino Sans GB` / `Helvetica Neue`；`SF Mono` / `Menlo` / `Courier New` |
 | 单实例 | 运行目录锁文件 + 本地套接字（`uid`） | 锁文件 + 命名管道 `neatdm-linux-<USERNAME>` | 运行目录锁文件 + 本地套接字（`uid`） |
 | 代码签名 | 不适用 | 未签名（首次运行 SmartScreen 提示） | ad-hoc 签名、未公证（Gatekeeper，右键打开或 `xattr`） |
