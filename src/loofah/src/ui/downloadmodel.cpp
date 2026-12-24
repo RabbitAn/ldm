@@ -80,6 +80,20 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         return t.expectedHash;
     if (role == HashAlgorithmRole)
         return t.hashAlgorithm;
+    if (role == SegmentProgressRole) {
+        QVariantList list;
+        list.reserve(t.segments.size());
+        for (const Segment& s : t.segments) {
+            if (t.status == TaskStatus::Completed) {
+                list.append(1.0);
+            } else if (s.length() > 0) {
+                list.append(qBound<qreal>(0.0, static_cast<qreal>(s.done) / s.length(), 1.0));
+            } else {
+                list.append(0.0);
+            }
+        }
+        return list;
+    }
 
     if (role == Qt::DisplayRole) {
         switch (col) {

@@ -34,7 +34,8 @@ public:
         Md5Role = Qt::UserRole + 12,
         Sha256Role = Qt::UserRole + 13,
         ExpectedHashRole = Qt::UserRole + 14,
-        HashAlgorithmRole = Qt::UserRole + 15
+        HashAlgorithmRole = Qt::UserRole + 15,
+        SegmentProgressRole = Qt::UserRole + 16 // 各分段完成比例（0.0-1.0）
     };
 
     explicit DownloadTableModel(DownloadManager* mgr, QObject* parent = nullptr);

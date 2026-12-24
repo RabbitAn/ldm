@@ -46,7 +46,7 @@
 
 namespace {
 
-constexpr int kRowHeight = 30;
+constexpr int kRowHeight = 48;
 
 // 表格列布局：左右两侧固定宽度列，文件名与描述列自适应；窗口较窄时隐藏描述列
 struct ColRects {
@@ -363,6 +363,7 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
     const qint64 size = index.data(DownloadTableModel::SizeRole).toLongLong();
     const qint64 speed = index.data(DownloadTableModel::SpeedRole).toLongLong();
     const int percent = index.data(DownloadTableModel::PercentRole).toInt();
+    const QVariantList segProgress = index.data(DownloadTableModel::SegmentProgressRole).toList();
     const QString name = index.data(Qt::DisplayRole).toString();
     const QString url = index.data(DownloadTableModel::UrlRole).toString();
     const QString desc =
@@ -408,14 +409,12 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
         painter->drawText(c.size, Qt::AlignRight | Qt::AlignVCenter, text);
     }
 
-    // 进度：10 格分段条 + 等宽百分比
+    // 进度：多连接任务逐连接显示细条（最多 8 条）；HLS 与单连接任务保持整体分段条
     {
         const int segW = 7;
         const int gap = 2;
         const int barW = 10 * segW + 9 * gap; // 88
-        const int barH = 6;
         const int bx = c.progress.left();
-        const int by = c.progress.top() + (c.progress.height() - barH) / 2;
 
         QColor fill = Theme::InkMuted;
         if (status == TaskStatus::Downloading || status == TaskStatus::Probing)
@@ -425,14 +424,41 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
         else if (status == TaskStatus::Error)
             fill = Theme::Danger;
 
-        const qreal frac = percent >= 0 ? qBound(0, percent, 100) / 100.0 : 0.0;
-        for (int i = 0; i < 10; ++i) {
-            const QRect seg(bx + i * (segW + gap), by, segW, barH);
-            painter->fillRect(seg, Theme::Track);
-            const qreal f = qBound<qreal>(0.0, frac * 10.0 - i, 1.0);
-            if (f > 0) {
-                const int fw = qMax(1, static_cast<int>(segW * f + 0.5));
-                painter->fillRect(QRect(seg.left(), seg.top(), fw, seg.height()), fill);
+        if (!isHls && segProgress.size() > 1) {
+            // 分段数超过 8 时按连续分段合并为 8 条，保持总进度比例
+            const int n = segProgress.size();
+            const int bars = qMin(8, n);
+            const int barH = 3;
+            const int barGap = 2;
+            const int totalH = bars * barH + (bars - 1) * barGap;
+            int y = c.progress.top() + (c.progress.height() - totalH) / 2;
+            for (int i = 0; i < bars; ++i) {
+                const int from = i * n / bars;
+                const int to = (i + 1) * n / bars;
+                qreal sum = 0.0;
+                for (int j = from; j < to; ++j)
+                    sum += segProgress.at(j).toReal();
+                const qreal f = to > from ? qBound<qreal>(0.0, sum / (to - from), 1.0) : 0.0;
+                const QRect bar(bx, y, barW, barH);
+                painter->fillRect(bar, Theme::Track);
+                if (f > 0) {
+                    const int fw = qMax(1, static_cast<int>(barW * f + 0.5));
+                    painter->fillRect(QRect(bar.left(), bar.top(), fw, bar.height()), fill);
+                }
+                y += barH + barGap;
+            }
+        } else {
+            const int barH = 6;
+            const int by = c.progress.top() + (c.progress.height() - barH) / 2;
+            const qreal frac = percent >= 0 ? qBound(0, percent, 100) / 100.0 : 0.0;
+            for (int i = 0; i < 10; ++i) {
+                const QRect seg(bx + i * (segW + gap), by, segW, barH);
+                painter->fillRect(seg, Theme::Track);
+                const qreal f = qBound<qreal>(0.0, frac * 10.0 - i, 1.0);
+                if (f > 0) {
+                    const int fw = qMax(1, static_cast<int>(segW * f + 0.5));
+                    painter->fillRect(QRect(seg.left(), seg.top(), fw, seg.height()), fill);
+                }
             }
         }
 
