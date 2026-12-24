@@ -499,7 +499,7 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
 MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* parent)
     : QMainWindow(parent), m_mgr(mgr), m_server(server)
 {
-    setWindowTitle(QStringLiteral("NeatDM · Neat Download Manager for Linux"));
+    setWindowTitle(QStringLiteral("Loofah"));
     setWindowIcon(makeTrayIcon());
     // 去掉系统窗口外框，标题栏、窗口按钮、边缘缩放全部自绘/自管
     setWindowFlags(windowFlags() | Qt::FramelessWindowHint);
@@ -523,7 +523,7 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     titleIcon->setFixedSize(16, 16);
     titleLay->addWidget(titleIcon, 0, Qt::AlignVCenter);
     titleLay->addSpacing(6);
-    QLabel* titleText = new QLabel(QStringLiteral("NeatDM"), m_titleBar);
+    QLabel* titleText = new QLabel(QStringLiteral("Loofah"), m_titleBar);
     titleText->setObjectName(QStringLiteral("titleBarTitle"));
     titleLay->addWidget(titleText, 0, Qt::AlignVCenter);
     titleLay->addSpacing(10);
@@ -579,10 +579,10 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     connect(actAbout, &QAction::triggered, this, [this]() {
         QMessageBox::about(
             this, QStringLiteral("关于"),
-            QStringLiteral("<b>Neat Download Manager for Linux</b><br>"
-                           "兼容 NDM 浏览器扩展（neatextension.v1 协议）的 Linux 下载器<br><br>"
+            QStringLiteral("<b>Loofah</b><br>"
+                           "兼容 NDM 浏览器扩展（neatextension.v1 协议）的跨平台下载器<br><br>"
                            "监听：127.0.0.1:10007/download<br>"
-                           "在 Chrome / Firefox 中安装官方 NeatDownloadManager 扩展即可接管下载。"));
+                           "在 Chrome / Firefox 中安装官方 NeatDownloadManager 扩展或随附的 Loofah 扩展即可接管下载。"));
     });
 
     // 工具栏
@@ -976,7 +976,7 @@ void MainWindow::setupTray()
     headerIcon->setFixedSize(16, 16);
     headerIcon->setAttribute(Qt::WA_TransparentForMouseEvents);
     headerLay->addWidget(headerIcon);
-    QLabel* headerTitle = new QLabel(QStringLiteral("NeatDM"), header);
+    QLabel* headerTitle = new QLabel(QStringLiteral("Loofah"), header);
     headerTitle->setObjectName(QStringLiteral("trayMenuHeaderTitle"));
     headerTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
     headerLay->addWidget(headerTitle);

@@ -6,8 +6,8 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName("NeatDM");
-    QCoreApplication::setApplicationName("neatdm-linux");
+    QCoreApplication::setOrganizationName("Loofah");
+    QCoreApplication::setApplicationName("loofah");
     Settings::instance().load();
     DownloadManager mgr;
     int got = 0; QString gotId;

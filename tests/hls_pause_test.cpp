@@ -1,11 +1,11 @@
 // HLS 暂停/续传测试（不依赖 GUI）。编译：在仓库根目录执行
 //   mkdir -p tests/tmp
-//   moc-qt5 src/neatdm-linux/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
-//   moc-qt5 src/neatdm-linux/src/core/networker.h -o tests/tmp/moc_networker.cpp
-//   moc-qt5 src/neatdm-linux/src/core/settings.h -o tests/tmp/moc_settings.cpp
-//   moc-qt5 src/neatdm-linux/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
-//   g++ -std=c++17 -fPIC -I src/neatdm-linux/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
-//       tests/hls_pause_test.cpp tests/tmp/moc_*.cpp src/neatdm-linux/src/core/*.cpp \
+//   moc-qt5 src/loofah/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
+//   moc-qt5 src/loofah/src/core/networker.h -o tests/tmp/moc_networker.cpp
+//   moc-qt5 src/loofah/src/core/settings.h -o tests/tmp/moc_settings.cpp
+//   moc-qt5 src/loofah/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
+//   g++ -std=c++17 -fPIC -I src/loofah/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
+//       tests/hls_pause_test.cpp tests/tmp/moc_*.cpp src/loofah/src/core/*.cpp \
 //       $(pkg-config --libs Qt5Core Qt5Network) -o tests/tmp/hls_pause_test
 #include <QCoreApplication>
 #include <QDir>
@@ -17,8 +17,8 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName("NeatDM");
-    QCoreApplication::setApplicationName("neatdm-linux");
+    QCoreApplication::setOrganizationName("Loofah");
+    QCoreApplication::setApplicationName("loofah");
     Settings::instance().load();
     DownloadManager mgr;
     DownloadRequest req;

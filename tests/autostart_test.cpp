@@ -7,15 +7,15 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName("NeatDM");
-    QCoreApplication::setApplicationName("neatdm-linux");
+    QCoreApplication::setOrganizationName("Loofah");
+    QCoreApplication::setApplicationName("loofah");
     int fails = 0;
     auto check = [&](const char* n, bool c, const QString& d = QString()) {
         if (c) printf("  PASS  %s\n", n);
         else { ++fails; printf("  FAIL  %s  %s\n", n, qPrintable(d)); }
         fflush(stdout);
     };
-    const QString exe = "/opt/test/neatdm-linux";
+    const QString exe = "/opt/test/loofah";
     check("默认未启用", !isAutostartEnabled());
     check("启用写入成功", setAutostartEnabled(true, exe));
     QFile f(autostartFilePath());
@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     check("isAutostartEnabled 回显", isAutostartEnabled());
     if (f.open(QIODevice::ReadOnly)) {
         const QString c = QString::fromUtf8(f.readAll());
-        check("Exec 行", c.contains(QStringLiteral("Exec=\"/opt/test/neatdm-linux\" --minimized")), c);
+        check("Exec 行", c.contains(QStringLiteral("Exec=\"/opt/test/loofah\" --minimized")), c);
         check("Type 行", c.contains("Type=Application"));
         check("X-GNOME 行", c.contains("X-GNOME-Autostart-enabled=true"));
     }

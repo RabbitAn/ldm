@@ -1,10 +1,10 @@
 // 主题令牌与深色主题测试（不依赖显示服务器，使用 QCoreApplication 验证无窗口场景）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-//   moc src/neatdm-linux/src/ui/theme.cpp -o tests/tmp/theme.moc
-/*   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src -I tests/tmp \
+//   moc src/loofah/src/ui/theme.cpp -o tests/tmp/theme.moc
+/*   g++ -std=c++17 -fPIC -Wall -Wextra -I src/loofah/src -I tests/tmp \
        $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core Qt5DBus) \
-       tests/theme_test.cpp src/neatdm-linux/src/ui/theme.cpp \
+       tests/theme_test.cpp src/loofah/src/ui/theme.cpp \
        $(pkg-config --libs Qt5Widgets Qt5Gui Qt5Core Qt5DBus) -o tests/tmp/theme_test
 // 运行：tests/tmp/theme_test */
 #include <QColor>

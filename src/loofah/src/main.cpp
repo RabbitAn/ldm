@@ -44,11 +44,11 @@ int main(int argc, char** argv)
     }
 #endif
     QApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("NeatDM"));
-    QCoreApplication::setApplicationName(QStringLiteral("neatdm-linux"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
+    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
+    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("2.0.0"));
 #if defined(Q_OS_LINUX)
-    QGuiApplication::setDesktopFileName(QStringLiteral("neatdm-linux"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("loofah"));
 #endif
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
@@ -56,7 +56,7 @@ int main(int argc, char** argv)
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Neat Download Manager for Linux —— 兼容 NDM 浏览器扩展的下载器"));
+        QStringLiteral("Loofah —— 兼容 NDM 浏览器扩展的跨平台下载器"));
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption addOpt(QStringLiteral("add"), QStringLiteral("直接添加下载地址"),
@@ -79,12 +79,12 @@ int main(int argc, char** argv)
                                  QStringLiteral("[url]"));
     parser.process(app);
 
-    // 单实例保护：同一用户只允许一个 NeatDM 进程，重复启动时唤醒已有窗口后退出
+    // 单实例保护：同一用户只允许一个 Loofah 进程，重复启动时唤醒已有窗口后退出
 #if defined(Q_OS_UNIX)
-    const QString instanceName = QStringLiteral("neatdm-linux-%1").arg(static_cast<qulonglong>(getuid()));
+    const QString instanceName = QStringLiteral("loofah-%1").arg(static_cast<qulonglong>(getuid()));
 #else
     const QString userName = qEnvironmentVariable("USERNAME");
-    const QString instanceName = QStringLiteral("neatdm-linux-%1")
+    const QString instanceName = QStringLiteral("loofah-%1")
                                      .arg(userName.isEmpty() ? QStringLiteral("user") : userName);
 #endif
     QString lockDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
@@ -110,7 +110,7 @@ int main(int argc, char** argv)
     QLocalServer instanceServer;
     QLocalServer::removeServer(socketPath);
     if (!instanceServer.listen(socketPath))
-        std::fprintf(stderr, "[neatdm-linux] 警告：无法创建单实例唤醒服务：%s\n",
+        std::fprintf(stderr, "[loofah] 警告：无法创建单实例唤醒服务：%s\n",
                      qPrintable(instanceServer.errorString()));
 
     Settings::instance().load();
@@ -134,7 +134,7 @@ int main(int argc, char** argv)
     });
 
     if (!server.start(10007)) {
-        std::fprintf(stderr, "[neatdm-linux] 警告：无法监听 127.0.0.1:10007（端口被占用？）\n");
+        std::fprintf(stderr, "[loofah] 警告：无法监听 127.0.0.1:10007（端口被占用？）\n");
     }
 
     mgr.loadState();

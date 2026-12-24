@@ -1,8 +1,8 @@
 // 托盘图标模块测试（不依赖窗口，使用 offscreen 平台）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-/*   g++ -std=c++17 -fPIC -I src/neatdm-linux/src $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core) \
-       tests/tray_icon_test.cpp src/neatdm-linux/src/ui/trayicon.cpp \
+/*   g++ -std=c++17 -fPIC -I src/loofah/src $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core) \
+       tests/tray_icon_test.cpp src/loofah/src/ui/trayicon.cpp \
        $(pkg-config --libs Qt5Widgets Qt5Gui Qt5Core) -o tests/tmp/tray_icon_test
 // 运行：QT_QPA_PLATFORM=offscreen tests/tmp/tray_icon_test */
 #include <QApplication>

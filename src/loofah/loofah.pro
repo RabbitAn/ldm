@@ -1,7 +1,7 @@
 QT += core gui widgets network concurrent svg
 unix:!macx: QT += dbus
 CONFIG += c++17
-TARGET = neatdm-linux
+TARGET = loofah
 TEMPLATE = app
 DESTDIR = $$PWD/build
 
@@ -51,10 +51,10 @@ HEADERS += \
 
 RESOURCES += resources/resources.qrc
 
-win32: RC_ICONS = resources/neatdm.ico
+win32: RC_ICONS = resources/loofah.ico
 macx {
     CONFIG += app_bundle
-    ICON = resources/neatdm.icns
+    ICON = resources/loofah.icns
     QMAKE_INFO_PLIST = resources/Info.plist
 }
 

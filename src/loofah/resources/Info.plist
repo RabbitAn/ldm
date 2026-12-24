@@ -3,23 +3,23 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>neatdm-linux</string>
+    <string>loofah</string>
     <key>CFBundleIdentifier</key>
-    <string>com.neatdm.neatdm-linux</string>
+    <string>com.loofah.loofah</string>
     <key>CFBundleName</key>
-    <string>NeatDM</string>
+    <string>Loofah</string>
     <key>CFBundleDisplayName</key>
-    <string>NeatDM</string>
+    <string>Loofah</string>
     <key>CFBundleIconFile</key>
-    <string>neatdm.icns</string>
+    <string>loofah.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>2.0.0</string>
     <key>CFBundleVersion</key>
-    <string>1.0.0</string>
+    <string>2.0.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>LSMinimumSystemVersion</key>

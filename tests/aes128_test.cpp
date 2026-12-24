@@ -1,8 +1,8 @@
 // 自包含 AES-128-CBC 解密测试（不依赖 GUI）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src $(pkg-config --cflags Qt5Core)
-//       tests/aes128_test.cpp src/neatdm-linux/src/core/aes128.cpp
+//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/loofah/src $(pkg-config --cflags Qt5Core)
+//       tests/aes128_test.cpp src/loofah/src/core/aes128.cpp
 //       $(pkg-config --libs Qt5Core) -o tests/tmp/aes128_test
 // 运行：tests/tmp/aes128_test
 #include <QByteArray>

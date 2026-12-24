@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 resources/neatdm-linux.svg 生成 Windows .ico 与 macOS .icns 图标。
+"""从 resources/loofah.svg 生成 Loofah 的 Windows .ico 与 macOS .icns 图标。
 
 PNG 由 rsvg-convert 渲染，ICO/ICNS 容器仅用 Python 标准库写入。
 生成物提交入库，CI 构建不依赖 rsvg。
@@ -13,9 +13,9 @@ import sys
 import tempfile
 
 RES_DIR = os.path.dirname(os.path.abspath(__file__))
-SVG_PATH = os.path.join(RES_DIR, "neatdm-linux.svg")
-ICO_PATH = os.path.join(RES_DIR, "neatdm.ico")
-ICNS_PATH = os.path.join(RES_DIR, "neatdm.icns")
+SVG_PATH = os.path.join(RES_DIR, "loofah.svg")
+ICO_PATH = os.path.join(RES_DIR, "loofah.ico")
+ICNS_PATH = os.path.join(RES_DIR, "loofah.icns")
 
 # Windows ICO 条目尺寸
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
@@ -89,7 +89,7 @@ def main():
     if shutil.which("rsvg-convert") is None:
         print("错误：未找到 rsvg-convert，请先安装 librsvg", file=sys.stderr)
         return 1
-    tmp_dir = tempfile.mkdtemp(prefix="neatdm-icons-")
+    tmp_dir = tempfile.mkdtemp(prefix="loofah-icons-")
     try:
         rendered = {}
         for size in sorted(set(ICO_SIZES) | {s for _, s in ICNS_BLOCKS}):

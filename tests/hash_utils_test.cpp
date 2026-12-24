@@ -1,9 +1,9 @@
 // 哈希解析与文件哈希计算测试（不依赖 GUI）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src $(pkg-config --cflags Qt5Core)
-//       tests/hash_utils_test.cpp src/neatdm-linux/src/core/hashutils.cpp
-//       src/neatdm-linux/src/core/downloadtask.cpp
+//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/loofah/src $(pkg-config --cflags Qt5Core)
+//       tests/hash_utils_test.cpp src/loofah/src/core/hashutils.cpp
+//       src/loofah/src/core/downloadtask.cpp
 //       $(pkg-config --libs Qt5Core) -o tests/tmp/hash_utils_test
 // 运行：tests/tmp/hash_utils_test
 #include <QCoreApplication>
