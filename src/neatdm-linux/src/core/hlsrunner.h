@@ -82,6 +82,8 @@ private:
     void startPart(int index);
     void handlePartFailure(int index, const QString& err);
     void failAll(const QString& err);
+    bool fetchKey(const QString& keyUri, QByteArray& keyOut);
+    bool decryptFile(QFile& in, QFile& out, const QByteArray& key, const QByteArray& iv);
     void merge();
     void finishOnce(bool ok, const QString& err);
     void abortInternal();
@@ -104,4 +106,8 @@ private:
     QList<int> m_pending;
     QHash<int, int> m_retries;
     QList<QTimer*> m_retryTimers;
+
+    // 解密阶段
+    QNetworkReply* m_keyReply = nullptr;
+    QHash<QString, QByteArray> m_keyCache;
 };

@@ -58,6 +58,7 @@ def main():
         send_hls("http://127.0.0.1:18080/hls/byrange.m3u8", "ByRange Test", "byrange.ts", ts.hls_byrange_expected())
         send_hls("http://127.0.0.1:18080/hls/fmp4.m3u8", "FMP4 Test", "fmp4.mp4", ts.hls_fmp4_expected())
         send_hls("http://127.0.0.1:18080/hls/flaky.m3u8", "Flaky Test", "flaky.ts", ts.hls_flaky_expected(), timeout=15)
+        send_hls("http://127.0.0.1:18080/hls/aes.m3u8", "AES Test", "aes.ts", ts.hls_aes_expected())
 
         # 播放列表 404 → 任务 Error
         ws.send_text("1:GET\r\n2:http://127.0.0.1:18080/hls/missing.m3u8\r\n6:hls\r\n4:Missing\r\n")

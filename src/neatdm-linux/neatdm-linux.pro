@@ -39,3 +39,4 @@ HEADERS += \
     src/ui/settingsdialog.h
 
 QMAKE_CXXFLAGS += -Wall -Wextra
+LIBS += -lcrypto

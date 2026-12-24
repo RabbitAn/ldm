@@ -1,6 +1,7 @@
 #include "hlsrunner.h"
 
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
@@ -11,11 +12,26 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <openssl/evp.h>
+
 namespace {
 
 constexpr int kMaxPartRetries = 5;
+constexpr int kMaxKeyRetries = 3;
 constexpr int kRetryDelayMs = 1000;
 constexpr qint64 kMergeBufferSize = 1024 * 1024;
+
+// 将媒体序号编码为 16 字节大端 IV
+QByteArray bigEndian16(qint64 seq)
+{
+    QByteArray iv(16, '\0');
+    quint64 v = static_cast<quint64>(seq);
+    for (int i = 0; i < 8; ++i) {
+        iv[15 - i] = static_cast<char>(v & 0xff);
+        v >>= 8;
+    }
+    return iv;
+}
 
 // 解析形如 METHOD=AES-128,URI="key.bin",IV=0x... 的属性列表（逗号分隔，值可带引号）
 void parseAttrs(const QString& s, QHash<QString, QString>& out)
@@ -676,6 +692,112 @@ void HlsRunner::failAll(const QString& err)
     emit finished(false, err);
 }
 
+bool HlsRunner::fetchKey(const QString& keyUri, QByteArray& keyOut)
+{
+    const QUrl url(keyUri);
+    if (!url.isValid() || url.scheme().isEmpty())
+        return false;
+    for (int attempt = 0; attempt <= kMaxKeyRetries; ++attempt) {
+        if (m_abort.load() || m_finished)
+            return false;
+        if (attempt > 0) {
+            // 重试前短暂等待
+            QEventLoop wait;
+            QTimer timer;
+            timer.setSingleShot(true);
+            connect(&timer, &QTimer::timeout, &wait, &QEventLoop::quit);
+            timer.start(kRetryDelayMs);
+            wait.exec();
+            if (m_abort.load() || m_finished)
+                return false;
+        }
+
+        QNetworkRequest req(url);
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+        req.setMaximumRedirectsAllowed(10);
+        applyHeaders(req);
+
+        QNetworkReply* reply = m_nam->get(req);
+        m_keyReply = reply;
+
+        QEventLoop loop;
+        QTimer poll;
+        poll.setInterval(100);
+        connect(&poll, &QTimer::timeout, &loop, [this, &loop]() {
+            if (m_abort.load() || m_finished)
+                loop.quit();
+        });
+        connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        poll.start();
+        if (!reply->isFinished())
+            loop.exec();
+        poll.stop();
+
+        if (m_keyReply == reply)
+            m_keyReply = nullptr;
+        reply->disconnect(this);
+        if (m_abort.load() || m_finished) {
+            reply->deleteLater();
+            return false;
+        }
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool netOk = reply->error() == QNetworkReply::NoError;
+        const QByteArray data = reply->readAll();
+        reply->deleteLater();
+        if (netOk && status >= 200 && status < 300 && data.size() == 16) {
+            keyOut = data;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool HlsRunner::decryptFile(QFile& in, QFile& out, const QByteArray& key, const QByteArray& iv)
+{
+    if (key.size() != 16 || iv.size() != 16)
+        return false;
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx)
+        return false;
+    bool ok = EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), nullptr,
+                                 reinterpret_cast<const unsigned char*>(key.constData()),
+                                 reinterpret_cast<const unsigned char*>(iv.constData())) == 1;
+    QByteArray inBuf;
+    inBuf.resize(kMergeBufferSize);
+    QByteArray outBuf;
+    outBuf.resize(kMergeBufferSize + 16);
+    while (ok && !in.atEnd()) {
+        if (m_abort.load()) {
+            ok = false;
+            break;
+        }
+        const qint64 n = in.read(inBuf.data(), inBuf.size());
+        if (n <= 0) {
+            ok = false;
+            break;
+        }
+        int outLen = 0;
+        if (EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(outBuf.data()), &outLen,
+                              reinterpret_cast<const unsigned char*>(inBuf.constData()),
+                              static_cast<int>(n)) != 1) {
+            ok = false;
+            break;
+        }
+        if (outLen > 0 && out.write(outBuf.constData(), outLen) != outLen) {
+            ok = false;
+            break;
+        }
+    }
+    int finalLen = 0;
+    if (ok && EVP_DecryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(outBuf.data()), &finalLen) != 1)
+        ok = false;
+    if (ok && finalLen > 0 && out.write(outBuf.constData(), finalLen) != finalLen)
+        ok = false;
+    EVP_CIPHER_CTX_free(ctx);
+    return ok;
+}
+
 void HlsRunner::merge()
 {
     if (m_finished)
@@ -684,6 +806,23 @@ void HlsRunner::merge()
         finishOnce(false, QStringLiteral("aborted"));
         return;
     }
+
+    // 合并前收集密钥：按 URI 缓存，失败重试
+    for (const HlsPart& part : m_parts) {
+        if (part.keyUri.isEmpty() || m_keyCache.contains(part.keyUri))
+            continue;
+        QByteArray key;
+        if (!fetchKey(part.keyUri, key)) {
+            if (m_abort.load() || m_finished) {
+                finishOnce(false, QStringLiteral("aborted"));
+                return;
+            }
+            finishOnce(false, QStringLiteral("AES 解密失败"));
+            return;
+        }
+        m_keyCache.insert(part.keyUri, key);
+    }
+
     QDir().mkpath(QFileInfo(m_cfg.outputPath).absolutePath());
     QFile out(m_cfg.outputPath);
     if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -694,11 +833,28 @@ void HlsRunner::merge()
     QByteArray buf;
     buf.resize(kMergeBufferSize);
     for (int i = 0; i < m_parts.size(); ++i) {
+        const HlsPart& part = m_parts.at(i);
         QFile in(segPath(i));
         if (!in.open(QIODevice::ReadOnly)) {
             out.close();
             finishOnce(false, QStringLiteral("无法读取分片文件：%1").arg(in.fileName()));
             return;
+        }
+        if (!part.keyUri.isEmpty()) {
+            const QByteArray key = m_keyCache.value(part.keyUri);
+            const QByteArray iv = part.iv.isEmpty() ? bigEndian16(part.seq) : part.iv;
+            if (key.size() != 16 || iv.size() != 16 || !decryptFile(in, out, key, iv)) {
+                in.close();
+                out.close();
+                if (m_abort.load()) {
+                    finishOnce(false, QStringLiteral("aborted"));
+                } else {
+                    finishOnce(false, QStringLiteral("AES 解密失败"));
+                }
+                return;
+            }
+            in.close();
+            continue;
         }
         while (!in.atEnd()) {
             if (m_abort.load()) {
@@ -744,6 +900,14 @@ void HlsRunner::abortInternal()
     if (m_playlistReply) {
         QNetworkReply* r = m_playlistReply;
         m_playlistReply = nullptr;
+        r->disconnect(this);
+        r->abort();
+        r->deleteLater();
+    }
+
+    if (m_keyReply) {
+        QNetworkReply* r = m_keyReply;
+        m_keyReply = nullptr;
         r->disconnect(this);
         r->abort();
         r->deleteLater();
