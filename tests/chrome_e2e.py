@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import testserver  # noqa: E402
 
-APP = os.path.join(HERE, "..", "src", "neatdm-linux", "build", "neatdm-linux")
+APP = os.path.join(HERE, "..", "src", "loofah", "build", "loofah")
 EXT = os.path.join(HERE, "..", "artifacts", "extension", "ext_chrome")
 CHROME = "/opt/google/chrome/chrome"
 BASE = os.path.join(HERE, "tmp", "t_chrome")
@@ -123,9 +123,9 @@ def wait_for(cond, timeout=20, interval=0.2):
 
 def main():
     shutil.rmtree(BASE, ignore_errors=True)
-    for sub in ("config/NeatDM/neatdm-linux", "data", "cache", "out", "profile", "chromedl"):
+    for sub in ("config/Loofah/loofah", "data", "cache", "out", "profile", "chromedl"):
         os.makedirs(os.path.join(BASE, sub), exist_ok=True)
-    cfg = os.path.join(BASE, "config/NeatDM/neatdm-linux/config.ini")
+    cfg = os.path.join(BASE, "config/Loofah/loofah/config.ini")
     with open(cfg, "w") as f:
         f.write("[General]\n")
         f.write(f"DownloadDirectory={BASE}/out\n")
@@ -232,7 +232,7 @@ def main():
         check("Chrome 自带下载已被扩展取消", len(chrome_files) == 0, str(chrome_files))
 
         print("== 4. 校验任务元数据与请求头透传 ==")
-        tasks = json.load(open(os.path.join(BASE, "data/NeatDM/neatdm-linux/tasks.json")))
+        tasks = json.load(open(os.path.join(BASE, "data/Loofah/loofah/tasks.json")))
         t = tasks[0]
         check("任务来源为 browser", t.get("origin") == "browser", t.get("origin"))
         check("任务描述取自页面标题", t.get("description") == "NDM E2E Page", t.get("description"))

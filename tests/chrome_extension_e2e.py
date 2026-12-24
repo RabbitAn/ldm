@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 import testserver  # noqa: E402
 from chrome_e2e import CDP, http_json, port_http_ok, socket_port_open, wait_for  # noqa: E402
 
-APP = os.path.join(HERE, "..", "src", "neatdm-linux", "build", "neatdm-linux")
+APP = os.path.join(HERE, "..", "src", "loofah", "build", "loofah")
 EXT = os.path.join(HERE, "..", "extension", "chrome")
 CHROME = "/opt/google/chrome/chrome"
 BASE = os.path.join(HERE, "tmp", "t_chrome_ext")
@@ -29,10 +29,10 @@ HTTP = "http://127.0.0.1:18080"
 HTTP_PORT = 18080
 CDP_PORT = 9222
 WS_PORT = 10007
-TASKS = os.path.join(BASE, "data", "NeatDM", "neatdm-linux", "tasks.json")
+TASKS = os.path.join(BASE, "data", "Loofah", "loofah", "tasks.json")
 
-DISCONNECTED_TEXTS = ["NeatDM not running", "未连接 NeatDM 桌面程序"]
-CONNECTED_TEXTS = ["Connected to NeatDM", "已连接 NeatDM"]
+DISCONNECTED_TEXTS = ["Loofah not running", "未连接 Loofah 桌面程序"]
+CONNECTED_TEXTS = ["Connected to Loofah", "已连接 Loofah"]
 
 
 def eval_js(cdp, expr, await_promise=False):
@@ -93,9 +93,9 @@ def cleanup_base():
 
 def main():
     shutil.rmtree(BASE, ignore_errors=True)
-    for sub in ("config/NeatDM/neatdm-linux", "data", "cache", "out", "profile", "chromedl"):
+    for sub in ("config/Loofah/loofah", "data", "cache", "out", "profile", "chromedl"):
         os.makedirs(os.path.join(BASE, sub), exist_ok=True)
-    cfg = os.path.join(BASE, "config/NeatDM/neatdm-linux/config.ini")
+    cfg = os.path.join(BASE, "config/Loofah/loofah/config.ini")
     with open(cfg, "w") as f:
         f.write("[General]\n")
         f.write(f"DownloadDirectory={BASE}/out\n")
@@ -103,7 +103,7 @@ def main():
         f.write("MaxConnections=4\n")
 
     if socket_port_open("127.0.0.1", WS_PORT):
-        raise RuntimeError("端口 10007 已被占用，请先停止正在运行的 NeatDM 桌面程序")
+        raise RuntimeError("端口 10007 已被占用，请先停止正在运行的 Loofah 桌面程序")
     if socket_port_open("127.0.0.1", CDP_PORT):
         raise RuntimeError("端口 9222 已被占用，无法启动测试 Chrome")
 
@@ -271,20 +271,20 @@ def main():
               str(playlist_text)[:80])
 
         panel_text_expr = """(() => {
-          const h = document.getElementById('neatdm-panel-host');
+          const h = document.getElementById('loofah-panel-host');
           if (!h || !h.shadowRoot) return '';
           return h.shadowRoot.textContent || '';
         })()"""
         panel_text = wait_for(lambda: (lambda s: s if "plain.m3u8" in s else None)(eval_js(pcdp, panel_text_expr) or ""), 15, 0.2)
         check("媒体面板出现并包含 plain.m3u8", panel_text is not None, str(eval_js(pcdp, panel_text_expr))[:120])
         panel_visible = eval_js(pcdp, """(() => {
-          const h = document.getElementById('neatdm-panel-host');
+          const h = document.getElementById('loofah-panel-host');
           return !!(h && h.shadowRoot && h.shadowRoot.querySelector('.item') && getComputedStyle(h).display !== 'none');
         })()""")
         check("媒体面板可见且含可点击条目", panel_visible is True, str(panel_visible))
 
         clicked = eval_js(pcdp, """(() => {
-          const h = document.getElementById('neatdm-panel-host');
+          const h = document.getElementById('loofah-panel-host');
           const item = h && h.shadowRoot && h.shadowRoot.querySelector('.item');
           if (!item) return false;
           item.click();

@@ -6,7 +6,7 @@ sys.path.insert(0, HERE)
 import testserver as ts
 from ws_client_test import WS
 
-APP = os.path.join(HERE, "..", "src", "neatdm-linux", "build", "neatdm-linux")
+APP = os.path.join(HERE, "..", "src", "loofah", "build", "loofah")
 BASE = os.path.join(HERE, "tmp", "t_hls")
 
 def wait_for(cond, timeout=25, interval=0.1):
@@ -19,9 +19,9 @@ def wait_for(cond, timeout=25, interval=0.1):
 
 def main():
     shutil.rmtree(BASE, ignore_errors=True)
-    for sub in ("config/NeatDM/neatdm-linux", "data", "cache", "out"):
+    for sub in ("config/Loofah/loofah", "data", "cache", "out"):
         os.makedirs(os.path.join(BASE, sub), exist_ok=True)
-    with open(os.path.join(BASE, "config/NeatDM/neatdm-linux/config.ini"), "w") as f:
+    with open(os.path.join(BASE, "config/Loofah/loofah/config.ini"), "w") as f:
         f.write("[General]\n")
         f.write(f"DownloadDirectory={BASE}/out\n")
         f.write(f"TempDirectory={BASE}/cache/temp\n")
@@ -63,7 +63,7 @@ def main():
         # 播放列表 404 → 任务 Error
         ws.send_text("1:GET\r\n2:http://127.0.0.1:18080/hls/missing.m3u8\r\n6:hls\r\n4:Missing\r\n")
         check("missing: waiting", ws.recv_text(5) == "waiting")
-        tasks = os.path.join(BASE, "data/NeatDM/neatdm-linux/tasks.json")
+        tasks = os.path.join(BASE, "data/Loofah/loofah/tasks.json")
         st = wait_for(lambda: next((t["status"] for t in json.load(open(tasks))
                                     if t["url"].endswith("missing.m3u8")), None) in ("error",), 15)
         check("missing: 任务进入 error", bool(st))
