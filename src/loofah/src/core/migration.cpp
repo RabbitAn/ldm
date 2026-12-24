@@ -14,6 +14,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <cstring>
+
 namespace {
 
 // 路径比较时的分隔符/末尾斜杠归一化
@@ -63,25 +65,59 @@ bool rewritePathPrefix(const QString& path, const QString& oldDir, const QString
     return true;
 }
 
-// 复制单个文件：目标已存在则跳过（不覆盖），失败记入 warnings
-bool copyFileIfMissing(const QString& src, const QString& dst, QStringList& warnings)
+// 稀疏感知的临时文件复制：旧版用 QFile::resize 预分配 .part，留下的是稀疏文件，
+// QFile::copy 会逐字节读写并让目标完全占用磁盘（800 MiB 稀疏 -> 800 MiB 实占）。
+// 这里按块读取，全零块跳过不写，只写入非零块；目标先 resize 到源大小，
+// 在支持稀疏文件的文件系统上目标保持稀疏，不支持时也不会写入全零块。失败时清理残留目标。
+bool copyFileSparse(const QString& src, const QString& dst)
+{
+    QFile in(src);
+    if (!in.open(QIODevice::ReadOnly))
+        return false;
+    QFile out(dst);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    const qint64 size = in.size();
+    bool ok = out.resize(size);
+    if (ok && size > 0) {
+        const qint64 chunk = 64 * 1024;
+        const QByteArray zeros(chunk, 0);
+        for (qint64 pos = 0; ok && pos < size;) {
+            const qint64 want = qMin(chunk, size - pos);
+            const QByteArray buf = in.read(want);
+            if (buf.size() != want) {
+                ok = false;
+                break;
+            }
+            // 全零块不写：目标已 resize，空洞读出来就是零
+            if (memcmp(buf.constData(), zeros.constData(), size_t(want)) != 0)
+                ok = out.seek(pos) && out.write(buf) == want;
+            pos += want;
+        }
+    }
+    if (ok)
+        ok = out.size() == size;
+    out.close();
+    if (!ok)
+        QFile::remove(dst);
+    return ok;
+}
+
+// 复制单个临时文件：目标已存在则跳过（不覆盖）；失败记入 warnings
+bool copyTempFileIfMissing(const QString& src, const QString& dst, QStringList& warnings)
 {
     if (QFileInfo::exists(dst))
         return false;
-    const QString parent = QFileInfo(dst).absolutePath();
-    if (!QDir().mkpath(parent)) {
-        warnings << QStringLiteral("无法创建目录：%1").arg(parent);
-        return false;
-    }
-    if (!QFile::copy(src, dst)) {
-        warnings << QStringLiteral("无法复制文件：%1 -> %2").arg(src, dst);
+    if (!copyFileSparse(src, dst)) {
+        warnings << QStringLiteral("无法复制临时文件：%1 -> %2").arg(src, dst);
         return false;
     }
     return true;
 }
 
-// 递归复制目录（含隐藏文件与 .parts 子目录），目标已存在的文件跳过；返回实际复制的文件数
-int copyDirRecursive(const QString& srcDir, const QString& dstDir, QStringList& warnings)
+// 递归复制目录下的临时文件（含隐藏文件与 .parts 子目录），目标已存在的文件跳过；返回实际复制的文件数。
+// 目录符号链接一律跳过，避免复制时成环或把链接目标复制进来。
+int copyTempFilesInDir(const QString& srcDir, const QString& dstDir, QStringList& warnings)
 {
     QDir src(srcDir);
     if (!src.exists())
@@ -94,10 +130,14 @@ int copyDirRecursive(const QString& srcDir, const QString& dstDir, QStringList& 
     const QFileInfoList entries = src.entryInfoList(
         QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
     for (const QFileInfo& fi : entries) {
+        if (fi.isSymLink()) {
+            warnings << QStringLiteral("已跳过符号链接：%1").arg(fi.absoluteFilePath());
+            continue;
+        }
         const QString dstPath = QDir(dstDir).filePath(fi.fileName());
         if (fi.isDir())
-            copied += copyDirRecursive(fi.absoluteFilePath(), dstPath, warnings);
-        else if (copyFileIfMissing(fi.absoluteFilePath(), dstPath, warnings))
+            copied += copyTempFilesInDir(fi.absoluteFilePath(), dstPath, warnings);
+        else if (copyTempFileIfMissing(fi.absoluteFilePath(), dstPath, warnings))
             ++copied;
     }
     return copied;
@@ -174,12 +214,13 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
         oldTempSetting = oldSettings.value(QStringLiteral("TempDirectory")).toString();
         oldAutoStart = oldSettings.value(QStringLiteral("AppAutoStart"), false).toBool();
     }
-    // 新配置已明确关闭自启时尊重用户选择，避免旧配置残留的 AppAutoStart=true 反复启用自启
-    if (oldAutoStart && newConfigExists) {
+    // 新配置已明确关闭自启时尊重用户选择：旧配置残留的 AppAutoStart=true
+    // 或删除失败的旧自启入口都不应在每次启动时重新启用自启
+    bool newConfigDisablesAutostart = false;
+    if (newConfigExists) {
         QSettings newSettings(newPaths.configFile, QSettings::IniFormat);
-        if (newSettings.contains(QStringLiteral("AppAutoStart"))
-            && !newSettings.value(QStringLiteral("AppAutoStart")).toBool())
-            oldAutoStart = false;
+        newConfigDisablesAutostart = newSettings.contains(QStringLiteral("AppAutoStart"))
+                                     && !newSettings.value(QStringLiteral("AppAutoStart")).toBool();
     }
 
     // 1. 配置迁移：旧配置存在且新配置不存在时才迁移
@@ -220,9 +261,12 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
             in.close();
             QJsonParseError err;
             const QJsonDocument doc = QJsonDocument::fromJson(data, &err);
-            if (err.error != QJsonParseError::NoError || !doc.isArray()) {
+            if (err.error != QJsonParseError::NoError) {
                 result.warnings << QStringLiteral("旧任务文件解析失败：%1（%2）")
                                        .arg(oldPaths.tasksFile, err.errorString());
+            } else if (!doc.isArray()) {
+                result.warnings << QStringLiteral("旧任务文件格式无效（应为 JSON 数组）：%1")
+                                       .arg(oldPaths.tasksFile);
             } else {
                 QJsonArray arr = doc.array();
                 for (int i = 0; i < arr.size(); ++i) {
@@ -266,15 +310,63 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
         }
     }
 
-    // 3. 临时文件复制：只要发生任务 tempPath 改写或配置默认临时目录改写，就递归复制旧默认临时目录
+    // 3. 临时文件复制：
+    //    a) 首次迁移（任务 tempPath 改写或配置默认临时目录改写）时，递归复制旧默认临时目录；
+    //    b) 之后每次启动，若新 tasks.json 已存在且有任务的 tempPath 位于新默认临时目录下，
+    //       只检查这些任务引用的文件（<tempPath> 及同目录的 <id>.parts/），
+    //       新目录缺失而旧目录存在的一律补齐（已有文件不覆盖，未引用的文件不复制），
+    //       保证首次复制失败或中途中断后，后续启动仍能回填临时文件。
     if (configTempRewritten || rewrittenTasks > 0) {
-        const int copied = copyDirRecursive(oldPaths.tempDir, newPaths.tempDir, result.warnings);
+        const int copied = copyTempFilesInDir(oldPaths.tempDir, newPaths.tempDir, result.warnings);
         result.tempCopied = copied > 0;
+    } else if (QFile::exists(newPaths.tasksFile) && QDir(oldPaths.tempDir).exists()) {
+        QFile in(newPaths.tasksFile);
+        if (!in.open(QIODevice::ReadOnly)) {
+            result.warnings << QStringLiteral("无法读取新任务文件，跳过临时文件回填：%1")
+                                   .arg(newPaths.tasksFile);
+        } else {
+            const QJsonDocument doc = QJsonDocument::fromJson(in.readAll());
+            in.close();
+            if (!doc.isArray()) {
+                result.warnings << QStringLiteral("新任务文件格式无效（应为 JSON 数组），跳过临时文件回填：%1")
+                                       .arg(newPaths.tasksFile);
+            } else {
+                int copied = 0;
+                const QJsonArray arr = doc.array();
+                for (const QJsonValue& v : arr) {
+                    if (!v.isObject())
+                        continue;
+                    const QJsonObject obj = v.toObject();
+                    const QString tempPath = obj.value(QStringLiteral("tempPath")).toString();
+                    QString oldTempPath;
+                    if (!rewritePathPrefix(tempPath, newPaths.tempDir, oldPaths.tempDir, &oldTempPath))
+                        continue;
+                    // 任务主文件
+                    if (copyTempFileIfMissing(oldTempPath, tempPath, result.warnings))
+                        ++copied;
+                    // 分片目录：<tempPath 同目录>/<id>.parts
+                    const QString id = obj.value(QStringLiteral("id")).toString();
+                    if (!id.isEmpty()) {
+                        copied += copyTempFilesInDir(
+                            QFileInfo(oldTempPath).absolutePath() + QLatin1Char('/') + id
+                                + QStringLiteral(".parts"),
+                            QFileInfo(tempPath).absolutePath() + QLatin1Char('/') + id
+                                + QStringLiteral(".parts"),
+                            result.warnings);
+                    }
+                }
+                result.tempCopied = copied > 0;
+            }
+        }
     }
 
-    // 4. 开机自启：旧入口存在或旧配置 AppAutoStart=true 时写入新入口并删除旧入口
+    // 4. 开机自启：旧入口存在或旧配置 AppAutoStart=true 时写入新入口并删除旧入口；
+    //    新配置明确关闭自启时只清理旧入口，不写入新入口
     const bool oldEntryExists = legacyAutostartExists(oldPaths.autostartEntry);
-    if (oldEntryExists || oldAutoStart) {
+    if (newConfigDisablesAutostart) {
+        if (oldEntryExists)
+            removeLegacyAutostart(oldPaths.autostartEntry, result.warnings);
+    } else if (oldEntryExists || oldAutoStart) {
         if (newAutostartPresent(newPaths)) {
             // 新入口已存在：不覆盖，仅清理可能残留的旧入口，保证重复调用稳定
             if (oldEntryExists)
@@ -316,9 +408,9 @@ Result migrateIfNeeded()
                               + QStringLiteral("/autostart/neatdm-linux.desktop");
 #endif
 
-    // 恢复新标识，计算新路径
-    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
-    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+    // 切换回调用方的新标识（当前组织名/应用名），计算新路径
+    QCoreApplication::setOrganizationName(savedOrg);
+    QCoreApplication::setApplicationName(savedApp);
     Paths newPaths;
     newPaths.configFile = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
                           + QStringLiteral("/config.ini");

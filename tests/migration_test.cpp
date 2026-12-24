@@ -9,6 +9,9 @@
 #include <QTemporaryDir>
 #include <QStringList>
 #include <cstdio>
+#if defined(Q_OS_LINUX)
+#include <sys/stat.h>
+#endif
 #include "core/autostart.h"
 #include "core/migration.h"
 
@@ -522,6 +525,131 @@ int main(int argc, char** argv)
                   && QCoreApplication::applicationName() == QStringLiteral("loofah"));
         setAutostartEnabled(false, exePath);
     }
+
+    // 场景 10：稀疏临时文件迁移后保持稀疏，内容与大小一致
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        tasks.append(a);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        // 构造稀疏源文件：resize 到 4 MiB，仅在开头和结尾写入非零数据
+        const qint64 sparseSize = 4 * 1024 * 1024;
+        QDir().mkpath(p.oldPaths.tempDir);
+        QFile sf(p.oldPaths.tempDir + QStringLiteral("/a.part"));
+        const bool srcOk = sf.open(QIODevice::WriteOnly) && sf.resize(sparseSize)
+                           && sf.seek(0) && sf.write("HEAD", 4) == 4
+                           && sf.seek(sparseSize - 4) && sf.write("TAIL", 4) == 4;
+        sf.close();
+        check("10 稀疏源文件创建", srcOk);
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("10 临时文件复制标记", r.tempCopied);
+        check("10 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+
+        const QString dst = p.newPaths.tempDir + QStringLiteral("/a.part");
+        check("10 目标大小与源一致", QFileInfo(dst).size() == sparseSize,
+              QString::number(QFileInfo(dst).size()));
+        QFile df(dst);
+        df.open(QIODevice::ReadOnly);
+        check("10 头部数据一致", df.read(4) == QByteArray("HEAD"));
+        check("10 尾部数据一致",
+              df.seek(sparseSize - 4) && df.read(4) == QByteArray("TAIL"));
+        check("10 中间为零",
+              df.seek(sparseSize / 2) && df.read(4096) == QByteArray(4096, 0));
+        df.close();
+#if defined(Q_OS_LINUX)
+        struct stat st;
+        if (stat(QFile::encodeName(dst).constData(), &st) == 0) {
+            // 实占应远小于文件大小（仅两端非零块）
+            const qint64 allocated = qint64(st.st_blocks) * 512;
+            check("10 目标保持稀疏（实占远小于大小）", allocated < sparseSize / 4,
+                  QString::number(allocated));
+        } else {
+            check("10 目标保持稀疏（stat 失败）", false, QStringLiteral("stat 失败"));
+        }
+#endif
+    }
+
+    // 场景 11：首次复制失败后，后续启动从旧临时目录回填缺失文件（不覆盖已有文件）
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        tasks.append(a);
+        QJsonObject b;
+        b[QStringLiteral("id")] = QStringLiteral("b");
+        b[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/b.part");
+        tasks.append(b);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.part"), "AAA");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.parts/seg0"), "A0");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/b.part"), "BBB");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/b.parts/seg1"), "B1");
+        // 不属于任何任务的旧临时文件，回填时不应被复制
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/orphan.part"), "ORPHAN");
+
+        Migration::Result r1 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("11 首次临时文件复制标记", r1.tempCopied);
+        check("11 首次无警告", r1.warnings.isEmpty(), r1.warnings.join(QStringLiteral("; ")));
+        check("11 孤立文件首次已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/orphan.part")) == QByteArray("ORPHAN"));
+
+        // 模拟首次复制不完整：删除 b.part、b.parts/seg1、a.parts/seg0；a.part 已有且内容不同
+        QFile::remove(p.newPaths.tempDir + QStringLiteral("/b.part"));
+        QFile::remove(p.newPaths.tempDir + QStringLiteral("/b.parts/seg1"));
+        QFile::remove(p.newPaths.tempDir + QStringLiteral("/a.parts/seg0"));
+        QFile::remove(p.newPaths.tempDir + QStringLiteral("/orphan.part"));
+        writeTextFile(p.newPaths.tempDir + QStringLiteral("/a.part"), "NEW");
+
+        Migration::Result r2 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("11 回填标记 tempCopied", r2.tempCopied);
+        check("11 回填不重复迁移配置/任务", !r2.configMigrated && !r2.tasksMigrated);
+        check("11 回填无警告", r2.warnings.isEmpty(), r2.warnings.join(QStringLiteral("; ")));
+        check("11 b.part 已回填",
+              readAll(p.newPaths.tempDir + QStringLiteral("/b.part")) == QByteArray("BBB"));
+        check("11 b.parts/seg1 已回填",
+              readAll(p.newPaths.tempDir + QStringLiteral("/b.parts/seg1")) == QByteArray("B1"));
+        check("11 a.parts/seg0 已回填",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.parts/seg0")) == QByteArray("A0"));
+        check("11 已有文件不被覆盖",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.part")) == QByteArray("NEW"));
+        check("11 非任务文件不回填",
+              !QFileInfo::exists(p.newPaths.tempDir + QStringLiteral("/orphan.part")));
+        check("11 旧临时文件保留",
+              QFileInfo::exists(p.oldPaths.tempDir + QStringLiteral("/b.part")));
+
+        Migration::Result r3 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("11 第三次无文件可回填", !r3.tempCopied);
+        check("11 第三次无警告", r3.warnings.isEmpty(), r3.warnings.join(QStringLiteral("; ")));
+    }
+
+    // 场景 12：新配置 AppAutoStart=false 时，旧自启入口残留也不写入新自启，仅删除旧入口
+    {
+        setAutostartEnabled(false, exePath);
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, true);
+        writeConfig(p.newPaths.configFile, p.newPaths.tempDir, 2);
+        writeTextFile(p.oldPaths.autostartEntry,
+                      "[Desktop Entry]\nType=Application\nExec=/old/neatdm-linux --minimized\n");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("12 不写入新自启", !r.autostartMigrated);
+        check("12 新自启文件不存在",
+              !QFileInfo::exists(autostartFilePath()) && !isAutostartEnabled());
+        check("12 旧自启文件被删除", !QFileInfo::exists(p.oldPaths.autostartEntry));
+        check("12 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("12 新配置未被覆盖",
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")) == p.newPaths.tempDir);
+    }
+    setAutostartEnabled(false, exePath);
 
     printf("结果: %s\n", fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
