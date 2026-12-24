@@ -22,7 +22,8 @@ SOURCES += \
     src/ui/mainwindow.cpp \
     src/ui/adddialog.cpp \
     src/ui/settingsdialog.cpp \
-    src/ui/theme.cpp
+    src/ui/theme.cpp \
+    src/ui/trayicon.cpp
 
 HEADERS += \
     src/core/downloadrequest.h \
@@ -40,7 +41,8 @@ HEADERS += \
     src/ui/mainwindow.h \
     src/ui/adddialog.h \
     src/ui/settingsdialog.h \
-    src/ui/theme.h
+    src/ui/theme.h \
+    src/ui/trayicon.h
 
 RESOURCES += resources/resources.qrc
 
