@@ -1,39 +1,243 @@
 #include "theme.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QFont>
 #include <QPalette>
+#include <QWidget>
 
 namespace Theme {
 
-const QColor Window(0xF4, 0xF3, 0xEF);
-const QColor Surface(0xFC, 0xFB, 0xF8);
-const QColor Ink(0x1E, 0x22, 0x26);
-const QColor InkMuted(0x5C, 0x62, 0x68);
-const QColor Accent(0x1D, 0x5F, 0xA8);
-const QColor Danger(0xA2, 0x3A, 0x2C);
-const QColor Hover(0xF0, 0xEE, 0xE8);
-const QColor Pressed(0xE6, 0xE3, 0xDB);
-const QColor Track(0xE3, 0xE0, 0xD8);
-const QColor Border(30, 34, 38, 36);          // 墨 14%
-const QColor BorderStrong(30, 34, 38, 64);    // 墨 25%
-const QColor SelectedRow(0xE1, 0xE8, 0xEE);   // Surface 叠 12% 强调色
-const QColor Divider(30, 34, 38, 28);         // 墨 11%
+namespace {
+
+// 一套完整主题令牌；setMode 时整体切换到浅色或深色表
+struct TokenTable {
+    QColor window;
+    QColor surface;
+    QColor ink;
+    QColor inkMuted;
+    QColor accent;
+    QColor danger;
+    QColor success;
+    QColor hover;
+    QColor pressed;
+    QColor track;
+    QColor border;
+    QColor borderStrong;
+    QColor selectedRow;
+    QColor divider;
+    QColor captionHover;
+    QColor captionPressed;
+    QColor dangerPressed;
+    QColor accentHover;
+    QColor accentPressed;
+    QColor accentDisabled;
+    QColor inkDisabled;
+};
+
+TokenTable lightTokens()
+{
+    TokenTable t;
+    t.window = QColor(0xF4, 0xF3, 0xEF);
+    t.surface = QColor(0xFC, 0xFB, 0xF8);
+    t.ink = QColor(0x1E, 0x22, 0x26);
+    t.inkMuted = QColor(0x5C, 0x62, 0x68);
+    t.accent = QColor(0x1D, 0x5F, 0xA8);
+    t.danger = QColor(0xA2, 0x3A, 0x2C);
+    t.success = QColor(0x2E, 0x7D, 0x4F);
+    t.hover = QColor(0xF0, 0xEE, 0xE8);
+    t.pressed = QColor(0xE6, 0xE3, 0xDB);
+    t.track = QColor(0xE3, 0xE0, 0xD8);
+    t.border = QColor(30, 34, 38, 36);         // 墨 14%
+    t.borderStrong = QColor(30, 34, 38, 64);   // 墨 25%
+    t.selectedRow = QColor(0xE1, 0xE8, 0xEE);  // Surface 叠 12% 强调色
+    t.divider = QColor(30, 34, 38, 28);        // 墨 11%
+    t.captionHover = QColor(0xE7, 0xE5, 0xE0);
+    t.captionPressed = QColor(0xDE, 0xDB, 0xD5);
+    t.dangerPressed = QColor(0x8A, 0x30, 0x24);
+    t.accentHover = QColor(0x1A, 0x54, 0x96);
+    t.accentPressed = QColor(0x16, 0x4A, 0x85);
+    t.accentDisabled = QColor(0x9D, 0xB6, 0xD3);
+    t.inkDisabled = QColor(0x9A, 0xA0, 0xA4);
+    return t;
+}
+
+TokenTable darkTokens()
+{
+    TokenTable t;
+    t.window = QColor(0x1B, 0x1D, 0x20);
+    t.surface = QColor(0x23, 0x26, 0x2A);
+    t.ink = QColor(0xE6, 0xE8, 0xEA);
+    t.inkMuted = QColor(0x9C, 0xA3, 0xAA);
+    t.accent = QColor(0x5B, 0x9B, 0xDD);
+    t.danger = QColor(0xE0, 0x7B, 0x6C);
+    t.success = QColor(0x4C, 0xAF, 0x7A);
+    t.hover = QColor(0x2B, 0x2F, 0x34);
+    t.pressed = QColor(0x34, 0x39, 0x40);
+    t.track = QColor(0x3A, 0x40, 0x48);
+    t.border = QColor(230, 232, 234, 36);       // 亮 14%
+    t.borderStrong = QColor(230, 232, 234, 72); // 亮 28%
+    t.selectedRow = QColor(0x2A, 0x39, 0x48);
+    t.divider = QColor(230, 232, 234, 26);      // 亮 10%
+    t.captionHover = QColor(0x2B, 0x2F, 0x34);
+    t.captionPressed = QColor(0x34, 0x39, 0x40);
+    t.dangerPressed = QColor(0xB8, 0x5A, 0x4C);
+    t.accentHover = QColor(0x6B, 0xA9, 0xE6);
+    t.accentPressed = QColor(0x7B, 0xB5, 0xEC);
+    t.accentDisabled = QColor(0x3A, 0x56, 0x78);
+    t.inkDisabled = QColor(0x6E, 0x75, 0x7C);
+    return t;
+}
+
+QString hex(const QColor& c)
+{
+    return c.name(QColor::HexRgb).toUpper();
+}
+
+QString alpha(const QColor& c, int percent)
+{
+    return QStringLiteral("rgba(%1, %2, %3, %4%)")
+        .arg(c.red())
+        .arg(c.green())
+        .arg(c.blue())
+        .arg(percent);
+}
+
+// 带透明度的令牌转为 QSS 百分比 rgba，否则输出 #RRGGBB
+QString token(const QColor& c)
+{
+    if (c.alpha() < 255)
+        return alpha(c, qRound(c.alpha() * 100.0 / 255.0));
+    return hex(c);
+}
+
+} // namespace
+
+QColor Window;
+QColor Surface;
+QColor Ink;
+QColor InkMuted;
+QColor Accent;
+QColor Danger;
+QColor Success;
+QColor Hover;
+QColor Pressed;
+QColor Track;
+QColor Border;
+QColor BorderStrong;
+QColor SelectedRow;
+QColor Divider;
+QColor CaptionHover;
+QColor CaptionPressed;
+QColor DangerPressed;
+QColor AccentHover;
+QColor AccentPressed;
+QColor AccentDisabled;
+QColor InkDisabled;
+
+namespace {
+
+Mode g_mode = Mode::System;
+bool g_dark = false;
+
+void assignTokens(const TokenTable& t)
+{
+    Window = t.window;
+    Surface = t.surface;
+    Ink = t.ink;
+    InkMuted = t.inkMuted;
+    Accent = t.accent;
+    Danger = t.danger;
+    Success = t.success;
+    Hover = t.hover;
+    Pressed = t.pressed;
+    Track = t.track;
+    Border = t.border;
+    BorderStrong = t.borderStrong;
+    SelectedRow = t.selectedRow;
+    Divider = t.divider;
+    CaptionHover = t.captionHover;
+    CaptionPressed = t.captionPressed;
+    DangerPressed = t.dangerPressed;
+    AccentHover = t.accentHover;
+    AccentPressed = t.accentPressed;
+    AccentDisabled = t.accentDisabled;
+    InkDisabled = t.inkDisabled;
+}
+
+// 静态初始化：在任何 setMode 调用前默认使用浅色令牌
+const bool g_initialTokens = []() {
+    assignTokens(lightTokens());
+    return true;
+}();
+
+} // namespace
+
+Mode mode()
+{
+    return g_mode;
+}
+
+bool isDark()
+{
+    return g_dark;
+}
+
+Mode modeFromString(const QString& value)
+{
+    const QString v = value.trimmed().toLower();
+    if (v == QLatin1String("light"))
+        return Mode::Light;
+    if (v == QLatin1String("dark"))
+        return Mode::Dark;
+    return Mode::System;
+}
+
+QString modeToString(Mode mode)
+{
+    switch (mode) {
+    case Mode::Light:
+        return QStringLiteral("light");
+    case Mode::Dark:
+        return QStringLiteral("dark");
+    case Mode::System:
+        break;
+    }
+    return QStringLiteral("system");
+}
+
+void setMode(Mode mode)
+{
+    g_mode = mode;
+    // System 模式暂按浅色解析，系统深浅色检测由后续任务接入
+    g_dark = (mode == Mode::Dark);
+    assignTokens(g_dark ? darkTokens() : lightTokens());
+
+    // 仅在存在 QApplication（有 GUI）时重新应用并刷新顶层窗口；QCoreApplication / 无实例场景仅更新令牌
+    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance())) {
+        apply(*app);
+        const auto widgets = QApplication::topLevelWidgets();
+        for (QWidget* w : widgets) {
+            if (w)
+                w->update();
+        }
+    }
+}
 
 QString styleSheet()
 {
-    return QStringLiteral(R"QSS(
+    QString qss = QStringLiteral(R"QSS(
 QWidget {
     font-family: "Noto Sans CJK SC";
     font-size: 12px;
-    color: #1E2226;
+    color: @ink@;
 }
 QMainWindow, QDialog {
-    background-color: #F4F3EF;
+    background-color: @window@;
 }
 QMenuBar {
     background-color: transparent;
-    color: #1E2226;
+    color: @ink@;
     border: none;
     padding: 0;
 }
@@ -43,35 +247,35 @@ QMenuBar::item {
     border-radius: 2px;
 }
 QLabel#titleBarTitle {
-    color: #1E2226;
+    color: @ink@;
     font-size: 12px;
     font-weight: 600;
 }
 QMenuBar::item:selected {
-    background-color: #1D5FA8;
-    color: #FCFBF8;
+    background-color: @accent@;
+    color: @surface@;
 }
 QMenu {
-    background-color: #FCFBF8;
-    border: 1px solid rgba(30, 34, 38, 22%);
+    background-color: @surface@;
+    border: 1px solid @menuBorder@;
     border-radius: 2px;
     padding: 3px;
 }
 QMenu::item {
     padding: 4px 26px 4px 10px;
     border-radius: 2px;
-    color: #1E2226;
+    color: @ink@;
 }
 QMenu::item:selected {
-    background-color: #1D5FA8;
-    color: #FCFBF8;
+    background-color: @accent@;
+    color: @surface@;
 }
 QMenu::item:disabled {
-    color: #9AA0A4;
+    color: @inkDisabled@;
 }
 QMenu::separator {
     height: 1px;
-    background-color: rgba(30, 34, 38, 10%);
+    background-color: @divider@;
     margin: 4px 6px;
 }
 QMenu::indicator {
@@ -79,134 +283,134 @@ QMenu::indicator {
     height: 12px;
 }
 QWidget#toolBar {
-    background-color: #F4F3EF;
-    border-bottom: 1px solid rgba(30, 34, 38, 14%);
+    background-color: @window@;
+    border-bottom: 1px solid @border@;
 }
 QFrame#vDivider {
-    background-color: rgba(30, 34, 38, 16%);
+    background-color: @vDivider@;
     max-width: 1px;
     min-width: 1px;
 }
 QWidget#statusBar {
-    background-color: #F4F3EF;
-    border-top: 1px solid rgba(30, 34, 38, 14%);
+    background-color: @window@;
+    border-top: 1px solid @border@;
 }
 QLabel#statusText {
-    color: #5C6268;
+    color: @inkMuted@;
     font-size: 12px;
 }
 QLabel#statusSpeed {
-    color: #1E2226;
+    color: @ink@;
     font-family: "Noto Sans Mono CJK SC";
     font-size: 12px;
 }
 QLabel#statusDotOn {
-    background-color: #1D5FA8;
+    background-color: @accent@;
     border-radius: 1px;
 }
 QLabel#statusDotOff {
-    background-color: #A23A2C;
+    background-color: @danger@;
     border-radius: 1px;
 }
 QLabel#dialogTitle {
-    color: #1E2226;
+    color: @ink@;
     font-size: 13px;
     font-weight: 600;
 }
 QLabel#dialogSub {
-    color: #5C6268;
+    color: @inkMuted@;
     font-size: 12px;
 }
 QLabel#emptyTitle {
-    color: #1E2226;
+    color: @ink@;
     font-size: 13px;
     font-weight: 600;
 }
 QLabel#emptyDesc {
-    color: #5C6268;
+    color: @inkMuted@;
     font-size: 12px;
 }
 QWidget#emptyPage {
-    background-color: #FCFBF8;
+    background-color: @surface@;
 }
 QPushButton {
-    color: #1E2226;
-    background-color: #FCFBF8;
-    border: 1px solid rgba(30, 34, 38, 24%);
+    color: @ink@;
+    background-color: @surface@;
+    border: 1px solid @borderStrong@;
     border-radius: 2px;
     padding: 4px 12px;
     min-height: 18px;
     font-size: 12px;
 }
 QPushButton:hover {
-    background-color: #F0EEE8;
+    background-color: @hover@;
 }
 QPushButton:pressed {
-    background-color: #E6E3DB;
+    background-color: @pressed@;
 }
 QPushButton:focus {
-    border: 1px solid #1D5FA8;
+    border: 1px solid @accent@;
 }
 QPushButton:disabled {
-    color: #9AA0A4;
-    background-color: #F4F3EF;
-    border-color: rgba(30, 34, 38, 10%);
+    color: @inkDisabled@;
+    background-color: @window@;
+    border-color: @disabledBorder@;
 }
 QPushButton#primaryButton {
-    color: #FCFBF8;
-    background-color: #1D5FA8;
-    border: 1px solid #1D5FA8;
+    color: @surface@;
+    background-color: @accent@;
+    border: 1px solid @accent@;
     font-weight: 600;
     padding: 4px 14px;
 }
 QPushButton#primaryButton:hover {
-    background-color: #1A5496;
-    border-color: #1A5496;
+    background-color: @accentHover@;
+    border-color: @accentHover@;
 }
 QPushButton#primaryButton:pressed {
-    background-color: #164A85;
-    border-color: #164A85;
+    background-color: @accentPressed@;
+    border-color: @accentPressed@;
 }
 QPushButton#primaryButton:focus {
-    border: 1px solid #123C6E;
+    border: 1px solid @accentPressed@;
 }
 QPushButton#primaryButton:disabled {
-    background-color: #9DB6D3;
-    border-color: #9DB6D3;
-    color: #F4F3EF;
+    background-color: @accentDisabled@;
+    border-color: @accentDisabled@;
+    color: @window@;
 }
 QPushButton#ghostButton {
     background-color: transparent;
     border-color: transparent;
-    color: #5C6268;
+    color: @inkMuted@;
 }
 QPushButton#ghostButton:hover {
-    background-color: rgba(30, 34, 38, 6%);
-    color: #1E2226;
+    background-color: @ghostHover@;
+    color: @ink@;
 }
 QPushButton#ghostButton:pressed {
-    background-color: rgba(30, 34, 38, 10%);
+    background-color: @ghostPressed@;
 }
 QLineEdit, QSpinBox, QComboBox {
-    background-color: #FCFBF8;
-    color: #1E2226;
-    border: 1px solid rgba(30, 34, 38, 24%);
+    background-color: @surface@;
+    color: @ink@;
+    border: 1px solid @borderStrong@;
     border-radius: 2px;
     padding: 4px 7px;
     min-height: 18px;
     font-size: 12px;
-    selection-background-color: #1D5FA8;
-    selection-color: #FCFBF8;
+    selection-background-color: @accent@;
+    selection-color: @surface@;
 }
 QLineEdit:hover, QSpinBox:hover, QComboBox:hover {
-    border-color: rgba(30, 34, 38, 38%);
+    border-color: @inputHoverBorder@;
 }
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
-    border: 1px solid #1D5FA8;
+    border: 1px solid @accent@;
 }
 QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
-    color: #9AA0A4;
-    background-color: #F4F3EF;
+    color: @inkDisabled@;
+    background-color: @window@;
 }
 QLineEdit#monoInput {
     font-family: "Noto Sans Mono CJK SC";
@@ -218,17 +422,17 @@ QComboBox::drop-down {
     background: transparent;
 }
 QComboBox::down-arrow {
-    image: url(:/icons/chevron-down.svg);
+    image: url(@chevronDown@);
     width: 10px;
     height: 10px;
 }
 QComboBox QAbstractItemView {
-    background-color: #FCFBF8;
-    border: 1px solid rgba(30, 34, 38, 22%);
+    background-color: @surface@;
+    border: 1px solid @menuBorder@;
     border-radius: 2px;
     padding: 2px;
-    selection-background-color: #1D5FA8;
-    selection-color: #FCFBF8;
+    selection-background-color: @accent@;
+    selection-color: @surface@;
     outline: 0;
 }
 QSpinBox::up-button, QSpinBox::down-button {
@@ -246,17 +450,17 @@ QSpinBox::down-button {
     margin: 0 2px 1px 0;
 }
 QSpinBox::up-arrow {
-    image: url(:/icons/chevron-up.svg);
+    image: url(@chevronUp@);
     width: 9px;
     height: 9px;
 }
 QSpinBox::down-arrow {
-    image: url(:/icons/chevron-down.svg);
+    image: url(@chevronDown@);
     width: 9px;
     height: 9px;
 }
 QCheckBox {
-    color: #1E2226;
+    color: @ink@;
     font-size: 12px;
     spacing: 7px;
 }
@@ -264,48 +468,48 @@ QCheckBox::indicator {
     width: 14px;
     height: 14px;
     border-radius: 2px;
-    border: 1px solid rgba(30, 34, 38, 32%);
-    background-color: #FCFBF8;
+    border: 1px solid @checkBorder@;
+    background-color: @surface@;
 }
 QCheckBox::indicator:hover {
-    border-color: #1D5FA8;
+    border-color: @accent@;
 }
 QCheckBox::indicator:checked {
-    background-color: #1D5FA8;
-    border-color: #1D5FA8;
+    background-color: @accent@;
+    border-color: @accent@;
     image: url(:/icons/check.svg);
 }
 QCheckBox::indicator:disabled {
-    background-color: #F4F3EF;
-    border-color: rgba(30, 34, 38, 12%);
+    background-color: @window@;
+    border-color: @checkDisabledBorder@;
 }
 QListWidget#navList {
-    background-color: #F4F3EF;
+    background-color: @window@;
     border: none;
-    border-right: 1px solid rgba(30, 34, 38, 14%);
+    border-right: 1px solid @border@;
     outline: 0;
     padding: 6px 0;
     font-size: 12px;
 }
 QListWidget#navList::item {
     padding: 7px 10px 7px 12px;
-    color: #5C6268;
+    color: @inkMuted@;
     border-left: 2px solid transparent;
 }
 QListWidget#navList::item:hover {
-    background-color: rgba(30, 34, 38, 6%);
-    color: #1E2226;
+    background-color: @ghostHover@;
+    color: @ink@;
 }
 QListWidget#navList::item:selected {
-    background-color: rgba(29, 95, 168, 12%);
-    color: #1D5FA8;
-    border-left: 2px solid #1D5FA8;
+    background-color: @navSelectedBg@;
+    color: @accent@;
+    border-left: 2px solid @accent@;
 }
 QStackedWidget {
     background-color: transparent;
 }
 QTableView {
-    background-color: #FCFBF8;
+    background-color: @surface@;
     border: none;
     outline: 0;
 }
@@ -319,13 +523,13 @@ QScrollBar:vertical {
     margin: 0;
 }
 QScrollBar::handle:vertical {
-    background-color: rgba(30, 34, 38, 20%);
+    background-color: @scrollHandle@;
     border-radius: 2px;
     min-height: 28px;
     margin: 2px;
 }
 QScrollBar::handle:vertical:hover {
-    background-color: rgba(30, 34, 38, 34%);
+    background-color: @scrollHandleHover@;
 }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
@@ -334,21 +538,56 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
     background: transparent;
 }
 QToolTip {
-    background-color: #1E2226;
-    color: #F4F3EF;
+    background-color: @ink@;
+    color: @window@;
     border: none;
     border-radius: 2px;
     padding: 4px 6px;
     font-size: 12px;
 }
 QMessageBox {
-    background-color: #F4F3EF;
+    background-color: @window@;
 }
 QMessageBox QLabel {
-    color: #1E2226;
+    color: @ink@;
     font-size: 12px;
 }
 )QSS");
+
+    const QString chevronDown = g_dark ? QStringLiteral(":/icons/chevron-down_dark.svg")
+                                       : QStringLiteral(":/icons/chevron-down.svg");
+    const QString chevronUp = g_dark ? QStringLiteral(":/icons/chevron-up_dark.svg")
+                                     : QStringLiteral(":/icons/chevron-up.svg");
+
+    qss.replace(QStringLiteral("@window@"), hex(Window));
+    qss.replace(QStringLiteral("@surface@"), hex(Surface));
+    qss.replace(QStringLiteral("@inkMuted@"), hex(InkMuted));
+    qss.replace(QStringLiteral("@inkDisabled@"), hex(InkDisabled));
+    qss.replace(QStringLiteral("@ink@"), hex(Ink));
+    qss.replace(QStringLiteral("@accentHover@"), hex(AccentHover));
+    qss.replace(QStringLiteral("@accentPressed@"), hex(AccentPressed));
+    qss.replace(QStringLiteral("@accentDisabled@"), hex(AccentDisabled));
+    qss.replace(QStringLiteral("@accent@"), hex(Accent));
+    qss.replace(QStringLiteral("@danger@"), hex(Danger));
+    qss.replace(QStringLiteral("@hover@"), hex(Hover));
+    qss.replace(QStringLiteral("@pressed@"), hex(Pressed));
+    qss.replace(QStringLiteral("@borderStrong@"), token(BorderStrong));
+    qss.replace(QStringLiteral("@border@"), token(Border));
+    qss.replace(QStringLiteral("@divider@"), token(Divider));
+    qss.replace(QStringLiteral("@menuBorder@"), alpha(Ink, 22));
+    qss.replace(QStringLiteral("@vDivider@"), alpha(Ink, 16));
+    qss.replace(QStringLiteral("@inputHoverBorder@"), alpha(Ink, 38));
+    qss.replace(QStringLiteral("@disabledBorder@"), alpha(Ink, 10));
+    qss.replace(QStringLiteral("@ghostHover@"), alpha(Ink, 6));
+    qss.replace(QStringLiteral("@ghostPressed@"), alpha(Ink, 10));
+    qss.replace(QStringLiteral("@checkBorder@"), alpha(Ink, 32));
+    qss.replace(QStringLiteral("@checkDisabledBorder@"), alpha(Ink, 12));
+    qss.replace(QStringLiteral("@navSelectedBg@"), alpha(Accent, 12));
+    qss.replace(QStringLiteral("@scrollHandle@"), alpha(Ink, 20));
+    qss.replace(QStringLiteral("@scrollHandleHover@"), alpha(Ink, 34));
+    qss.replace(QStringLiteral("@chevronDown@"), chevronDown);
+    qss.replace(QStringLiteral("@chevronUp@"), chevronUp);
+    return qss;
 }
 
 void apply(QApplication& app)
@@ -370,6 +609,9 @@ void apply(QApplication& app)
     pal.setColor(QPalette::PlaceholderText, InkMuted);
     pal.setColor(QPalette::ToolTipBase, Ink);
     pal.setColor(QPalette::ToolTipText, Window);
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, InkDisabled);
+    pal.setColor(QPalette::Disabled, QPalette::Text, InkDisabled);
+    pal.setColor(QPalette::Disabled, QPalette::ButtonText, InkDisabled);
     app.setPalette(pal);
     app.setStyleSheet(styleSheet());
 }

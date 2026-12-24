@@ -69,6 +69,7 @@ private:
     void updateActions();
     void setupTray();
     void updateTrayIcon();
+    void refreshThemeIcons();
     Qt::Edges edgesAt(const QPoint& globalPos) const;
 
     DownloadManager* m_mgr = nullptr;

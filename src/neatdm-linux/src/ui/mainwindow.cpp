@@ -107,7 +107,7 @@ StatusStyle statusStyle(TaskStatus s)
     case TaskStatus::Paused:
         return {QStringLiteral("‖"), QStringLiteral("已暂停"), Theme::InkMuted};
     case TaskStatus::Completed:
-        return {QStringLiteral("✓"), QStringLiteral("已完成"), Theme::Ink};
+        return {QStringLiteral("✓"), QStringLiteral("已完成"), Theme::Success};
     case TaskStatus::Error:
         return {QStringLiteral("!"), QStringLiteral("错误"), Theme::Danger};
     }
@@ -203,16 +203,16 @@ protected:
         QColor fg = Theme::Ink;
         if (m_kind == Close) {
             if (down)
-                bg = QColor(0x8A, 0x30, 0x24);
+                bg = Theme::DangerPressed;
             else if (hover)
                 bg = Theme::Danger;
             if (hover || down)
                 fg = Theme::Surface;
         } else {
             if (down)
-                bg = QColor(0xDE, 0xDB, 0xD5);
+                bg = Theme::CaptionPressed;
             else if (hover)
-                bg = QColor(0xE7, 0xE5, 0xE0);
+                bg = Theme::CaptionHover;
         }
         p.fillRect(rect(), bg);
 
@@ -420,7 +420,7 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
         if (status == TaskStatus::Downloading || status == TaskStatus::Probing)
             fill = Theme::Accent;
         else if (status == TaskStatus::Completed)
-            fill = Theme::Ink;
+            fill = Theme::Success;
         else if (status == TaskStatus::Error)
             fill = Theme::Danger;
 
@@ -625,7 +625,7 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
 
     m_btnSettings = new QPushButton(QStringLiteral("设置"), toolBar);
     m_btnSettings->setObjectName(QStringLiteral("ghostButton"));
-    m_btnSettings->setIcon(QIcon(QStringLiteral(":/icons/settings.svg")));
+    refreshThemeIcons();
     m_btnSettings->setIconSize(QSize(14, 14));
     m_btnSettings->setFixedHeight(28);
     m_btnSettings->setCursor(Qt::PointingHandCursor);
@@ -782,6 +782,7 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     setupTray();
     updateActions();
     updateStatusBar();
+    refreshThemeIcons();
     // 全局事件过滤：捕获窗口边缘按下，交给窗口管理器或手动缩放
     qApp->installEventFilter(this);
 }
@@ -885,8 +886,26 @@ void MainWindow::paintEvent(QPaintEvent* event)
 void MainWindow::changeEvent(QEvent* event)
 {
     QMainWindow::changeEvent(event);
-    if (event->type() == QEvent::WindowStateChange && m_btnMax)
+    if (event->type() == QEvent::WindowStateChange && m_btnMax) {
         m_btnMax->setKind(isMaximized() ? CaptionButton::Restore : CaptionButton::Maximize);
+    } else if (event->type() == QEvent::StyleChange
+               || event->type() == QEvent::PaletteChange
+               || event->type() == QEvent::ApplicationPaletteChange) {
+        // 深浅主题切换后同步工具按钮的深色图标变体
+        refreshThemeIcons();
+    }
+}
+
+void MainWindow::refreshThemeIcons()
+{
+    if (!m_btnSettings)
+        return;
+    const QString path = Theme::isDark() ? QStringLiteral(":/icons/settings_dark.svg")
+                                         : QStringLiteral(":/icons/settings.svg");
+    if (m_btnSettings->property("themeIconPath").toString() == path)
+        return;
+    m_btnSettings->setProperty("themeIconPath", path);
+    m_btnSettings->setIcon(QIcon(path));
 }
 
 void MainWindow::toggleMaximize()

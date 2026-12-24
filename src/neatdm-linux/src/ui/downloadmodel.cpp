@@ -4,6 +4,7 @@
 
 #include "core/downloadmanager.h"
 #include "format.h"
+#include "ui/theme.h"
 
 DownloadTableModel::DownloadTableModel(DownloadManager* mgr, QObject* parent)
     : QAbstractTableModel(parent), m_mgr(mgr)
@@ -130,9 +131,9 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
     } else if (role == Qt::ForegroundRole) {
         if (col == ColStatus) {
             if (t.status == TaskStatus::Error)
-                return QColor(0xC0, 0x39, 0x2B);
+                return Theme::Danger;
             if (t.status == TaskStatus::Completed)
-                return QColor(0x27, 0xAE, 0x60);
+                return Theme::Success;
         }
     }
     return QVariant();
