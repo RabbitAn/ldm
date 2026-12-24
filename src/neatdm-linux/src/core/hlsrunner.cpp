@@ -734,13 +734,18 @@ bool HlsRunner::fetchKey(const QString& keyUri, QByteArray& keyOut)
             loop.exec();
         poll.stop();
 
+        if (m_abort.load() || m_finished) {
+            // 嵌套事件循环期间 abort() 可能已中止并安排删除该 reply，避免悬空解引用
+            if (m_keyReply == reply) {
+                m_keyReply = nullptr;
+                reply->disconnect(this);
+                reply->deleteLater();
+            }
+            return false;
+        }
         if (m_keyReply == reply)
             m_keyReply = nullptr;
         reply->disconnect(this);
-        if (m_abort.load() || m_finished) {
-            reply->deleteLater();
-            return false;
-        }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool netOk = reply->error() == QNetworkReply::NoError;
         const QByteArray data = reply->readAll();
