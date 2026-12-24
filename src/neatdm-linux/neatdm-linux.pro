@@ -1,4 +1,4 @@
-QT += core gui widgets network concurrent
+QT += core gui widgets network concurrent svg
 unix:!macx: QT += dbus
 CONFIG += c++17
 TARGET = neatdm-linux

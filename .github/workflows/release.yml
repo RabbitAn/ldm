@@ -68,7 +68,7 @@ jobs:
         shell: pwsh
         run: |
           pip install aqtinstall
-          aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
+          aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg qttools -O C:\Qt
           Add-Content -Path $env:GITHUB_PATH -Value 'C:\Qt\5.15.2\msvc2019_64\bin' -Encoding Ascii
 
       - name: 构建
@@ -192,7 +192,7 @@ jobs:
       - name: 安装 Qt 5.15.2
         run: |
           pip3 install aqtinstall
-          aqt install-qt mac desktop 5.15.2 clang_64 -O "$HOME/Qt"
+          aqt install-qt mac desktop 5.15.2 clang_64 --archives qtbase qtsvg qttools -O "$HOME/Qt"
           echo "$HOME/Qt/5.15.2/clang_64/bin" >> "$GITHUB_PATH"
 
       - name: 构建
@@ -203,11 +203,15 @@ jobs:
           qmake ..
           make -j"$(sysctl -n hw.ncpu)"
 
-      - name: 签名并打包 dmg
+      - name: 部署运行时、签名并打包 dmg
         run: |
           cd src/neatdm-linux
+          macdeployqt build/neatdm-linux.app
+          test -f build/neatdm-linux.app/Contents/PlugIns/imageformats/libqsvg.dylib
+          test -d build/neatdm-linux.app/Contents/Frameworks/QtSvg.framework
           codesign --force --deep --sign - build/neatdm-linux.app
-          macdeployqt build/neatdm-linux.app -dmg
+          codesign --verify --deep --strict build/neatdm-linux.app
+          hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZO build/neatdm-linux.dmg
           mkdir -p ../../dist
           cp build/neatdm-linux.dmg ../../dist/neatdm-linux-1.0.0-macos-x86_64.dmg
           (cd ../../dist && shasum -a 256 neatdm-linux-1.0.0-macos-x86_64.dmg > neatdm-linux-1.0.0-macos-x86_64.dmg.sha256)
