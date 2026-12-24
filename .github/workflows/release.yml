@@ -1,0 +1,259 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布到的 Release tag（例如 v1.0.0）'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装构建依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev libqt5svg5-dev g++ make
+
+      - name: 构建
+        run: |
+          cd src/neatdm-linux
+          mkdir -p build
+          cd build
+          qmake ..
+          make -j"$(nproc)"
+
+      - name: 打包 tar.gz 与 deb
+        run: |
+          cd src/neatdm-linux
+          bash package_deb.sh
+          bash package.sh
+
+      - name: 上传 Linux 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 配置 MSVC 环境
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: 安装 Qt 5.15.2
+        shell: pwsh
+        run: |
+          pip install aqtinstall
+          aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\Qt\5.15.2\msvc2019_64\bin' -Encoding Ascii
+
+      - name: 构建
+        shell: pwsh
+        run: |
+          cd src\neatdm-linux
+          New-Item -ItemType Directory -Path build -Force | Out-Null
+          cd build
+          qmake .. CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
+          if ($LASTEXITCODE -ne 0) { throw "qmake 失败" }
+          nmake
+          if ($LASTEXITCODE -ne 0) { throw "nmake 失败" }
+
+      - name: 部署运行时并生成绿色包
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Get-ChildItem -Path "src\neatdm-linux\build" -Recurse -Filter "neatdm-linux.exe" | Select-Object -First 1
+          if (-not $exe) { throw "未找到 neatdm-linux.exe" }
+
+          $stage = Join-Path (Get-Location) "dist\win-stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+          & windeployqt --release --compiler-runtime --no-translations --dir $stage $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "windeployqt 失败" }
+          Copy-Item $exe.FullName (Join-Path $stage "neatdm-linux.exe") -Force
+
+          # 确保必要插件与 DLL 存在，缺失时从 Qt 安装目录复制
+          $qtRoot = "C:\Qt\5.15.2\msvc2019_64"
+          $required = @(
+            @{ Rel = "platforms\qwindows.dll"; Src = "plugins\platforms\qwindows.dll" },
+            @{ Rel = "imageformats\qsvg.dll"; Src = "plugins\imageformats\qsvg.dll" },
+            @{ Rel = "Qt5Svg.dll"; Src = "bin\Qt5Svg.dll" },
+            @{ Rel = "styles\qwindowsvistastyle.dll"; Src = "plugins\styles\qwindowsvistastyle.dll" }
+          )
+          foreach ($r in $required) {
+            $dest = Join-Path $stage $r.Rel
+            if (-not (Test-Path $dest)) {
+              $src = Join-Path $qtRoot $r.Src
+              if (-not (Test-Path $src)) { throw "缺少 Qt 组件：$src" }
+              New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+              Copy-Item $src $dest
+            }
+          }
+
+          $readme = @'
+          NeatDM for Windows（neatdm-linux）
+
+          绿色版（免安装）：
+              双击 neatdm-linux.exe 即可运行，可将本目录移动到任意位置。
+
+          安装程序：
+              运行 neatdm-linux-1.0.0-windows-x64-setup.exe
+              默认安装到 %LOCALAPPDATA%\Programs\NeatDM，无需管理员权限。
+
+          卸载：
+              通过「设置 → 应用」或开始菜单卸载 NeatDM。
+              用户配置与下载数据位于 %APPDATA%\NeatDM，卸载时会保留。
+
+          说明：
+              本程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
+          '@
+          Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
+
+          $zipName = "neatdm-linux-1.0.0-windows-x64"
+          $zipStage = Join-Path (Get-Location) "dist\zip-stage"
+          if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
+          $zipRoot = Join-Path $zipStage $zipName
+          New-Item -ItemType Directory -Path $zipRoot -Force | Out-Null
+          Copy-Item (Join-Path $stage "*") $zipRoot -Recurse -Force
+
+          $zipPath = Join-Path (Get-Location) "dist\$zipName.zip"
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          Compress-Archive -Path $zipRoot -DestinationPath $zipPath -CompressionLevel Optimal
+
+      - name: 生成 NSIS 安装程序与校验文件
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install nsis -y --no-progress
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { $makensis = "makensis" }
+
+          $absStage = (Resolve-Path "dist\win-stage").Path
+          $absOut = Join-Path (Get-Location) "dist\neatdm-linux-1.0.0-windows-x64-setup.exe"
+          & $makensis /DVERSION=1.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\neatdm.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
+
+          $names = @(
+            "neatdm-linux-1.0.0-windows-x64.zip",
+            "neatdm-linux-1.0.0-windows-x64-setup.exe"
+          )
+          foreach ($name in $names) {
+            $path = Join-Path (Get-Location) "dist\$name"
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLower()
+            Set-Content -Path "$path.sha256" -Value "$hash  $name" -Encoding ASCII
+          }
+
+      - name: 上传 Windows 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/neatdm-linux-1.0.0-windows-x64.zip
+            dist/neatdm-linux-1.0.0-windows-x64.zip.sha256
+            dist/neatdm-linux-1.0.0-windows-x64-setup.exe
+            dist/neatdm-linux-1.0.0-windows-x64-setup.exe.sha256
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: 安装 Qt 5.15.2
+        run: |
+          pip3 install aqtinstall
+          aqt install-qt mac desktop 5.15.2 clang_64 -O "$HOME/Qt"
+          echo "$HOME/Qt/5.15.2/clang_64/bin" >> "$GITHUB_PATH"
+
+      - name: 构建
+        run: |
+          cd src/neatdm-linux
+          mkdir -p build
+          cd build
+          qmake ..
+          make -j"$(sysctl -n hw.ncpu)"
+
+      - name: 签名并打包 dmg
+        run: |
+          cd src/neatdm-linux
+          codesign --force --deep --sign - build/neatdm-linux.app
+          macdeployqt build/neatdm-linux.app -dmg
+          mkdir -p ../../dist
+          cp build/neatdm-linux.dmg ../../dist/neatdm-linux-1.0.0-macos-x86_64.dmg
+          (cd ../../dist && shasum -a 256 neatdm-linux-1.0.0-macos-x86_64.dmg > neatdm-linux-1.0.0-macos-x86_64.dmg.sha256)
+
+      - name: 上传 macOS 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/neatdm-linux-1.0.0-macos-x86_64.dmg
+            dist/neatdm-linux-1.0.0-macos-x86_64.dmg.sha256
+          if-no-files-found: error
+
+  build-extension:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 打包 Chrome 扩展
+        run: bash extension/package_extension.sh
+
+      - name: 上传 Chrome 扩展产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: |
+            dist/neatdm-chrome-extension-1.0.0.zip
+            dist/neatdm-chrome-extension-1.0.0.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: [build-linux, build-windows, build-macos, build-extension]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 下载全部构建产物
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 上传到 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ github.event_name == 'push' && github.ref_name || inputs.tag }}"
+          ls -la dist
+          gh release view "$TAG" || gh release create "$TAG" --title "NeatDM $TAG" --notes "NeatDM $TAG"
+          gh release upload "$TAG" dist/* --clobber
