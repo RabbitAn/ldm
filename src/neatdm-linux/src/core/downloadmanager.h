@@ -63,6 +63,7 @@ private:
         QHash<NetWorker*, WorkerInfo> info;
         RateLimiter taskLimiter;
         HlsRunner* hls = nullptr;
+        bool hlsResumed = false; // 本轮 HLS runner 是否走续传路径
         bool pausing = false;
         bool failing = false;
         int retries = 0;

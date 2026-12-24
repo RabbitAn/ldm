@@ -304,23 +304,45 @@ void DownloadManager::startHls(const QString& id)
     }
     hcfg.existingParts = t->hlsParsed ? t->hlsParts : QList<HlsPart>();
     hcfg.existingFmp4 = t->hlsFmp4;
+    r->hlsResumed = t->hlsParsed;
+
+    // 上一轮 runner 尚未退出（如暂停后立即续传）：先中止旧 runner，再替换指针
+    if (r->hls) {
+        r->hls->requestAbort();
+        QMetaObject::invokeMethod(r->hls, "abort", Qt::QueuedConnection);
+    }
 
     QThread* th = new QThread(this);
     HlsRunner* runner = new HlsRunner(hcfg);
     runner->moveToThread(th);
     r->hls = runner;
+    // 信号只在其来源仍是当前 runner 时处理，避免旧 runner 的迟到信号影响新任务
+    const auto isCurrent = [this, id, r, runner]() {
+        return m_runners.value(id) == r && r->hls == runner;
+    };
     connect(th, &QThread::started, runner, &HlsRunner::start);
     connect(runner, &HlsRunner::playlistReady, this,
-            [this, id](bool ok, const QList<HlsPart>& parts, bool fmp4, const QString& baseName,
-                       const QString& err) {
+            [this, id, isCurrent](bool ok, const QList<HlsPart>& parts, bool fmp4,
+                                  const QString& baseName, const QString& err) {
+                if (!isCurrent())
+                    return;
                 onHlsPlaylist(id, ok, parts, fmp4, baseName, err);
             });
     connect(runner, &HlsRunner::progress, this,
-            [this, id](qint64 delta) { onHlsProgress(id, delta); });
+            [this, id, isCurrent](qint64 delta) {
+                if (isCurrent())
+                    onHlsProgress(id, delta);
+            });
     connect(runner, &HlsRunner::partDone, this,
-            [this, id](int index, qint64 bytes) { onHlsPartDone(id, index, bytes); });
+            [this, id, isCurrent](int index, qint64 bytes) {
+                if (isCurrent())
+                    onHlsPartDone(id, index, bytes);
+            });
     connect(runner, &HlsRunner::finished, this,
-            [this, id](bool ok, const QString& err) { onHlsFinished(id, ok, err); });
+            [this, id, isCurrent](bool ok, const QString& err) {
+                if (isCurrent())
+                    onHlsFinished(id, ok, err);
+            });
     connect(runner, &HlsRunner::finished, th, &QThread::quit);
     connect(th, &QThread::finished, runner, &QObject::deleteLater);
     connect(th, &QThread::finished, th, &QObject::deleteLater);
@@ -359,16 +381,28 @@ void DownloadManager::onHlsPlaylist(const QString& id, bool ok, const QList<HlsP
     t->errorText.clear();
     t->statusDetail = QStringLiteral("HLS %1 个分片").arg(parts.size());
 
-    const QString pdir = partsDirFor(*t);
-    int done = 0;
-    for (int i = 0; i < parts.size(); ++i) {
-        const QString seg = parts.at(i).init
-                                ? QStringLiteral("init")
-                                : QStringLiteral("seg-%1").arg(i, 5, 10, QChar('0'));
-        if (QFileInfo::exists(pdir + QLatin1Char('/') + seg + QStringLiteral(".done")))
-            ++done;
+    t->hlsPartsDone = 0;
+    if (r->hlsResumed) {
+        // 续传：已完成分片以磁盘 .done 标记为准（本轮 runner 会跳过它们，不再发 partDone），
+        // 已下载字节数按这些分片记录的大小重算，丢弃上轮被丢弃的残缺数据
+        const QString pdir = partsDirFor(*t);
+        qint64 doneBytes = 0;
+        for (int i = 0; i < parts.size(); ++i) {
+            const QString seg = parts.at(i).init
+                                    ? QStringLiteral("init")
+                                    : QStringLiteral("seg-%1").arg(i, 5, 10, QChar('0'));
+            const QString path = pdir + QLatin1Char('/') + seg;
+            if (!QFileInfo::exists(path + QStringLiteral(".done")))
+                continue;
+            ++t->hlsPartsDone;
+            qint64 sz = t->hlsParts.at(i).size;
+            if (sz < 0)
+                sz = QFileInfo(path).size();
+            doneBytes += qMax<qint64>(0, sz);
+        }
+        t->downloaded = doneBytes;
+        t->lastTickBytes = doneBytes;
     }
-    t->hlsPartsDone = done;
     saveState();
     emit tasksChanged();
 }
@@ -388,7 +422,8 @@ void DownloadManager::onHlsPartDone(const QString& id, int index, qint64 bytes)
     if (!t || index < 0 || index >= t->hlsParts.size())
         return;
     t->hlsParts[index].size = bytes;
-    ++t->hlsPartsDone;
+    if (t->hlsPartsDone < t->hlsParts.size())
+        ++t->hlsPartsDone;
     saveState();
     emit progressUpdated();
 }
@@ -397,7 +432,7 @@ void DownloadManager::onHlsFinished(const QString& id, bool ok, const QString& e
 {
     Runner* r = m_runners.value(id);
     if (r)
-        r->hls = nullptr;
+        r->hls = nullptr; // 调用方已确认该信号来自当前 runner
     DownloadTask* t = findTask(id);
     if (!t || t->status == TaskStatus::Paused || t->status == TaskStatus::Error
         || t->status == TaskStatus::Completed) {
@@ -790,8 +825,13 @@ void DownloadManager::completeTask(const QString& id)
     DownloadTask* t = findTask(id);
     if (!t || t->status == TaskStatus::Completed)
         return; // 多个 worker 的 done 信号可能先后触发，避免重复完成
-    if (t->size < 0 || t->segments.isEmpty())
+    if (t->type == QLatin1String("hls")) {
+        // HLS 以合并后输出文件的实际大小为准（重试/续传时 downloaded 可能偏大）
+        const qint64 actual = QFileInfo(t->tempPath).size();
+        t->size = actual > 0 ? actual : t->downloaded;
+    } else if (t->size < 0 || t->segments.isEmpty()) {
         t->size = t->downloaded; // 单连接下载以实际收到字节数为准
+    }
 
     QString target = t->targetPath;
     if (QFile::exists(target)) {
