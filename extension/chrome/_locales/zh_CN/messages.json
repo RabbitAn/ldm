@@ -46,5 +46,17 @@
   },
   "panelFailed": {
     "message": "NeatDM 未连接"
+  },
+  "panelTypeHls": {
+    "message": "HLS"
+  },
+  "panelTypeMedia": {
+    "message": "媒体"
+  },
+  "panelTypeVideo": {
+    "message": "视频"
+  },
+  "panelTypeAudio": {
+    "message": "音频"
   }
 }

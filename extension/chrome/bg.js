@@ -4,6 +4,8 @@ importScripts("protocol.js");
 const WS_URL = "ws://127.0.0.1:10007/download";
 const WS_PROTOCOL = "neatextension.v1";
 const MAX_CACHE_ENTRIES = 50;
+const MAX_MEDIA_CANDIDATES = 50;
+const MEDIA_REQUEST_TYPES = ["media", "xmlhttprequest", "other", "main_frame"];
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 5000;
 
@@ -23,6 +25,8 @@ const headerCache = new Map();
 
 // 每个标签页的媒体候选列表；由媒体嗅探（内容脚本 / 响应观察）填充。
 const mediaByTab = new Map();
+// 用户关闭面板的标签页集合，持久化在 chrome.storage.local 的 panelHiddenTabs。
+let hiddenTabs = new Set();
 
 function stateStorage() {
   try {
@@ -174,6 +178,7 @@ function setShowPanel(value) {
   showPanel = value;
   persistState();
   broadcastState();
+  broadcastPanelState();
 }
 
 function isWsOpen() {
@@ -264,6 +269,15 @@ async function loadState() {
     if (stored) {
       if (typeof stored.waiting === "boolean") waiting = stored.waiting;
       if (typeof stored.showPanel === "boolean") showPanel = stored.showPanel;
+    }
+  } catch (e) {}
+  try {
+    const local = await chrome.storage.local.get(["panelHiddenTabs"]);
+    const arr = local && Array.isArray(local.panelHiddenTabs) ? local.panelHiddenTabs : [];
+    hiddenTabs = new Set();
+    for (let i = 0; i < arr.length; i++) {
+      const id = Number(arr[i]);
+      if (Number.isFinite(id)) hiddenTabs.add(id);
     }
   } catch (e) {}
   await loadSettings();
@@ -482,6 +496,139 @@ async function handleContextMenuClick(info, tab) {
   }
 }
 
+function headerValue(headers, name) {
+  if (!Array.isArray(headers)) return "";
+  const lower = name.toLowerCase();
+  for (let i = 0; i < headers.length; i++) {
+    const h = headers[i];
+    if (!h || typeof h.name !== "string") continue;
+    if (h.name.toLowerCase() === lower) {
+      return h.value === undefined || h.value === null ? "" : String(h.value);
+    }
+  }
+  return "";
+}
+
+function addMediaCandidate(tabId, candidate) {
+  if (typeof tabId !== "number" || tabId < 0 || !candidate || !candidate.url) return false;
+  if (!isInterceptableUrl(candidate.url)) return false;
+  const url = stripHash(candidate.url);
+  if (!url) return false;
+  let list = mediaByTab.get(tabId);
+  if (!Array.isArray(list)) {
+    list = [];
+    mediaByTab.set(tabId, list);
+  }
+  const hasContentType = typeof candidate.contentType === "string" && candidate.contentType !== "";
+  const hasSize = candidate.size !== undefined && candidate.size !== null && candidate.size !== "";
+  const title = candidate.title ? String(candidate.title) : urlBaseName(url);
+  const idx = list.findIndex((c) => c && stripHash(c.url) === url);
+  if (idx >= 0) {
+    const existing = list[idx];
+    let changed = false;
+    if (hasContentType && !existing.contentType) {
+      existing.contentType = candidate.contentType;
+      changed = true;
+    }
+    if (hasSize && (existing.size === undefined || existing.size === null || existing.size === "")) {
+      existing.size = candidate.size;
+      changed = true;
+    }
+    if (title && (!existing.title || existing.title === urlBaseName(existing.url))) {
+      if (existing.title !== title) {
+        existing.title = title;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  list.push({
+    url: url,
+    contentType: hasContentType ? candidate.contentType : "",
+    size: hasSize ? candidate.size : undefined,
+    title: title,
+  });
+  while (list.length > MAX_MEDIA_CANDIDATES) list.shift();
+  return true;
+}
+
+function pushPanelState(tabId) {
+  if (typeof tabId !== "number" || tabId < 0) return;
+  try {
+    chrome.tabs.sendMessage(tabId, {
+      type: "mediaCandidates",
+      candidates: mediaCandidatesForTab(tabId),
+      showPanel: !!showPanel,
+      panelHidden: hiddenTabs.has(tabId),
+    }, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch (e) {}
+}
+
+async function broadcastPanelState() {
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch (e) {
+    return;
+  }
+  if (!Array.isArray(tabs)) return;
+  for (let i = 0; i < tabs.length; i++) {
+    const tab = tabs[i];
+    if (tab && typeof tab.id === "number") pushPanelState(tab.id);
+  }
+}
+
+function handleMediaResponse(details) {
+  if (!details || typeof details.tabId !== "number" || details.tabId < 0) return;
+  const url = details.url || "";
+  if (!isInterceptableUrl(url)) return;
+  let contentType = "";
+  let size;
+  if (Array.isArray(details.responseHeaders)) {
+    contentType = headerValue(details.responseHeaders, "content-type");
+    const len = headerValue(details.responseHeaders, "content-length").trim();
+    if (/^\d+$/.test(len)) {
+      const n = parseInt(len, 10);
+      if (n > 0) size = n;
+    }
+  }
+  if (!isMediaCandidate(url, contentType)) return;
+  const changed = addMediaCandidate(details.tabId, {
+    url: url,
+    contentType: contentType,
+    size: size,
+    title: urlBaseName(url),
+  });
+  if (changed) pushPanelState(details.tabId);
+}
+
+async function persistHiddenTabs() {
+  try {
+    await chrome.storage.local.set({ panelHiddenTabs: Array.from(hiddenTabs) });
+  } catch (e) {}
+}
+
+function notifyToast(tabId, ok) {
+  if (typeof tabId !== "number" || tabId < 0) return;
+  try {
+    chrome.tabs.sendMessage(tabId, { type: "toast", ok: !!ok }, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch (e) {}
+}
+
+async function resolvePanelTabId(message, sender) {
+  if (sender && sender.tab && typeof sender.tab.id === "number") return sender.tab.id;
+  if (message && typeof message.tabId === "number") return message.tabId;
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tabs && tabs[0] && typeof tabs[0].id === "number") return tabs[0].id;
+  } catch (e) {}
+  return null;
+}
+
 function mediaCandidatesForTab(tabId) {
   if (tabId === undefined || tabId === null) return [];
   const list = mediaByTab.get(tabId);
@@ -503,47 +650,52 @@ async function handleDownloadMedia(message, sender) {
   const url = typeof candidate === "string"
     ? candidate
     : (candidate && (candidate.url || candidate.src)) || "";
-  if (!isInterceptableUrl(url)) return { ok: false };
-  if (!isWsOpen()) return { ok: false };
-
-  const mediaTitle = (candidate && typeof candidate === "object" && (candidate.title || candidate.name)) ||
-    urlBaseName(url);
-  const pageUrl = message.pageUrl || (sender && sender.tab && sender.tab.url) || "";
-  const pageTitle = message.pageTitle || (sender && sender.tab && sender.tab.title) || "";
-  const type = typeForUrl(url, true);
-  const cookie = await getCookieString(url);
-  const header = headerCache.get(url) || {};
-  const contentLength = candidate && typeof candidate === "object" &&
-    candidate.size !== undefined && candidate.size !== null && candidate.size !== ""
-    ? candidate.size
-    : undefined;
-  const messageText = buildMessage({
-    method: "GET",
-    url: url,
-    type: type,
-    desc: mediaTitle,
-    title: pageTitle || mediaTitle,
-    pageUrl: pageUrl,
-    referer: pageUrl,
-    origin: header.origin || originOf(pageUrl) || "",
-    cookie: cookie,
-    userAgent: header.userAgent || defaultUserAgent(),
-    contentType: (candidate && typeof candidate === "object" && candidate.contentType) ||
-      header.contentType || "",
-    contentLength: contentLength,
-    mediaDesc: mediaTitle,
-    extraHeaders: header.extraHeaders || {},
-    waiting: waiting,
-  });
-  if (!messageText) return { ok: false };
-  if (!isWsOpen()) return { ok: false };
-  const sock = ws;
-  try {
-    sock.send(messageText);
-  } catch (e) {
-    return { ok: false };
+  const tabId = sender && sender.tab && typeof sender.tab.id === "number"
+    ? sender.tab.id
+    : (message && typeof message.tabId === "number" ? message.tabId : -1);
+  let ok = false;
+  if (isInterceptableUrl(url) && isWsOpen()) {
+    const mediaTitle = (candidate && typeof candidate === "object" && (candidate.title || candidate.name)) ||
+      urlBaseName(url);
+    const pageUrl = (message && message.pageUrl) || (sender && sender.tab && sender.tab.url) || "";
+    const pageTitle = (message && message.pageTitle) || (sender && sender.tab && sender.tab.title) || "";
+    const type = typeForUrl(url, true);
+    const cookie = await getCookieString(url);
+    const header = headerCache.get(url) || {};
+    const contentLength = candidate && typeof candidate === "object" &&
+      candidate.size !== undefined && candidate.size !== null && candidate.size !== ""
+      ? candidate.size
+      : undefined;
+    const messageText = buildMessage({
+      method: "GET",
+      url: url,
+      type: type,
+      desc: mediaTitle,
+      title: pageTitle || mediaTitle,
+      pageUrl: pageUrl,
+      referer: pageUrl,
+      origin: header.origin || originOf(pageUrl) || "",
+      cookie: cookie,
+      userAgent: header.userAgent || defaultUserAgent(),
+      contentType: (candidate && typeof candidate === "object" && candidate.contentType) ||
+        header.contentType || "",
+      contentLength: contentLength,
+      mediaDesc: mediaTitle,
+      extraHeaders: header.extraHeaders || {},
+      waiting: waiting,
+    });
+    if (messageText && isWsOpen()) {
+      const sock = ws;
+      try {
+        sock.send(messageText);
+        ok = true;
+      } catch (e) {
+        ok = false;
+      }
+    }
   }
-  return { ok: true };
+  notifyToast(tabId, ok);
+  return { ok: ok };
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -616,6 +768,33 @@ chrome.downloads.onCreated.addListener((item) => {
   handleDownloadCreated(item).catch(() => {});
 });
 
+chrome.webRequest.onHeadersReceived.addListener(
+  (details) => {
+    handleMediaResponse(details);
+  },
+  { urls: ["http://*/*", "https://*/*"], types: MEDIA_REQUEST_TYPES },
+  ["responseHeaders"]
+);
+
+chrome.webRequest.onCompleted.addListener(
+  (details) => {
+    handleMediaResponse(details);
+  },
+  { urls: ["http://*/*", "https://*/*"], types: MEDIA_REQUEST_TYPES }
+);
+
+chrome.webNavigation.onBeforeNavigate.addListener((details) => {
+  if (!details || details.frameId !== 0) return;
+  if (typeof details.tabId === "number" && details.tabId >= 0) {
+    mediaByTab.delete(details.tabId);
+  }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  mediaByTab.delete(tabId);
+  if (hiddenTabs.delete(tabId)) persistHiddenTabs();
+});
+
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "sync" && changes && changes.interceptDownloads) {
     interceptDownloads = changes.interceptDownloads.newValue !== false;
@@ -625,6 +804,74 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return false;
+  if (message.type === "mediaReport") {
+    const tabId = sender && sender.tab && typeof sender.tab.id === "number" ? sender.tab.id : -1;
+    const items = Array.isArray(message.items) ? message.items : [];
+    let changed = false;
+    if (tabId >= 0) {
+      for (let i = 0; i < items.length; i++) {
+        const raw = items[i];
+        const item = typeof raw === "string" ? { url: raw } : (raw || {});
+        const url = item.url || item.src || "";
+        if (!isInterceptableUrl(url)) continue;
+        const ct = item.contentType || "";
+        if (!isMediaCandidate(url, ct) && !item.kind) continue;
+        if (addMediaCandidate(tabId, {
+          url: url,
+          contentType: ct,
+          size: item.size,
+          title: item.title || urlBaseName(url),
+        })) {
+          changed = true;
+        }
+      }
+      if (changed) pushPanelState(tabId);
+    }
+    try {
+      sendResponse({ ok: true });
+    } catch (e) {}
+    return false;
+  }
+  if (message.type === "getPanelState") {
+    if (sender && sender.tab && typeof sender.tab.id === "number") {
+      const tabId = sender.tab.id;
+      sendResponse({
+        showPanel: !!showPanel,
+        candidates: mediaCandidatesForTab(tabId),
+        panelHidden: hiddenTabs.has(tabId),
+      });
+      return false;
+    }
+    resolvePanelTabId(message, sender)
+      .then((tabId) => {
+        sendResponse({
+          showPanel: !!showPanel,
+          candidates: mediaCandidatesForTab(tabId),
+          panelHidden: tabId !== null && hiddenTabs.has(tabId),
+        });
+      })
+      .catch(() => {
+        sendResponse({ showPanel: !!showPanel, candidates: [], panelHidden: false });
+      });
+    return true;
+  }
+  if (message.type === "setPanelHidden") {
+    const hidden = !!message.hidden;
+    resolvePanelTabId(message, sender)
+      .then(async (tabId) => {
+        if (tabId !== null && tabId !== undefined) {
+          if (hidden) hiddenTabs.add(tabId);
+          else hiddenTabs.delete(tabId);
+          await persistHiddenTabs();
+          if (!hidden) pushPanelState(tabId);
+        }
+        sendResponse({ ok: true, hidden: hidden });
+      })
+      .catch(() => {
+        sendResponse({ ok: false });
+      });
+    return true;
+  }
   if (message.type === "getState") {
     getActiveMediaCount()
       .then((mediaCount) => {

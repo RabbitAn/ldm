@@ -46,5 +46,17 @@
   },
   "panelFailed": {
     "message": "NeatDM not connected"
+  },
+  "panelTypeHls": {
+    "message": "HLS"
+  },
+  "panelTypeMedia": {
+    "message": "Media"
+  },
+  "panelTypeVideo": {
+    "message": "Video"
+  },
+  "panelTypeAudio": {
+    "message": "Audio"
   }
 }
