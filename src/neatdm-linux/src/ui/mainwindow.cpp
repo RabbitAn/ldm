@@ -879,6 +879,16 @@ void MainWindow::toggleMaximize()
         showMaximized();
 }
 
+void MainWindow::showFromSecondInstance()
+{
+    if (isMinimized())
+        showNormal();
+    else
+        show();
+    raise();
+    activateWindow();
+}
+
 QIcon MainWindow::makeAppIcon(int phase)
 {
     QPixmap pm(64, 64);

@@ -38,6 +38,8 @@ public:
 
     // 最大化 / 还原切换（标题栏双击与最大化按钮共用）
     void toggleMaximize();
+    // 重复启动时由已运行实例调用：从托盘/最小化恢复并激活窗口
+    void showFromSecondInstance();
 
 protected:
     void closeEvent(QCloseEvent* event) override;

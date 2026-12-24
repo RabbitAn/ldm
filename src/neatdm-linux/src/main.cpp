@@ -1,10 +1,16 @@
 #include <QApplication>
+#include <QDir>
 #include <QGuiApplication>
 #include <QCommandLineParser>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QLockFile>
+#include <QStandardPaths>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <cstdio>
+#include <unistd.h>
 
 #include "core/downloadmanager.h"
 #include "core/settings.h"
@@ -48,6 +54,30 @@ int main(int argc, char** argv)
     parser.addPositionalArgument(QStringLiteral("url"), QStringLiteral("下载地址（可选）"),
                                  QStringLiteral("[url]"));
     parser.process(app);
+
+    // 单实例保护：同一用户只允许一个 NeatDM 进程，重复启动时唤醒已有窗口后退出
+    const QString instanceName = QStringLiteral("neatdm-linux-%1").arg(static_cast<qulonglong>(getuid()));
+    QString lockDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (lockDir.isEmpty())
+        lockDir = QDir::tempPath();
+    QLockFile instanceLock(lockDir + QLatin1Char('/') + instanceName + QStringLiteral(".lock"));
+    const QString socketPath = lockDir + QLatin1Char('/') + instanceName + QStringLiteral(".sock");
+    if (!instanceLock.tryLock(0)) {
+        QLocalSocket sock;
+        sock.connectToServer(socketPath);
+        if (sock.waitForConnected(500)) {
+            sock.write("show");
+            sock.flush();
+            sock.waitForBytesWritten(500);
+            sock.disconnectFromServer();
+        }
+        return 0;
+    }
+    QLocalServer instanceServer;
+    QLocalServer::removeServer(socketPath);
+    if (!instanceServer.listen(socketPath))
+        std::fprintf(stderr, "[neatdm-linux] 警告：无法创建单实例唤醒服务：%s\n",
+                     qPrintable(instanceServer.errorString()));
 
     Settings::instance().load();
 
@@ -100,6 +130,16 @@ int main(int argc, char** argv)
     }
 
     MainWindow w(&mgr, &server);
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&]() {
+        while (QLocalSocket* s = instanceServer.nextPendingConnection()) {
+            QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
+            s->waitForReadyRead(100);
+            const QByteArray msg = s->readAll();
+            s->disconnectFromServer();
+            if (msg.startsWith("show"))
+                w.showFromSecondInstance();
+        }
+    });
     addFromCli();
     if (parser.isSet(minOpt) && QSystemTrayIcon::isSystemTrayAvailable())
         w.hide();
