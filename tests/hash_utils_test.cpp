@@ -184,6 +184,33 @@ int main(int argc, char** argv)
 
         FileHashes missing = computeFileHashes(dir.filePath(QStringLiteral("not-exists.bin")));
         check("computeFileHashes 不存在文件 ok=false", !missing.ok && missing.md5.isEmpty() && missing.sha256.isEmpty());
+
+        // 取消判定：开始前即取消，立即返回 ok=false 且无部分结果
+        FileHashes canceledStart = computeFileHashes(path, []() { return true; });
+        check("computeFileHashes 立即取消返回 ok=false",
+              !canceledStart.ok && canceledStart.md5.isEmpty() && canceledStart.sha256.isEmpty());
+
+        // 分块间取消：3 MiB 文件在第 2 个分块前取消
+        const QString bigPath = dir.filePath(QStringLiteral("big.bin"));
+        {
+            QFile f(bigPath);
+            const bool opened = f.open(QIODevice::WriteOnly);
+            QByteArray chunk(1024 * 1024, 'x');
+            bool written = opened;
+            for (int i = 0; i < 3 && written; ++i)
+                written = f.write(chunk) == chunk.size();
+            check("写入 3 MiB 临时文件", written);
+        }
+        int calls = 0;
+        FileHashes canceledMid = computeFileHashes(bigPath, [&calls]() {
+            ++calls;
+            return calls >= 2;
+        });
+        check("computeFileHashes 分块间取消返回 ok=false 且无部分结果",
+              !canceledMid.ok && canceledMid.md5.isEmpty() && canceledMid.sha256.isEmpty(),
+              QStringLiteral("ok=%1 md5=%2 sha=%3").arg(canceledMid.ok).arg(canceledMid.md5, canceledMid.sha256));
+        check("computeFileHashes 分块间取消在 2 次判定后停止", calls == 2,
+              QString::number(calls));
     }
 
     // 7. DownloadTask JSON 新字段往返
@@ -193,6 +220,7 @@ int main(int argc, char** argv)
         t.url = QStringLiteral("http://example.com/a.bin");
         t.expectedHash = sha256Hex;
         t.hashAlgorithm = QStringLiteral("SHA-256");
+        t.expectedHashFromServer = true;
         t.md5 = md5Hex;
         t.sha256 = sha256Hex;
         t.hashState = QStringLiteral("verified");
@@ -200,6 +228,7 @@ int main(int argc, char** argv)
         const QJsonObject o = t.toJson();
         check("DownloadTask JSON 键名", o.value("expectedHash").toString() == sha256Hex
                   && o.value("hashAlgorithm").toString() == QStringLiteral("SHA-256")
+                  && o.value("expectedHashFromServer").toBool() == true
                   && o.value("md5").toString() == md5Hex
                   && o.value("sha256").toString() == sha256Hex
                   && o.value("hashState").toString() == QStringLiteral("verified"));
@@ -207,15 +236,16 @@ int main(int argc, char** argv)
         DownloadTask r = DownloadTask::fromJson(o);
         check("DownloadTask JSON 往返",
               r.expectedHash == sha256Hex && r.hashAlgorithm == QStringLiteral("SHA-256")
-                  && r.md5 == md5Hex && r.sha256 == sha256Hex
+                  && r.expectedHashFromServer && r.md5 == md5Hex && r.sha256 == sha256Hex
                   && r.hashState == QStringLiteral("verified"));
 
-        // 旧任务缺少新字段时默认为空字符串
+        // 旧任务缺少新字段时默认为空字符串 / false
         QJsonObject old;
         old["id"] = QStringLiteral("old-1");
         DownloadTask legacy = DownloadTask::fromJson(old);
         check("DownloadTask 旧 JSON 默认空",
               legacy.expectedHash.isEmpty() && legacy.hashAlgorithm.isEmpty()
+                  && !legacy.expectedHashFromServer
                   && legacy.md5.isEmpty() && legacy.sha256.isEmpty() && legacy.hashState.isEmpty());
     }
 

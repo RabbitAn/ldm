@@ -263,7 +263,6 @@ void ensurePortalWatcher()
 {
     if (g_watcherInstalled)
         return;
-    g_watcherInstalled = true;
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected())
         return;
@@ -273,7 +272,9 @@ void ensurePortalWatcher()
                      g_watcher, SLOT(onSettingChanged(QString, QString, QDBusVariant)))) {
         delete g_watcher;
         g_watcher = nullptr;
+        return; // 连接失败时不置位，后续 setMode(System) 可重试
     }
+    g_watcherInstalled = true;
 }
 
 bool resolveSystemDark()
@@ -392,6 +393,10 @@ QMenuBar::item {
 QLabel#titleBarTitle {
     color: @ink@;
     font-size: 12px;
+    font-weight: 600;
+}
+QLabel#trayMenuHeaderTitle {
+    color: @ink@;
     font-weight: 600;
 }
 QMenuBar::item:selected {

@@ -121,6 +121,7 @@ QJsonObject DownloadTask::toJson() const
     o["hlsPartsDone"] = hlsPartsDone;
     o["expectedHash"] = expectedHash;
     o["hashAlgorithm"] = hashAlgorithm;
+    o["expectedHashFromServer"] = expectedHashFromServer;
     o["md5"] = md5;
     o["sha256"] = sha256;
     o["hashState"] = hashState;
@@ -174,6 +175,7 @@ DownloadTask DownloadTask::fromJson(const QJsonObject& o)
     t.hlsPartsDone = o["hlsPartsDone"].toInt(0);
     t.expectedHash = o["expectedHash"].toString();
     t.hashAlgorithm = o["hashAlgorithm"].toString();
+    t.expectedHashFromServer = o["expectedHashFromServer"].toBool(false);
     t.md5 = o["md5"].toString();
     t.sha256 = o["sha256"].toString();
     t.hashState = o["hashState"].toString();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QAtomicInt>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -34,6 +36,7 @@ public:
     void redownloadTask(const QString& id);
     void startVerify(const QString& id); // 启动后台哈希计算
     void onVerifyDone(const QString& id, const FileHashes& hashes); // 校验完成回调
+    void cancelVerification(); // 取消所有进行中的哈希计算并等待退出（幂等，退出时调用）
 
     const QList<DownloadTask>& tasks() const { return m_tasks; }
     DownloadTask* findTask(const QString& id);
@@ -74,6 +77,11 @@ private:
         int probeRetries = 0;   // 探测阶段瞬时网络错误的重试次数
         quint64 probeToken = 0; // 每次探测的唯一标识，避免旧重试定时器干扰新探测
     };
+    // 一次进行中的后台哈希计算：watcher 拥有 future，cancelFlag 供工作线程协作式取消
+    struct VerifyJob {
+        QFutureWatcher<FileHashes>* watcher = nullptr;
+        QAtomicInt* cancelFlag = nullptr;
+    };
 
     void schedule();
     void startTask(const QString& id);
@@ -109,6 +117,7 @@ private:
 
     QList<DownloadTask> m_tasks;
     QHash<QString, Runner*> m_runners;
+    QHash<QFutureWatcher<FileHashes>*, VerifyJob> m_verifyJobs;
     RateLimiter m_globalLimiter;
     QTimer* m_tick = nullptr;
     qint64 m_lastTickMs = 0;

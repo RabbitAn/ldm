@@ -14,10 +14,16 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 #include <QStringList>
+#include <QThread>
 #include <QTimer>
 #include <cstdio>
 #include <functional>
@@ -405,13 +411,23 @@ int main(int argc, char** argv)
     // ---------- 场景 8：mismatch 后 redownloadTask → 清空哈希状态重新下载 ----------
     printf("[场景 8] mismatch 后 redownloadTask\n");
     {
-        const QString oldTarget = mgr.findTask(id2) ? mgr.findTask(id2)->targetPath : QString();
+        const QByteArray content = makeContent(90000, 23);
+        const QString badSha = sha256Hex(content + QByteArray("bad"));
+        DownloadTask* before = mgr.findTask(id2);
+        check("8 redownload 前期望值来自服务器摘要",
+              before && before->expectedHash == badSha && before->expectedHashFromServer,
+              before ? before->expectedHash : QString());
+        const QString oldTarget = before ? before->targetPath : QString();
         mgr.redownloadTask(id2);
         DownloadTask* t = mgr.findTask(id2);
         check("8 立即清空 hashState", t && t->hashState.isEmpty(),
               t ? t->hashState : QString());
         check("8 立即清空 md5/sha256", t && t->md5.isEmpty() && t->sha256.isEmpty(),
               t ? t->md5 + " / " + t->sha256 : QString());
+        check("8 服务器摘要期望值被丢弃",
+              t && t->expectedHash.isEmpty() && t->hashAlgorithm.isEmpty()
+                  && !t->expectedHashFromServer,
+              t ? t->expectedHash + " / " + t->hashAlgorithm : QString());
         check("8 重置下载状态",
               t && !t->probed && t->segments.isEmpty() && t->downloaded == 0,
               t ? QStringLiteral("probed=%1 segs=%2 dl=%3")
@@ -426,11 +442,13 @@ int main(int argc, char** argv)
 
         const WaitResult w = waitForTask(mgr, id2);
         t = mgr.findTask(id2);
-        const QByteArray content = makeContent(90000, 23);
         check("8 重新下载后再次完成校验（仍 mismatch）",
               w.finished && !w.ok && t && t->status == TaskStatus::Error
                   && t->hashState == QLatin1String("mismatch"),
               t ? statusText(t->status) + " / " + t->hashState : QString());
+        check("8 新响应摘要被重新读取",
+              t && t->expectedHash == badSha && t->expectedHashFromServer,
+              t ? t->expectedHash + " / " + QString::number(t->expectedHashFromServer) : QString());
         check("8 重新计算哈希正确",
               t && t->md5 == md5Hex(content) && t->sha256 == sha256Hex(content),
               t ? t->sha256 : QString());
@@ -481,6 +499,47 @@ int main(int argc, char** argv)
                   && t->hashState == QLatin1String("mismatch")
                   && t->sha256 == sha256Hex(content) && QFileInfo::exists(t->targetPath),
               t ? statusText(t->status) + " / " + t->hashState : QString());
+        remember(t);
+    }
+
+    // ---------- 场景 8c：用户期望值在重新下载后保留，且不被服务器摘要覆盖 ----------
+    printf("[场景 8c] 用户期望值在 redownloadTask 后保留\n");
+    {
+        DownloadRequest r;
+        r.url = kBase + "/norange/h8c.bin?size=300000&seed=31&digest=bad-sha256";
+        r.directory = outDir;
+        r.expectedHash = spacedUpper(goodSha);
+        const QString id = mgr.addRequest(r);
+        DownloadTask* added = mgr.findTask(id);
+        check("8c 用户期望值标记为非服务器来源",
+              added && added->expectedHash == goodSha && !added->expectedHashFromServer,
+              added ? added->expectedHash + " / " + QString::number(added->expectedHashFromServer)
+                    : QString());
+        const WaitResult w1 = waitForTask(mgr, id);
+        DownloadTask* t = mgr.findTask(id);
+        check("8c 首次完成校验通过（忽略服务器错误摘要）",
+              w1.finished && w1.ok && t && t->status == TaskStatus::Completed
+                  && t->hashState == QLatin1String("verified")
+                  && t->expectedHash == goodSha && !t->expectedHashFromServer,
+              t ? statusText(t->status) + " / " + t->hashState + " / " + t->expectedHash
+                : QString());
+        const QString oldTarget = t ? t->targetPath : QString();
+        mgr.redownloadTask(id);
+        t = mgr.findTask(id);
+        check("8c 重新下载后保留用户期望值与算法",
+              t && t->expectedHash == goodSha && t->hashAlgorithm == QLatin1String("SHA-256")
+                  && !t->expectedHashFromServer,
+              t ? t->expectedHash + " / " + t->hashAlgorithm : QString());
+        const WaitResult w2 = waitForTask(mgr, id);
+        t = mgr.findTask(id);
+        check("8c 重新下载后仍按用户期望值校验通过",
+              w2.finished && w2.ok && t && t->status == TaskStatus::Completed
+                  && t->hashState == QLatin1String("verified")
+                  && t->expectedHash == goodSha && !t->expectedHashFromServer,
+              t ? statusText(t->status) + " / " + t->hashState + " / " + t->expectedHash
+                : QString());
+        if (!oldTarget.isEmpty())
+            cleanupPaths.append(oldTarget);
         remember(t);
     }
 
@@ -551,6 +610,66 @@ int main(int argc, char** argv)
         check("10 非完成任务的陈旧 computing 被清除",
               t4 && t4->hashState.isEmpty() && t4->status == TaskStatus::Paused,
               t4 ? statusText(t4->status) + " / " + t4->hashState : QString());
+    }
+
+    // ---------- 场景 11：退出时取消进行中的大文件校验，进程迅速退出 ----------
+    printf("[场景 11] cancelVerification 取消大文件哈希并等待退出\n");
+    {
+        const QString bigPath = outDir + QStringLiteral("/cancel-big.bin");
+        const qint64 bigSize = 4LL * 1024 * 1024 * 1024; // 4 GiB 稀疏文件
+        QFile bf(bigPath);
+        const bool opened = bf.open(QIODevice::WriteOnly);
+        const bool resized = opened && bf.resize(bigSize);
+        if (opened)
+            bf.close();
+        check("11 创建 4 GiB 稀疏文件", resized && QFileInfo(bigPath).size() == bigSize,
+              bigPath);
+
+        const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(dataDir);
+        QJsonObject o;
+        o["id"] = QStringLiteral("cancel-1");
+        o["url"] = QStringLiteral("http://example.com/big.bin");
+        o["targetPath"] = bigPath;
+        o["status"] = QStringLiteral("completed");
+        o["hashState"] = QStringLiteral("computing");
+        o["size"] = bigSize;
+        QJsonArray arr;
+        arr.append(o);
+        {
+            QFile sf(dataDir + QStringLiteral("/tasks.json"));
+            const bool sok = sf.open(QIODevice::WriteOnly);
+            if (sok)
+                sf.write(QJsonDocument(arr).toJson());
+            check("11 写入校验中任务状态", sok);
+        }
+
+        int finishedSignals = 0;
+        {
+            DownloadManager mgr3;
+            QObject::connect(&mgr3, &DownloadManager::taskFinished, &mgr3,
+                             [&finishedSignals](const QString&, bool) { ++finishedSignals; });
+            mgr3.loadState();
+            DownloadTask* t = mgr3.findTask(QStringLiteral("cancel-1"));
+            check("11 loadState 启动校验", t && t->hashState == QLatin1String("computing"),
+                  t ? t->hashState : QString());
+            QThread::msleep(50); // 让后台线程进入哈希计算
+
+            QElapsedTimer timer;
+            timer.start();
+            mgr3.cancelVerification();
+            const qint64 elapsed = timer.elapsed();
+            check("11 cancelVerification 迅速返回", elapsed < 2000,
+                  QStringLiteral("%1 ms").arg(elapsed));
+            // 幂等：重复调用不应崩溃
+            mgr3.cancelVerification();
+            QCoreApplication::processEvents();
+            t = mgr3.findTask(QStringLiteral("cancel-1"));
+            check("11 取消后不触发校验完成回调",
+                  t && t->hashState == QLatin1String("computing") && finishedSignals == 0,
+                  t ? t->hashState : QString());
+        }
+        QFile::remove(bigPath);
     }
 
     // 清理测试下载的文件

@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QString>
+#include <functional>
 
 // 解析得到的哈希值（十六进制小写）与算法名（"MD5" / "SHA-256" / 空）
 struct ParsedHash {
@@ -28,4 +29,6 @@ struct FileHashes {
 };
 
 // 按 1 MiB 分块单遍计算文件的 MD5 与 SHA-256；打开或读取失败时 ok=false。
-FileHashes computeFileHashes(const QString& path);
+// 可选取消判定在每个 1 MiB 分块前调用；返回 true 时立即停止并返回 ok=false（无部分结果）。
+FileHashes computeFileHashes(const QString& path,
+                             const std::function<bool()>& isCanceled = nullptr);

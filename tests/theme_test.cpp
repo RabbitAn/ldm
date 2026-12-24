@@ -93,6 +93,12 @@ int main(int argc, char** argv)
           !lightQss.contains(QStringLiteral(":/icons/chevron-down_dark.svg")));
     check("Light QSS 保留 check.svg",
           lightQss.contains(QStringLiteral(":/icons/check.svg")));
+    {
+        const int idx = lightQss.indexOf(QStringLiteral("QLabel#trayMenuHeaderTitle"));
+        const QString rule = idx >= 0 ? lightQss.mid(idx, 120) : QString();
+        check("Light QSS 托盘菜单标题加粗", rule.contains(QStringLiteral("font-weight: 600;")),
+              rule);
+    }
 
     // 深色令牌
     Theme::setMode(Theme::Mode::Dark);

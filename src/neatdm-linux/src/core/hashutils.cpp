@@ -129,9 +129,11 @@ ParsedHash parseDigestHeader(const QByteArray& digest, const QByteArray& reprDig
     return parseDigestHeaderOne(reprDigest);
 }
 
-FileHashes computeFileHashes(const QString& path)
+FileHashes computeFileHashes(const QString& path, const std::function<bool()>& isCanceled)
 {
     FileHashes result;
+    if (isCanceled && isCanceled())
+        return result; // 已取消：不返回部分结果
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return result;
@@ -142,6 +144,8 @@ FileHashes computeFileHashes(const QString& path)
     QByteArray buffer;
     buffer.resize(kChunkSize);
     while (true) {
+        if (isCanceled && isCanceled())
+            return result; // 分块间协作式取消
         const qint64 n = file.read(buffer.data(), kChunkSize);
         if (n < 0)
             return result; // 读取失败

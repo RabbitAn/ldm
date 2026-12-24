@@ -54,6 +54,8 @@ DownloadManager::DownloadManager(QObject* parent)
 
 DownloadManager::~DownloadManager()
 {
+    // 先取消并等待后台哈希计算，避免退出时全局线程池长时间等待大文件哈希
+    cancelVerification();
     // 中止所有工作线程并等待其退出，避免线程仍在运行时对象被销毁
     for (Runner* r : m_runners) {
         r->failing = true;
@@ -179,6 +181,7 @@ QString DownloadManager::addRequest(const DownloadRequest& req)
     if (!expected.value.isEmpty()) {
         t.expectedHash = expected.value;
         t.hashAlgorithm = expected.algorithm;
+        t.expectedHashFromServer = false;
     }
 
     // 文件名：用户指定 > Content-Disposition > URL 路径；无扩展名时按 Content-Type 补
@@ -969,13 +972,45 @@ void DownloadManager::startVerify(const QString& id)
     emit tasksChanged();
 
     const QString path = t->targetPath;
+    auto* cancelFlag = new QAtomicInt(0);
     auto* watcher = new QFutureWatcher<FileHashes>(this);
+    m_verifyJobs.insert(watcher, VerifyJob{watcher, cancelFlag});
     connect(watcher, &QFutureWatcher<FileHashes>::finished, this, [this, id, watcher]() {
+        // 已取消并清理的旧 watcher 迟到回调直接忽略
+        if (!m_verifyJobs.contains(watcher))
+            return;
         const FileHashes hashes = watcher->result();
+        const VerifyJob job = m_verifyJobs.take(watcher);
         watcher->deleteLater();
+        delete job.cancelFlag;
         onVerifyDone(id, hashes);
     });
-    watcher->setFuture(QtConcurrent::run(computeFileHashes, path));
+    watcher->setFuture(QtConcurrent::run([path, cancelFlag]() {
+        return computeFileHashes(path, [cancelFlag]() {
+            return cancelFlag->loadAcquire() != 0;
+        });
+    }));
+}
+
+void DownloadManager::cancelVerification()
+{
+    if (m_verifyJobs.isEmpty())
+        return;
+    const auto jobs = m_verifyJobs;
+    m_verifyJobs.clear();
+    // 先统一置位取消标志，再逐个等待工作线程退出
+    for (const VerifyJob& job : jobs) {
+        if (job.cancelFlag)
+            job.cancelFlag->storeRelease(1);
+    }
+    for (const VerifyJob& job : jobs) {
+        if (job.watcher) {
+            QObject::disconnect(job.watcher, nullptr, this, nullptr);
+            job.watcher->waitForFinished();
+            delete job.watcher;
+        }
+        delete job.cancelFlag;
+    }
 }
 
 void DownloadManager::onVerifyDone(const QString& id, const FileHashes& hashes)
@@ -1038,6 +1073,12 @@ void DownloadManager::resetForRedownload(DownloadTask* t)
     t->md5.clear();
     t->sha256.clear();
     t->hashState.clear();
+    // 服务器响应头摘要已过期，丢弃以便从新响应重新读取；用户填写的期望值保留
+    if (t->expectedHashFromServer) {
+        t->expectedHash.clear();
+        t->hashAlgorithm.clear();
+        t->expectedHashFromServer = false;
+    }
     t->errorText.clear();
     t->statusDetail.clear();
     t->downloaded = 0;
@@ -1067,6 +1108,7 @@ bool DownloadManager::captureDigest(DownloadTask* t, const QByteArray& contentMd
         return false;
     t->expectedHash = h.value;
     t->hashAlgorithm = h.algorithm;
+    t->expectedHashFromServer = true;
     return true;
 }
 

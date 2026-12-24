@@ -83,6 +83,9 @@ int main(int argc, char** argv)
     Theme::apply(app);
 
     DownloadManager mgr;
+    // 退出时在 QApplication 销毁前取消并等待后台哈希计算，避免大文件校验阻塞进程退出
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &mgr,
+                     &DownloadManager::cancelVerification);
     ExtensionServer server;
     {
         const Settings& st = Settings::instance();
@@ -134,12 +137,18 @@ int main(int argc, char** argv)
     // 设置保存后立即重新应用主题，并刷新顶层窗口、自绘图标与托盘图标
     QObject::connect(&Settings::instance(), &Settings::changed, &app, [&app, &w]() {
         const Settings& st = Settings::instance();
-        Theme::setMode(Theme::modeFromString(st.themeMode));
-        Theme::apply(app);
-        const auto widgets = QApplication::topLevelWidgets();
-        for (QWidget* widget : widgets) {
-            if (widget)
-                widget->update();
+        const Theme::Mode newMode = Theme::modeFromString(st.themeMode);
+        if (newMode != Theme::mode()) {
+            // 仅模式变化时重新解析系统主题（System 模式下会查询门户），setMode 已包含 apply 与刷新
+            Theme::setMode(newMode);
+        } else {
+            // 模式未变：直接应用一次当前令牌，避免 System 模式下每次保存都阻塞查询门户
+            Theme::apply(app);
+            const auto widgets = QApplication::topLevelWidgets();
+            for (QWidget* widget : widgets) {
+                if (widget)
+                    widget->update();
+            }
         }
         w.onThemeChanged();
     });

@@ -91,6 +91,7 @@ struct DownloadTask {
     // 哈希校验相关
     QString expectedHash;   // 规范化后的期望值（十六进制小写）
     QString hashAlgorithm;  // "MD5" / "SHA-256" / 空
+    bool expectedHashFromServer = false; // 期望值来自响应头摘要（重新下载时应丢弃并重新读取）
     QString md5;            // 计算得到的 MD5 十六进制值
     QString sha256;         // 计算得到的 SHA-256 十六进制值
     QString hashState;      // "" / computing / verified / computed / mismatch
