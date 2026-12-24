@@ -40,6 +40,8 @@ public:
     void toggleMaximize();
     // 重复启动时由已运行实例调用：从托盘/最小化恢复并激活窗口
     void showFromSecondInstance();
+    // 主题切换后刷新自绘图标与托盘图标
+    void onThemeChanged();
 
 protected:
     void closeEvent(QCloseEvent* event) override;

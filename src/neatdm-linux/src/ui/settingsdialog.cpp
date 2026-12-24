@@ -18,6 +18,7 @@
 
 #include "core/autostart.h"
 #include "core/settings.h"
+#include "ui/theme.h"
 
 SettingsDialog::SettingsDialog(QWidget* parent)
     : QDialog(parent)
@@ -68,7 +69,24 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_autoStart = new QCheckBox(QStringLiteral("开机自动启动（最小化到托盘）"), this);
     m_autoStart->setChecked(isAutostartEnabled());
 
+    // 外观：跟随系统 / 浅色 / 深色，保存后立即生效
+    m_themeMode = new QComboBox(this);
+    m_themeMode->addItems({QStringLiteral("跟随系统"), QStringLiteral("浅色"),
+                           QStringLiteral("深色")});
+    switch (Theme::modeFromString(st.themeMode)) {
+    case Theme::Mode::Light:
+        m_themeMode->setCurrentIndex(1);
+        break;
+    case Theme::Mode::Dark:
+        m_themeMode->setCurrentIndex(2);
+        break;
+    case Theme::Mode::System:
+        break;
+    }
+    m_themeMode->setFixedWidth(150);
+
     auto general = makePage();
+    general.second->addRow(QStringLiteral("外观"), m_themeMode);
     general.second->addRow(QStringLiteral("下载目录"), r1);
     general.second->addRow(QStringLiteral("临时目录"), r2);
     general.second->addRow(m_tray);
@@ -91,6 +109,8 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     m_useUA = new QCheckBox(QStringLiteral("发送自定义 User-Agent"), this);
     m_useUA->setChecked(st.useUAgent);
+    m_verifyHash = new QCheckBox(QStringLiteral("下载完成后校验 MD5 / SHA-256"), this);
+    m_verifyHash->setChecked(st.verifyHash);
     m_agent = new QLineEdit(st.defaultAgent, this);
     m_agent->setCursorPosition(0); // 默认显示 UA 开头
 
@@ -100,6 +120,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     download.second->addRow(QStringLiteral("全局限速"), m_limitKB);
     download.second->addRow(m_useUA);
     download.second->addRow(QStringLiteral("User-Agent"), m_agent);
+    download.second->addRow(m_verifyHash);
 
     // 代理
     m_proxyType = new QComboBox(this);
@@ -208,6 +229,7 @@ void SettingsDialog::apply()
     st.connectionsAtOnce = m_atOnce->value();
     st.bandwidthLimit = static_cast<qint64>(m_limitKB->value()) * 1024;
     st.useUAgent = m_useUA->isChecked();
+    st.verifyHash = m_verifyHash->isChecked();
     st.defaultAgent = m_agent->text().trimmed();
     st.proxyType = m_proxyType->currentIndex();
     st.proxyAddress = m_proxyAddr->text().trimmed();
@@ -219,6 +241,11 @@ void SettingsDialog::apply()
     st.edgePanel = m_edge->isChecked();
     st.minimizeToTray = m_tray->isChecked();
     st.autoStart = m_autoStart->isChecked();
+    const Theme::Mode themeMode = m_themeMode->currentIndex() == 1
+                                      ? Theme::Mode::Light
+                                      : (m_themeMode->currentIndex() == 2 ? Theme::Mode::Dark
+                                                                          : Theme::Mode::System);
+    st.themeMode = Theme::modeToString(themeMode);
     if (!setAutostartEnabled(st.autoStart, QCoreApplication::applicationFilePath())) {
         // 自启动文件写入失败：回退到实际状态，避免设置与真实状态不一致
         st.autoStart = isAutostartEnabled();

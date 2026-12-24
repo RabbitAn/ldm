@@ -27,7 +27,6 @@ int main(int argc, char** argv)
     QGuiApplication::setDesktopFileName(QStringLiteral("neatdm-linux"));
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
-    Theme::apply(app);
     app.setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
@@ -80,6 +79,8 @@ int main(int argc, char** argv)
                      qPrintable(instanceServer.errorString()));
 
     Settings::instance().load();
+    Theme::setMode(Theme::modeFromString(Settings::instance().themeMode));
+    Theme::apply(app);
 
     DownloadManager mgr;
     ExtensionServer server;
@@ -130,6 +131,18 @@ int main(int argc, char** argv)
     }
 
     MainWindow w(&mgr, &server);
+    // 设置保存后立即重新应用主题，并刷新顶层窗口、自绘图标与托盘图标
+    QObject::connect(&Settings::instance(), &Settings::changed, &app, [&app, &w]() {
+        const Settings& st = Settings::instance();
+        Theme::setMode(Theme::modeFromString(st.themeMode));
+        Theme::apply(app);
+        const auto widgets = QApplication::topLevelWidgets();
+        for (QWidget* widget : widgets) {
+            if (widget)
+                widget->update();
+        }
+        w.onThemeChanged();
+    });
     QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&]() {
         while (QLocalSocket* s = instanceServer.nextPendingConnection()) {
             QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);

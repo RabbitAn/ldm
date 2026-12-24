@@ -49,6 +49,10 @@ void Settings::load()
     completionDialog = s.value("CompletionDialog", completionDialog).toBool();
     minimizeToTray = s.value("MinimizeToTray", minimizeToTray).toBool();
     autoStart = s.value("AppAutoStart", autoStart).toBool();
+    themeMode = s.value("ThemeMode", themeMode).toString().trimmed().toLower();
+    if (themeMode != QLatin1String("light") && themeMode != QLatin1String("dark"))
+        themeMode = QStringLiteral("system");
+    verifyHash = s.value("VerifyHash", verifyHash).toBool();
 }
 
 void Settings::save()
@@ -72,6 +76,8 @@ void Settings::save()
     s.setValue("CompletionDialog", completionDialog);
     s.setValue("MinimizeToTray", minimizeToTray);
     s.setValue("AppAutoStart", autoStart);
+    s.setValue("ThemeMode", themeMode);
+    s.setValue("VerifyHash", verifyHash);
     s.sync();
     emit changed();
 }

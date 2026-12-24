@@ -2,7 +2,12 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QFont>
+#include <QObject>
 #include <QPalette>
 #include <QWidget>
 
@@ -171,6 +176,148 @@ const bool g_initialTokens = []() {
     return true;
 }();
 
+// 桌面门户设置服务：org.freedesktop.appearance / color-scheme
+const char kPortalService[] = "org.freedesktop.portal.Desktop";
+const char kPortalPath[] = "/org/freedesktop/portal/desktop";
+const char kPortalInterface[] = "org.freedesktop.portal.Settings";
+const char kAppearanceNamespace[] = "org.freedesktop.appearance";
+const char kColorSchemeKey[] = "color-scheme";
+
+// 首次应用主题前缓存平台调色板判定，避免主题覆盖 QPalette 后误判
+bool g_fallbackResolved = false;
+bool g_fallbackDark = false;
+
+void capturePlatformPalette()
+{
+    if (g_fallbackResolved)
+        return;
+    auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+    if (!app)
+        return;
+    g_fallbackResolved = true;
+    g_fallbackDark = app->palette().color(QPalette::Window).lightness() < 128;
+}
+
+bool platformPaletteDark()
+{
+    capturePlatformPalette();
+    return g_fallbackResolved && g_fallbackDark;
+}
+
+// 解析嵌套 variant 中的 color-scheme：1 深色，2 浅色，0/其他 浅色；无法解析返回 -1
+int parseColorScheme(const QVariant& value)
+{
+    QVariant v = value;
+    while (v.userType() == qMetaTypeId<QDBusVariant>())
+        v = v.value<QDBusVariant>().variant();
+    if (!v.isValid())
+        return -1;
+    bool ok = false;
+    const uint scheme = v.toUInt(&ok);
+    if (!ok)
+        return -1;
+    return scheme == 1 ? 1 : 0;
+}
+
+// 通过门户读取当前系统深浅色；服务不可用或调用失败返回 -1
+int readPortalColorScheme()
+{
+    QDBusInterface iface(QString::fromLatin1(kPortalService), QString::fromLatin1(kPortalPath),
+                         QString::fromLatin1(kPortalInterface), QDBusConnection::sessionBus());
+    if (!iface.isValid())
+        return -1;
+    iface.setTimeout(1000);
+    const QDBusMessage reply = iface.call(QStringLiteral("Read"),
+                                          QString::fromLatin1(kAppearanceNamespace),
+                                          QString::fromLatin1(kColorSchemeKey));
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return -1;
+    return parseColorScheme(reply.arguments().constFirst());
+}
+
+void handlePortalSettingChanged(const QString& nameSpace, const QString& key,
+                                const QDBusVariant& value);
+
+} // namespace
+
+// 门户信号接收器：仅在 System 模式下响应 color-scheme 变化
+class ThemePortalWatcher : public QObject
+{
+    Q_OBJECT
+public:
+    explicit ThemePortalWatcher(QObject* parent = nullptr) : QObject(parent) {}
+
+public slots:
+    void onSettingChanged(const QString& nameSpace, const QString& key, const QDBusVariant& value)
+    {
+        handlePortalSettingChanged(nameSpace, key, value);
+    }
+};
+
+namespace {
+
+bool g_watcherInstalled = false;
+ThemePortalWatcher* g_watcher = nullptr;
+
+void ensurePortalWatcher()
+{
+    if (g_watcherInstalled)
+        return;
+    g_watcherInstalled = true;
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return;
+    g_watcher = new ThemePortalWatcher(QCoreApplication::instance());
+    if (!bus.connect(QString::fromLatin1(kPortalService), QString::fromLatin1(kPortalPath),
+                     QString::fromLatin1(kPortalInterface), QStringLiteral("SettingChanged"),
+                     g_watcher, SLOT(onSettingChanged(QString, QString, QDBusVariant)))) {
+        delete g_watcher;
+        g_watcher = nullptr;
+    }
+}
+
+bool resolveSystemDark()
+{
+    const int scheme = readPortalColorScheme();
+    if (scheme >= 0)
+        return scheme == 1;
+    return platformPaletteDark();
+}
+
+void applyResolved(bool dark)
+{
+    g_dark = dark;
+    assignTokens(g_dark ? darkTokens() : lightTokens());
+    // 仅在存在 QApplication（有 GUI）时重新应用并刷新顶层窗口；QCoreApplication / 无实例场景仅更新令牌
+    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance())) {
+        apply(*app);
+        const auto widgets = QApplication::topLevelWidgets();
+        for (QWidget* w : widgets) {
+            if (w)
+                w->update();
+        }
+    }
+}
+
+void handlePortalSettingChanged(const QString& nameSpace, const QString& key,
+                                const QDBusVariant& value)
+{
+    if (nameSpace != QLatin1String(kAppearanceNamespace)
+        || key != QLatin1String(kColorSchemeKey))
+        return;
+    if (g_mode != Mode::System)
+        return;
+    int scheme = parseColorScheme(QVariant::fromValue(value));
+    if (scheme < 0)
+        scheme = readPortalColorScheme();
+    if (scheme < 0)
+        return;
+    const bool dark = (scheme == 1);
+    if (dark == g_dark)
+        return;
+    applyResolved(dark);
+}
+
 } // namespace
 
 Mode mode()
@@ -208,20 +355,16 @@ QString modeToString(Mode mode)
 
 void setMode(Mode mode)
 {
+    capturePlatformPalette();
     g_mode = mode;
-    // System 模式暂按浅色解析，系统深浅色检测由后续任务接入
-    g_dark = (mode == Mode::Dark);
-    assignTokens(g_dark ? darkTokens() : lightTokens());
-
-    // 仅在存在 QApplication（有 GUI）时重新应用并刷新顶层窗口；QCoreApplication / 无实例场景仅更新令牌
-    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance())) {
-        apply(*app);
-        const auto widgets = QApplication::topLevelWidgets();
-        for (QWidget* w : widgets) {
-            if (w)
-                w->update();
-        }
+    bool dark = false;
+    if (mode == Mode::Dark) {
+        dark = true;
+    } else if (mode == Mode::System) {
+        ensurePortalWatcher();
+        dark = resolveSystemDark();
     }
+    applyResolved(dark);
 }
 
 QString styleSheet()
@@ -617,3 +760,5 @@ void apply(QApplication& app)
 }
 
 } // namespace Theme
+
+#include "theme.moc"

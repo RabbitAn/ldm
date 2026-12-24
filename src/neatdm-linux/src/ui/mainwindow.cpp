@@ -926,6 +926,13 @@ void MainWindow::showFromSecondInstance()
     activateWindow();
 }
 
+void MainWindow::onThemeChanged()
+{
+    refreshThemeIcons();
+    updateTrayIcon();
+    update();
+}
+
 void MainWindow::setupTray()
 {
     if (!QSystemTrayIcon::isSystemTrayAvailable())

@@ -1,10 +1,11 @@
 // 主题令牌与深色主题测试（不依赖显示服务器，使用 QCoreApplication 验证无窗口场景）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-/*   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src \
-       $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core) \
+//   moc src/neatdm-linux/src/ui/theme.cpp -o tests/tmp/theme.moc
+/*   g++ -std=c++17 -fPIC -Wall -Wextra -I src/neatdm-linux/src -I tests/tmp \
+       $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core Qt5DBus) \
        tests/theme_test.cpp src/neatdm-linux/src/ui/theme.cpp \
-       $(pkg-config --libs Qt5Widgets Qt5Gui Qt5Core) -o tests/tmp/theme_test
+       $(pkg-config --libs Qt5Widgets Qt5Gui Qt5Core Qt5DBus) -o tests/tmp/theme_test
 // 运行：tests/tmp/theme_test */
 #include <QColor>
 #include <QCoreApplication>
@@ -153,11 +154,16 @@ int main(int argc, char** argv)
     check("切回 Light: QSS 恢复浅色图标",
           Theme::styleSheet().contains(QStringLiteral(":/icons/chevron-down.svg")));
 
-    // System 模式在本任务中暂解析为浅色（系统检测由后续任务接入）
+    // System 模式解析当前系统值（门户可用时跟随门户，无门户回退平台调色板/浅色）
     Theme::setMode(Theme::Mode::System);
     check("System: mode() 返回 System", Theme::mode() == Theme::Mode::System);
-    check("System 暂解析为浅色", !Theme::isDark());
-    colorCheck("System: Window 为浅色", Theme::Window, QColor(0xF4, 0xF3, 0xEF));
+    colorCheck("System: 令牌与 isDark() 一致", Theme::Window,
+               Theme::isDark() ? QColor(0x1B, 0x1D, 0x20) : QColor(0xF4, 0xF3, 0xEF));
+    // 手动选择 Light / Dark 时忽略系统值
+    Theme::setMode(Theme::Mode::Light);
+    check("System 后切 Light 覆盖系统", !Theme::isDark());
+    Theme::setMode(Theme::Mode::Dark);
+    check("System 后切 Dark 覆盖系统", Theme::isDark());
 
     printf("%s\n", fails == 0 ? "全部通过" : "存在失败项");
     return fails == 0 ? 0 : 1;

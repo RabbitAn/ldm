@@ -22,10 +22,12 @@ private slots:
 private:
     QLineEdit* m_downloadDir = nullptr;
     QLineEdit* m_tempDir = nullptr;
+    QComboBox* m_themeMode = nullptr;
     QSpinBox* m_maxConn = nullptr;
     QSpinBox* m_atOnce = nullptr;
     QSpinBox* m_limitKB = nullptr;
     QCheckBox* m_useUA = nullptr;
+    QCheckBox* m_verifyHash = nullptr;
     QLineEdit* m_agent = nullptr;
     QComboBox* m_proxyType = nullptr;
     QLineEdit* m_proxyAddr = nullptr;

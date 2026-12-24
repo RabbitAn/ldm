@@ -36,6 +36,9 @@ public:
     bool minimizeToTray = true;
     bool autoStart = false; // AppAutoStart：开机自启
 
+    QString themeMode = QStringLiteral("system"); // ThemeMode：system / light / dark
+    bool verifyHash = true;                       // VerifyHash：下载完成后校验 MD5 / SHA-256
+
     QString configFilePath() const;
 
 signals:
