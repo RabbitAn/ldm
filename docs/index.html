@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NeatDM — 跨平台开源下载器（Windows / macOS / Linux）</title>
-<meta name="description" content="NeatDM 是兼容 NDM 浏览器扩展的跨平台桌面下载器（Windows / macOS / Linux）：多连接分段加速、HLS 下载合并、断点续传、MD5/SHA-256 校验、浅色/深色主题与 Chrome 扩展。" />
+<title>Loofah — 跨平台开源下载器（Windows / macOS / Linux）</title>
+<meta name="description" content="Loofah 是兼容官方 NeatDownloadManager 浏览器扩展的跨平台桌面下载器（Windows / macOS / Linux）：多连接分段加速、HLS 下载合并、断点续传、MD5/SHA-256 校验、浅色/深色主题与 Chrome 扩展。" />
 <meta name="theme-color" content="#0c0d0f" />
-<meta property="og:title" content="NeatDM — 跨平台开源下载器" />
-<meta property="og:description" content="兼容 NDM 浏览器扩展的跨平台桌面下载器，支持 Windows、macOS 与 Linux。多连接分段、HLS、断点续传、哈希校验，免费开源无广告。" />
+<meta property="og:title" content="Loofah — 跨平台开源下载器" />
+<meta property="og:description" content="兼容官方 NeatDownloadManager 浏览器扩展的跨平台桌面下载器，支持 Windows、macOS 与 Linux。多连接分段、HLS、断点续传、哈希校验，免费开源无广告。" />
 <meta property="og:image" content="assets/icon.svg" />
+<meta property="og:url" content="https://rabbitan.github.io/loofah/" />
+<link rel="canonical" href="https://rabbitan.github.io/loofah/" />
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
 <style>
   :root {
@@ -21,9 +23,9 @@
     --text: #eceef0;
     --text-2: #a3a9b0;
     --text-3: #6d747c;
-    --accent: #5b9bdd;
-    --accent-2: #1d5fa8;
-    --accent-soft: rgba(91, 155, 221, 0.14);
+    --accent: #7bc47f;
+    --accent-2: #4f9a63;
+    --accent-soft: rgba(123, 196, 127, 0.14);
     --green: #4caf7a;
     --red: #e07b6c;
     --amber: #d8a657;
@@ -51,14 +53,14 @@
     background: rgba(255, 255, 255, 0.07);
     word-break: break-all;
   }
-  ::selection { background: rgba(91, 155, 221, .35); }
+  ::selection { background: rgba(123, 196, 127, .35); }
 
-  /* 背景：冷灰蓝光斑 + 细颗粒 */
+  /* 背景：深绿光斑 + 细颗粒 */
   .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
   .bg i { position: absolute; border-radius: 50%; filter: blur(130px); }
-  .bg i:nth-child(1) { width: 720px; height: 720px; right: -220px; top: -280px; background: #1f3a5c; opacity: .75; }
+  .bg i:nth-child(1) { width: 720px; height: 720px; right: -220px; top: -280px; background: #1b3a2e; opacity: .75; }
   .bg i:nth-child(2) { width: 560px; height: 560px; left: -240px; top: 36%; background: #1c2027; }
-  .bg i:nth-child(3) { width: 520px; height: 520px; right: 4%; bottom: -300px; background: #203a55; opacity: .6; }
+  .bg i:nth-child(3) { width: 520px; height: 520px; right: 4%; bottom: -300px; background: #1d3b2d; opacity: .6; }
   .bg::after {
     content: ""; position: absolute; inset: 0; opacity: .16; mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -90,8 +92,8 @@
   .gh { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; padding: 7px 11px; border-radius: 9px; color: var(--text-2); }
   .gh:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
   .gh svg { width: 18px; height: 18px; fill: currentColor; }
-  .nav-dl { font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 9px; background: var(--accent); color: #0b1118; }
-  .nav-dl:hover { background: #79b0e8; }
+  .nav-dl { font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 9px; background: var(--accent); color: #0b1712; }
+  .nav-dl:hover { background: #93d096; }
 
   .btn {
     display: inline-flex; align-items: center; gap: 9px;
@@ -100,8 +102,8 @@
     transition: background .18s, transform .18s, border-color .18s;
   }
   .btn svg { width: 17px; height: 17px; }
-  .btn.primary { background: var(--accent); color: #0b1118; }
-  .btn.primary:hover { background: #79b0e8; }
+  .btn.primary { background: var(--accent); color: #0b1712; }
+  .btn.primary:hover { background: #93d096; }
   .btn.ghost { border: 1px solid var(--line-2); background: rgba(255, 255, 255, .04); }
   .btn.ghost:hover { background: rgba(255, 255, 255, .09); }
   .btn.small { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 9px; }
@@ -126,7 +128,7 @@
   .stage { margin: 58px auto 0; max-width: 980px; position: relative; }
   .stage::before {
     content: ""; position: absolute; inset: 8% 6% -6%; border-radius: 28px;
-    background: radial-gradient(closest-side, rgba(91, 155, 221, .22), transparent 72%);
+    background: radial-gradient(closest-side, rgba(123, 196, 127, .22), transparent 72%);
     filter: blur(24px); z-index: -1;
   }
   .app {
@@ -148,7 +150,7 @@
   .tb-title { font-weight: 600; font-size: 12px; margin-left: 6px; }
   .tb-menu { display: flex; margin-left: 10px; gap: 0; color: #1e2226; }
   .tb-menu span { padding: 2px 8px; border-radius: 2px; }
-  .tb-menu span.on { background: #1d5fa8; color: #fcfbf8; }
+  .tb-menu span.on { background: #10231c; color: #fcfbf8; }
   .tb-btns { margin-left: auto; display: flex; height: 34px; }
   .tb-btns i { width: 44px; display: grid; place-items: center; color: #1e2226; font-style: normal; }
   .tb-btns i.close { color: #1e2226; }
@@ -160,7 +162,7 @@
     font-size: 12px; padding: 4px 11px; border-radius: 2px;
     border: 1px solid rgba(30, 34, 38, .25); background: #fcfbf8; color: #1e2226;
   }
-  .tbtn.primary { background: #1d5fa8; border-color: #1d5fa8; color: #fcfbf8; font-weight: 600; }
+  .tbtn.primary { background: #10231c; border-color: #10231c; color: #fcfbf8; font-weight: 600; }
   .tbtn.off { color: #9aa0a4; background: #f4f3ef; border-color: rgba(30, 34, 38, .1); }
   .tsep { width: 1px; height: 18px; background: rgba(30, 34, 38, .16); margin: 0 4px; }
   .theader, .trow {
@@ -171,20 +173,20 @@
   .theader { height: 26px; color: #5c6268; font-size: 11px; font-weight: 500; border-bottom: 1px solid rgba(30, 34, 38, .14); }
   .theader span:nth-child(2), .theader span:nth-child(3), .theader span:nth-child(4) { text-align: right; }
   .trow { height: 30px; border-bottom: 1px solid rgba(30, 34, 38, .11); background: #fcfbf8; }
-  .trow.sel { background: #e1e8ee; box-shadow: inset 2px 0 0 #1d5fa8; }
+  .trow.sel { background: #e3eee5; box-shadow: inset 2px 0 0 #10231c; }
   .trow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
   .tag { font-family: var(--mono); font-size: 10px; color: #5c6268; }
   .mono { font-family: var(--mono); font-size: 12px; }
   .right { text-align: right; }
   .segs { display: flex; gap: 2px; justify-content: flex-end; align-items: center; }
   .segs i { width: 7px; height: 6px; border-radius: 1px; background: #e3e0d8; }
-  .segs i.f { background: #1d5fa8; }
+  .segs i.f { background: #2e7d4f; }
   .segs i.done { background: #1e2226; }
   .segs i.err { background: #a23a2c; }
   .pct { width: 36px; text-align: right; }
-  .speed { color: #1d5fa8; }
+  .speed { color: #2e7d4f; }
   .st { font-size: 11px; font-weight: 500; }
-  .st .sym { display: inline-block; width: 12px; color: #1d5fa8; }
+  .st .sym { display: inline-block; width: 12px; color: #2e7d4f; }
   .st.muted { color: #5c6268; }
   .st.ok .sym { color: #1e2226; }
   .st.err { color: #a23a2c; }
@@ -195,7 +197,7 @@
     background: #f4f3ef; border-top: 1px solid rgba(30, 34, 38, .14); color: #5c6268; font-size: 12px;
   }
   .statusbar .sp { margin-left: auto; color: #1e2226; font-family: var(--mono); }
-  .statusbar .dot { width: 6px; height: 6px; border-radius: 1px; background: #1d5fa8; }
+  .statusbar .dot { width: 6px; height: 6px; border-radius: 1px; background: #2e7d4f; }
   .float-card {
     position: absolute; right: -18px; bottom: -26px; width: 250px;
     border-radius: 12px; padding: 12px 14px; text-align: left;
@@ -235,7 +237,7 @@
   .race-label { font-size: 14px; font-weight: 600; }
   .race-label small { display: block; font-size: 12px; font-weight: 400; color: var(--text-3); }
   .track { height: 16px; border-radius: 5px; background: rgba(255, 255, 255, .06); overflow: hidden; display: flex; gap: 2px; padding: 2px; }
-  .track .fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2c6eb8, #5b9bdd); width: 0; transition: width .08s linear; }
+  .track .fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2e7d4f, #7bc47f); width: 0; transition: width .08s linear; }
   .track.single .fill { background: #565d66; }
   .race-time { font-family: var(--mono); font-size: 14px; text-align: right; color: var(--text-2); }
   .race-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; }
@@ -258,7 +260,7 @@
   .card:hover { background: var(--panel-hover); border-color: var(--line-2); transform: translateY(-2px); }
   .card .ic {
     width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
-    background: var(--accent-soft); border: 1px solid rgba(91, 155, 221, .22); margin-bottom: 14px;
+    background: var(--accent-soft); border: 1px solid rgba(123, 196, 127, .22); margin-bottom: 14px;
   }
   .card .ic svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .card h3 { margin: 0 0 7px; font-size: 16px; font-weight: 700; }
@@ -287,7 +289,7 @@
   .mini-row .pct { width: 34px; font-family: var(--mono); text-align: right; color: #5c6268; }
   .mini-segs { display: flex; gap: 2px; }
   .mini-segs i { width: 5px; height: 5px; border-radius: 1px; background: #e3e0d8; }
-  .mini-segs i.f { background: #1d5fa8; }
+  .mini-segs i.f { background: #2e7d4f; }
 
   /* 浏览器扩展 */
   .ext-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; align-items: stretch; }
@@ -296,14 +298,14 @@
   .step .n {
     flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
     font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent);
-    background: var(--accent-soft); border: 1px solid rgba(91, 155, 221, .22);
+    background: var(--accent-soft); border: 1px solid rgba(123, 196, 127, .22);
   }
   .step h3 { margin: 2px 0 4px; font-size: 15px; }
   .step p { margin: 0; font-size: 13.5px; color: var(--text-2); }
   .ext-note { padding: 18px 20px; border-radius: 14px; font-size: 13.5px; color: var(--text-2); }
   .ext-note b { color: var(--text); }
   .ext-note ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
-  .ext-note code { background: rgba(91, 155, 221, .14); color: #a9cdf5; }
+  .ext-note code { background: rgba(123, 196, 127, .14); color: #a8dda9; }
   .pipe { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-radius: 14px; flex-wrap: wrap; }
   .pipe .node { padding: 7px 12px; border-radius: 9px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); font-size: 13px; }
   .pipe .node b { color: var(--text); }
@@ -317,7 +319,7 @@
   .term-bar span { margin-left: 6px; font-family: var(--mono); }
   .term pre { margin: 0; padding: 16px 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: #cdd3d9; }
   .term pre .c { color: #6d747c; }
-  .term pre .k { color: #7fb4ea; }
+  .term pre .k { color: #8fd09a; }
   .install-card { padding: 22px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
   .install-card h3 { margin: 0; font-size: 16px; }
   .install-card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
@@ -343,7 +345,7 @@
   details summary::before { content: "+"; font-family: var(--mono); color: var(--accent); font-weight: 700; width: 14px; }
   details[open] summary::before { content: "−"; }
   details p { margin: 0 0 16px 24px; color: var(--text-2); font-size: 14px; }
-  details p code { color: #a9cdf5; }
+  details p code { color: #a8dda9; }
 
   /* 底部 CTA */
   .final { padding: 96px 0 48px; text-align: center; }
@@ -398,7 +400,7 @@
 
 <nav class="topnav">
   <div class="wrap">
-    <a class="logo" href="#top"><img src="assets/icon.svg" alt="" />NeatDM</a>
+    <a class="logo" href="#top"><img src="assets/icon.svg" alt="" />Loofah</a>
     <div class="links">
       <a href="#speed">速度</a>
       <a href="#features">功能</a>
@@ -407,7 +409,7 @@
       <a href="#faq">常见问题</a>
     </div>
     <div class="nav-actions">
-      <a class="gh" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">
+      <a class="gh" href="https://github.com/RabbitAn/loofah" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
         GitHub
       </a>
@@ -419,29 +421,29 @@
 <main id="top">
   <!-- 首屏 -->
   <header class="hero wrap">
-    <a class="badge glass" href="https://github.com/RabbitAn/neatdm-linux/releases" target="_blank" rel="noopener">
-      <span class="dot"></span><b>v1.0.0</b> 已发布 · 支持 Windows / macOS / Linux 与 Chrome 扩展
+    <a class="badge glass" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">
+      <span class="dot"></span><b>v2.0.0</b> 已发布 · 支持 Windows / macOS / Linux 与 Chrome 扩展
     </a>
-    <h1>跨平台<br><em>原生</em> <span class="hl">Neat</span> 下载器</h1>
+    <h1>跨平台<br><em>原生</em> <span class="hl">Loofah</span> 下载器</h1>
     <p class="lead">
-      Windows、macOS 与 Linux 跨平台桌面下载器：兼容官方 NDM 浏览器扩展并附带自研 Chrome 扩展，
+      Windows、macOS 与 Linux 跨平台桌面下载器：兼容官方 NeatDownloadManager 浏览器扩展并附带自研 Chrome 扩展，
       多连接分段并发、HLS 流媒体合并、断点续传与崩溃恢复。
       界面克制、通知及时、哈希校验默认开启 —— 免费、开源、无广告。
     </p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">
+      <a class="btn primary" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-        下载 NeatDM
+        下载 Loofah
       </a>
-      <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">查看源码</a>
+      <a class="btn ghost" href="https://github.com/RabbitAn/loofah" target="_blank" rel="noopener">查看源码</a>
     </div>
-    <div class="meta">v1.0.0 · Windows x64 / macOS x86_64 / Linux x86_64 · GPL-3.0</div>
+    <div class="meta">v2.0.0 · Windows x64 / macOS x86_64 / Linux x86_64 · GPL-3.0</div>
 
-    <div class="stage" aria-label="NeatDM 界面示意">
+    <div class="stage" aria-label="Loofah 界面示意">
       <div class="app">
         <div class="titlebar">
           <img src="assets/icon.svg" alt="" />
-          <span class="tb-title">NeatDM</span>
+          <span class="tb-title">Loofah</span>
           <div class="tb-menu"><span class="on">文件</span><span>任务</span><span>帮助</span></div>
           <div class="tb-btns"><i>—</i><i>▢</i><i class="close">✕</i></div>
         </div>
@@ -523,7 +525,7 @@
     <div class="sec-head reveal">
       <div class="eyebrow">Speed</div>
       <h2>为什么更快</h2>
-      <p>很多服务器会限制单个连接的速度。NeatDM 先探测文件大小与是否支持分段，再把文件切成多段同时下载。</p>
+      <p>很多服务器会限制单个连接的速度。Loofah 先探测文件大小与是否支持分段，再把文件切成多段同时下载。</p>
     </div>
     <div class="race glass reveal">
       <div class="race-row">
@@ -532,7 +534,7 @@
         <div class="race-time" id="timeSingle">0.0 秒</div>
       </div>
       <div class="race-row">
-        <div class="race-label">NeatDM<small>8 连接 · 分段并发</small></div>
+        <div class="race-label">Loofah<small>8 连接 · 分段并发</small></div>
         <div class="track" id="trackMulti"></div>
         <div class="race-time" id="timeMulti">0.0 秒</div>
       </div>
@@ -571,7 +573,7 @@
     <div class="bento">
       <article class="card glass span-3 reveal">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/><circle cx="7" cy="7" r=".6"/></svg></div>
-        <h3>兼容官方 NDM 浏览器扩展</h3>
+        <h3>兼容官方 NeatDownloadManager 扩展</h3>
         <p>在 <code>127.0.0.1:10007</code> 承接官方扩展的 WebSocket 请求，透传 Cookie / Referer / Origin / X-* 请求头，支持 POST 表单、重定向与 chunked 响应。设置里可分别开关 Chrome / Firefox / Edge 面板。</p>
         <div class="chips"><span>neatextension.v1</span><span>Cookie 透传</span><span>仅监听本机</span></div>
       </article>
@@ -596,7 +598,7 @@
       <article class="card glass span-2 reveal">
         <div class="ic"><svg viewBox="0 0 24 24"><path d="M6 16V8a6 6 0 0 1 12 0v8"/><path d="M4 16h4v4H4zM16 16h4v4h-4z"/></svg></div>
         <h3>系统通知与托盘动效</h3>
-        <p>收到下载请求与下载完成都会弹出系统通知。托盘图标是 N + 箭头新造型：下载中箭头跳动，完成闪现绿色，暂停灰色、错误红色，一眼可辨。</p>
+        <p>收到下载请求与下载完成都会弹出系统通知。托盘图标是丝瓜络网纹球造型：下载中嫩绿点缀脉动，完成闪现绿色，暂停灰色、错误红色，一眼可辨。</p>
         <div class="chips"><span>桌面通知</span><span>托盘菜单标题</span><span>完成闪现</span></div>
       </article>
       <article class="card glass span-2 reveal">
@@ -621,11 +623,11 @@
         <div>
           <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></div>
           <h3>安静、克制的原生界面</h3>
-          <p>去掉系统外框，自绘标题栏、窗口按钮与四边缩放；单窗口、单一蓝色强调色、2px 圆角、无阴影无渐变。新建下载与设置都是扁平对话框，设置按常规 / 下载 / 代理 / 浏览器集成分类。</p>
+          <p>去掉系统外框，自绘标题栏、窗口按钮与四边缩放；单窗口、单一墨绿强调色、2px 圆角、无阴影无渐变。新建下载与设置都是扁平对话框，设置按常规 / 下载 / 代理 / 浏览器集成分类。</p>
           <div class="chips"><span>10 格分段进度</span><span>状态栏实时速度</span><span>空状态引导</span></div>
         </div>
         <div class="mini-window" aria-hidden="true">
-          <div class="mb"><img src="assets/icon.svg" alt="" />NeatDM</div>
+          <div class="mb"><img src="assets/icon.svg" alt="" />Loofah</div>
           <div class="mini-row"><span class="nm">ubuntu-24.04.iso</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span><span class="pct">74%</span></div>
           <div class="mini-row"><span class="nm">Blender-4.5.2.tar.xz</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pct">31%</span></div>
           <div class="mini-row"><span class="nm">archlinux.iso</span><span class="mini-segs"><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i></span><span class="pct">100%</span></div>
@@ -639,28 +641,28 @@
     <div class="sec-head reveal">
       <div class="eyebrow">Browser</div>
       <h2>接管浏览器下载</h2>
-      <p>使用随附的 NeatDM Chrome 扩展或官方 NeatDownloadManager 扩展，NeatDM 在本机承接下载请求。</p>
+      <p>使用随附的 Loofah Chrome 扩展或官方 NeatDownloadManager 扩展，Loofah 在本机承接下载请求。</p>
     </div>
     <div class="ext-grid">
       <div class="steps">
         <div class="step glass reveal">
           <div class="n">01</div>
-          <div><h3>安装浏览器扩展</h3><p>在 Chrome / Edge 中加载随附的 NeatDM 扩展（见安装区），或安装官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可）。</p></div>
+          <div><h3>安装浏览器扩展</h3><p>在 Chrome / Edge 中加载随附的 Loofah 扩展（见安装区），或安装官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可）。</p></div>
         </div>
         <div class="step glass reveal">
           <div class="n">02</div>
-          <div><h3>启动 NeatDM</h3><p>启动后自动监听 <code>127.0.0.1:10007</code>，状态栏会显示扩展服务状态与已连接的浏览器数量。</p></div>
+          <div><h3>启动 Loofah</h3><p>启动后自动监听 <code>127.0.0.1:10007</code>，状态栏会显示扩展服务状态与已连接的浏览器数量。</p></div>
         </div>
         <div class="step glass reveal">
           <div class="n">03</div>
-          <div><h3>照常下载</h3><p>点击下载链接，任务进入 NeatDM 并弹出系统通知；播放视频后也可从页面媒体面板（随附扩展）或官方扩展面板把媒体 / m3u8 资源交给 NeatDM。</p></div>
+          <div><h3>照常下载</h3><p>点击下载链接，任务进入 Loofah 并弹出系统通知；播放视频后也可从页面媒体面板（随附扩展）或官方扩展面板把媒体 / m3u8 资源交给 Loofah。</p></div>
         </div>
       </div>
       <div style="display:grid; gap:12px; align-content:start;">
         <div class="pipe glass reveal">
           <span class="node"><b>浏览器</b> 扩展</span><span class="arrow">→</span>
           <span class="node"><b>WebSocket</b> 127.0.0.1:10007</span><span class="arrow">→</span>
-          <span class="node"><b>NeatDM</b> 下载队列</span>
+          <span class="node"><b>Loofah</b> 下载队列</span>
         </div>
         <div class="ext-note glass reveal">
           <b>只监听本机。</b>扩展接口绑定在回环地址，不对外网开放；请求头（Cookie、Referer、Origin、自定义头）按需透传给下载引擎。
@@ -686,28 +688,31 @@
     <div class="install-grid">
       <div class="install-card glass reveal">
         <h3>Linux</h3>
-        <p>Debian 12+ / Ubuntu 22.04+ 可直接安装 <code>.deb</code>；或下载便携 tar.gz，解压后运行 <code>./install.sh</code> 安装到 <code>~/.local</code>。卸载：<code>sudo apt remove neatdm-linux</code> 或 <code>./uninstall.sh</code>，配置与下载保留。</p>
-        <div class="chips"><span>neatdm-linux_1.0.0_amd64.deb</span><span>neatdm-linux-1.0.0-linux-x86_64.tar.gz</span></div>
-        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Linux 版</a>
+        <p>Debian 12+ / Ubuntu 22.04+ 可直接安装 <code>.deb</code>；或下载便携 tar.gz，解压后运行 <code>./install.sh</code> 安装到 <code>~/.local</code>。卸载：<code>sudo apt remove loofah</code> 或 <code>./uninstall.sh</code>，配置与下载保留。</p>
+        <div class="chips"><span>loofah_2.0.0_amd64.deb</span><span>loofah-2.0.0-linux-x86_64.tar.gz</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">下载 Linux 版</a>
       </div>
       <div class="install-card glass reveal">
         <h3>Windows x64</h3>
-        <p>绿色 zip 解压即用，或运行 NSIS 安装程序（安装到 <code>%LOCALAPPDATA%\Programs\NeatDM</code>，无需管理员权限）。未签名，首次运行按 SmartScreen 提示选择「仍要运行」；卸载会删除自启值并保留 <code>%APPDATA%\NeatDM</code>。</p>
-        <div class="chips"><span>neatdm-linux-1.0.0-windows-x64.zip</span><span>neatdm-linux-1.0.0-windows-x64-setup.exe</span></div>
-        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Windows 版</a>
+        <p>绿色 zip 解压即用，或运行 NSIS 安装程序（安装到 <code>%LOCALAPPDATA%\Programs\Loofah</code>，无需管理员权限）。未签名，首次运行按 SmartScreen 提示选择「仍要运行」；卸载会删除自启值并保留 <code>%APPDATA%\Loofah</code>。</p>
+        <div class="chips"><span>loofah-2.0.0-windows-x64.zip</span><span>loofah-2.0.0-windows-x64-setup.exe</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">下载 Windows 版</a>
       </div>
       <div class="install-card glass reveal">
         <h3>macOS x86_64</h3>
-        <p>打开 dmg 将应用拖入 Applications。未公证，首次打开请右键 → 打开，或执行 <code>xattr -dr com.apple.quarantine /Applications/neatdm-linux.app</code>；Apple Silicon 需先安装 Rosetta 2。卸载时删除应用与 <code>~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist</code>。</p>
-        <div class="chips"><span>neatdm-linux-1.0.0-macos-x86_64.dmg</span></div>
-        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
+        <p>打开 dmg 将应用拖入 Applications。未公证，首次打开请右键 → 打开，或执行 <code>xattr -dr com.apple.quarantine /Applications/loofah.app</code>；Apple Silicon 需先安装 Rosetta 2。卸载时删除应用与 <code>~/Library/LaunchAgents/com.loofah.loofah.plist</code>。</p>
+        <div class="chips"><span>loofah-2.0.0-macos-x86_64.dmg</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
       </div>
       <div class="install-card glass reveal">
         <h3>Chrome 扩展</h3>
         <p>下载 zip 并解压；打开 <code>chrome://extensions</code>，开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择解压后的目录（或源码 <code>extension/chrome</code>）。</p>
-        <div class="chips"><span>neatdm-chrome-extension-1.0.0.zip</span></div>
-        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Chrome 扩展</a>
+        <div class="chips"><span>loofah-chrome-extension-2.0.0.zip</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">下载 Chrome 扩展</a>
       </div>
+    </div>
+    <div class="ext-note glass reveal" style="margin-top:14px;">
+      <b>从旧版 NeatDM / neatdm-linux 升级：</b>Loofah 2.0.0 更换了可执行名、包名与配置/数据目录。请先退出旧版，并推荐按此顺序升级：<b>先安装并首次启动 Loofah 完成自动迁移，再卸载旧版 neatdm-linux / NeatDM</b>。首次启动会自动迁移配置、任务、未完成的临时文件与开机自启（已有新文件不覆盖；旧 <code>NeatDM/neatdm-linux</code> 数据保留作为回退备份，确认无误后可手动删除）。Chrome 扩展名称与清单已变更，需从新的 <code>loofah-chrome-extension-2.0.0.zip</code>（或 <code>extension/chrome</code>）重新加载。若先卸载了旧版且旧配置已不存在，开机自启无法自动判断，请在 Loofah「设置」中手动重新开启。
     </div>
   </section>
 
@@ -720,7 +725,18 @@
     </div>
     <div class="log glass reveal">
       <div class="log-head">
-        <span class="ver">v1.0.0</span><span class="latest">最新</span><span class="date">2026-12-24</span>
+        <span class="ver">v2.0.0</span><span class="latest">最新</span><span class="date">2026-12-24</span>
+      </div>
+      <ul>
+        <li>品牌更名为 <b>Loofah</b>：新丝瓜络网纹球图标与墨绿 / 嫩绿配色，应用名、包名、可执行文件、配置/数据目录与仓库统一为 Loofah</li>
+        <li>首次启动自动迁移旧版 NeatDM / neatdm-linux 的配置、任务列表、未完成临时文件与开机自启；旧数据保留作为回退备份</li>
+        <li>发布产物统一为 <code>loofah-2.0.0-*</code> 与 <code>loofah-chrome-extension-2.0.0.zip</code>；Chrome 扩展改名后需重新加载</li>
+        <li>协议保持兼容：端口 10007、<code>neatextension.v1</code> 子协议与官方 NeatDownloadManager 浏览器扩展仍可接入</li>
+      </ul>
+    </div>
+    <div class="log glass reveal" style="margin-top:12px;">
+      <div class="log-head">
+        <span class="ver">v1.0.0</span><span class="date">2026-12-24</span>
       </div>
       <ul>
         <li>跨平台支持：新增 Windows x64 绿色包 / NSIS 安装程序、macOS x86_64 dmg（ad-hoc 签名）与 Linux .deb 安装包，GitHub Actions 自动构建发布</li>
@@ -748,15 +764,15 @@
     <div class="faq">
       <details class="glass reveal">
         <summary>需要安装浏览器扩展吗？</summary>
-        <p>浏览器接管下载可以使用随附的 NeatDM Chrome 扩展（Chrome / Edge），也可以使用官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可），安装其一即可。不装扩展也可以直接用 NeatDM 的新建下载、命令行或拖入链接下载。</p>
+        <p>浏览器接管下载可以使用随附的 Loofah Chrome 扩展（Chrome / Edge），也可以使用官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可），安装其一即可。不装扩展也可以直接用 Loofah 的新建下载、命令行或拖入链接下载。</p>
       </details>
       <details class="glass reveal">
         <summary>提示端口 10007 被占用怎么办？</summary>
-        <p>状态栏会显示「扩展服务未监听 · 端口 10007 被占用」。请检查是否已有另一个 NeatDM 实例在运行（单实例保护会阻止重复启动），或关闭占用 <code>127.0.0.1:10007</code> 的程序后重启 NeatDM。</p>
+        <p>状态栏会显示「扩展服务未监听 · 端口 10007 被占用」。请检查是否已有另一个 Loofah 实例在运行（单实例保护会阻止重复启动），或关闭占用 <code>127.0.0.1:10007</code> 的程序后重启 Loofah。</p>
       </details>
       <details class="glass reveal">
         <summary>下载校验失败会怎样？</summary>
-        <p>任务会标记为错误并保留已下载文件，同时弹出「校验失败」系统通知。右键任务可重新校验现有文件、重新下载、打开文件或复制 MD5 / SHA-256。如果服务器在分段响应（206）中返回摘要，NeatDM 不会把它当作整文件校验值。</p>
+        <p>任务会标记为错误并保留已下载文件，同时弹出「校验失败」系统通知。右键任务可重新校验现有文件、重新下载、打开文件或复制 MD5 / SHA-256。如果服务器在分段响应（206）中返回摘要，Loofah 不会把它当作整文件校验值。</p>
       </details>
       <details class="glass reveal">
         <summary>关闭「下载完成后校验」开关后还会计算哈希吗？</summary>
@@ -764,7 +780,11 @@
       </details>
       <details class="glass reveal">
         <summary>任务和设置保存在哪里？</summary>
-        <p>Linux 下任务状态在 <code>~/.local/share/NeatDM/neatdm-linux/tasks.json</code>，配置在 <code>~/.config/NeatDM/neatdm-linux/config.ini</code>；Windows 位于 <code>%APPDATA%\NeatDM\neatdm-linux</code>；macOS 位于 <code>~/Library/Application Support/NeatDM/neatdm-linux</code> 与 <code>~/Library/Preferences/NeatDM/neatdm-linux</code>。临时文件位于各平台缓存目录下。卸载程序不会删除这些数据与已下载文件。</p>
+        <p>Linux 下任务状态在 <code>~/.local/share/Loofah/loofah/tasks.json</code>，配置在 <code>~/.config/Loofah/loofah/config.ini</code>；Windows 位于 <code>%APPDATA%\Loofah\loofah</code>；macOS 位于 <code>~/Library/Application Support/Loofah/loofah</code> 与 <code>~/Library/Preferences/Loofah/loofah</code>。临时文件位于各平台缓存目录下。卸载程序不会删除这些数据与已下载文件。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>如何从旧版 NeatDM / neatdm-linux 升级？</summary>
+        <p>先退出旧版，推荐<b>先安装并首次启动 Loofah 完成自动迁移，再卸载旧版 neatdm-linux / NeatDM</b>。首次启动会自动迁移配置、任务、未完成的临时文件与开机自启；旧数据保留作为回退备份，确认无误后可手动清理。Chrome 扩展需重新加载新的 <code>loofah-chrome-extension-2.0.0.zip</code>。若先卸载了旧版且旧配置已不存在，请在 Loofah「设置」中手动重新开启开机自启。</p>
       </details>
       <details class="glass reveal">
         <summary>支持哪些平台？</summary>
@@ -776,24 +796,24 @@
   <!-- 底部 CTA -->
   <section class="final wrap">
     <div class="reveal">
-      <h2>现在就试试 NeatDM</h2>
+      <h2>现在就试试 Loofah</h2>
       <p>免费、开源、无广告。一个安静好用的跨平台下载器，接管浏览器的每一次下载。</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 NeatDM</a>
-        <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">在 GitHub 查看源码</a>
+        <a class="btn primary" href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">下载 Loofah</a>
+        <a class="btn ghost" href="https://github.com/RabbitAn/loofah" target="_blank" rel="noopener">在 GitHub 查看源码</a>
       </div>
-      <div class="meta">v1.0.0 · GPL-3.0 · 第三方兼容实现，与 Neat Download Manager 官方无关</div>
+      <div class="meta">v2.0.0 · GPL-3.0 · 第三方兼容实现，与 Neat Download Manager 官方无关</div>
     </div>
   </section>
 
   <footer>
     <div class="wrap">
-      <div class="fl"><img src="assets/icon.svg" alt="" />NeatDM · 跨平台下载器</div>
+      <div class="fl"><img src="assets/icon.svg" alt="" />Loofah · 跨平台下载器</div>
       <div class="foot-links">
-        <a href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/RabbitAn/neatdm-linux/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
-        <a href="https://github.com/RabbitAn/neatdm-linux/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/RabbitAn/neatdm-linux/issues" target="_blank" rel="noopener">反馈问题</a>
+        <a href="https://github.com/RabbitAn/loofah" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/RabbitAn/loofah/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        <a href="https://github.com/RabbitAn/loofah/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/RabbitAn/loofah/issues" target="_blank" rel="noopener">反馈问题</a>
       </div>
     </div>
   </footer>
