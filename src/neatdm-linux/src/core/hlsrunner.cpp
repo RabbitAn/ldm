@@ -13,7 +13,7 @@
 #include <QTimer>
 #include <QUrl>
 
-#include <openssl/evp.h>
+#include "aes128.h"
 
 namespace {
 
@@ -777,47 +777,28 @@ bool HlsRunner::fetchKey(const QString& keyUri, QByteArray& keyOut)
 
 bool HlsRunner::decryptFile(QFile& in, QFile& out, const QByteArray& key, const QByteArray& iv)
 {
-    if (key.size() != 16 || iv.size() != 16)
+    Aes128CbcDecryptor decryptor;
+    if (!decryptor.init(key, iv))
         return false;
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!ctx)
-        return false;
-    bool ok = EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), nullptr,
-                                 reinterpret_cast<const unsigned char*>(key.constData()),
-                                 reinterpret_cast<const unsigned char*>(iv.constData())) == 1;
     QByteArray inBuf;
     inBuf.resize(kMergeBufferSize);
     QByteArray outBuf;
-    outBuf.resize(kMergeBufferSize + 16);
-    while (ok && !in.atEnd()) {
-        if (m_abort.load()) {
-            ok = false;
-            break;
-        }
+    while (!in.atEnd()) {
+        if (m_abort.load())
+            return false;
         const qint64 n = in.read(inBuf.data(), inBuf.size());
-        if (n <= 0) {
-            ok = false;
-            break;
-        }
-        int outLen = 0;
-        if (EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(outBuf.data()), &outLen,
-                              reinterpret_cast<const unsigned char*>(inBuf.constData()),
-                              static_cast<int>(n)) != 1) {
-            ok = false;
-            break;
-        }
-        if (outLen > 0 && out.write(outBuf.constData(), outLen) != outLen) {
-            ok = false;
-            break;
-        }
+        if (n <= 0)
+            return false;
+        if (!decryptor.update(inBuf.left(static_cast<int>(n)), outBuf))
+            return false;
+        if (!outBuf.isEmpty() && out.write(outBuf.constData(), outBuf.size()) != outBuf.size())
+            return false;
     }
-    int finalLen = 0;
-    if (ok && EVP_DecryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(outBuf.data()), &finalLen) != 1)
-        ok = false;
-    if (ok && finalLen > 0 && out.write(outBuf.constData(), finalLen) != finalLen)
-        ok = false;
-    EVP_CIPHER_CTX_free(ctx);
-    return ok;
+    if (!decryptor.finalize(outBuf))
+        return false;
+    if (!outBuf.isEmpty() && out.write(outBuf.constData(), outBuf.size()) != outBuf.size())
+        return false;
+    return true;
 }
 
 void HlsRunner::discardDonePart(int index)

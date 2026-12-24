@@ -11,6 +11,7 @@ SOURCES += \
     src/core/settings.cpp \
     src/core/autostart.cpp \
     src/core/downloadtask.cpp \
+    src/core/aes128.cpp \
     src/core/hashutils.cpp \
     src/core/urlutils.cpp \
     src/core/ratelimiter.cpp \
@@ -29,6 +30,7 @@ SOURCES += \
 HEADERS += \
     src/core/downloadrequest.h \
     src/core/downloadtask.h \
+    src/core/aes128.h \
     src/core/hashutils.h \
     src/core/settings.h \
     src/core/autostart.h \
@@ -49,4 +51,3 @@ HEADERS += \
 RESOURCES += resources/resources.qrc
 
 QMAKE_CXXFLAGS += -Wall -Wextra
-LIBS += -lcrypto
