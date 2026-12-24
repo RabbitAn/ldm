@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NeatDM — 为 Linux 打造的开源下载器</title>
-<meta name="description" content="NeatDM 是兼容官方 NDM 浏览器扩展的 Linux 原生下载器：多连接分段加速、HLS 下载合并、断点续传、MD5/SHA-256 校验、浅色/深色主题与托盘动效。" />
+<title>NeatDM — 跨平台开源下载器（Windows / macOS / Linux）</title>
+<meta name="description" content="NeatDM 是兼容 NDM 浏览器扩展的跨平台桌面下载器（Windows / macOS / Linux）：多连接分段加速、HLS 下载合并、断点续传、MD5/SHA-256 校验、浅色/深色主题与 Chrome 扩展。" />
 <meta name="theme-color" content="#0c0d0f" />
-<meta property="og:title" content="NeatDM — 为 Linux 打造的开源下载器" />
-<meta property="og:description" content="兼容官方 NDM 浏览器扩展的 Linux 原生下载器。多连接分段、HLS、断点续传、哈希校验，免费开源无广告。" />
+<meta property="og:title" content="NeatDM — 跨平台开源下载器" />
+<meta property="og:description" content="兼容 NDM 浏览器扩展的跨平台桌面下载器，支持 Windows、macOS 与 Linux。多连接分段、HLS、断点续传、哈希校验，免费开源无广告。" />
 <meta property="og:image" content="assets/icon.svg" />
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
 <style>
@@ -420,21 +420,22 @@
   <!-- 首屏 -->
   <header class="hero wrap">
     <a class="badge glass" href="https://github.com/RabbitAn/neatdm-linux/releases" target="_blank" rel="noopener">
-      <span class="dot"></span><b>v1.0.0</b> 已发布 · 支持深色主题与 MD5 / SHA-256 校验
+      <span class="dot"></span><b>v1.0.0</b> 已发布 · 支持 Windows / macOS / Linux 与 Chrome 扩展
     </a>
-    <h1>为 Linux 打造的<br><em>原生</em> <span class="hl">Neat</span> 下载器</h1>
+    <h1>跨平台<br><em>原生</em> <span class="hl">Neat</span> 下载器</h1>
     <p class="lead">
-      兼容官方 NeatDownloadManager 浏览器扩展，多连接分段并发、HLS 流媒体合并、断点续传与崩溃恢复。
+      Windows、macOS 与 Linux 跨平台桌面下载器：兼容官方 NDM 浏览器扩展并附带自研 Chrome 扩展，
+      多连接分段并发、HLS 流媒体合并、断点续传与崩溃恢复。
       界面克制、通知及时、哈希校验默认开启 —— 免费、开源、无广告。
     </p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-        下载 Linux 版
+        下载 NeatDM
       </a>
       <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">查看源码</a>
     </div>
-    <div class="meta">v1.0.0 · Linux x86_64 · 约 208 KB · GPL-3.0</div>
+    <div class="meta">v1.0.0 · Windows x64 / macOS x86_64 / Linux x86_64 · GPL-3.0</div>
 
     <div class="stage" aria-label="NeatDM 界面示意">
       <div class="app">
@@ -638,13 +639,13 @@
     <div class="sec-head reveal">
       <div class="eyebrow">Browser</div>
       <h2>接管浏览器下载</h2>
-      <p>浏览器继续使用官方 NeatDownloadManager 扩展，NeatDM 在本机承接下载请求。</p>
+      <p>使用随附的 NeatDM Chrome 扩展或官方 NeatDownloadManager 扩展，NeatDM 在本机承接下载请求。</p>
     </div>
     <div class="ext-grid">
       <div class="steps">
         <div class="step glass reveal">
           <div class="n">01</div>
-          <div><h3>安装官方扩展</h3><p>在 Chrome / Edge / Firefox 安装官方 NeatDownloadManager 扩展，并在扩展设置中启用对应的页面媒体面板。</p></div>
+          <div><h3>安装浏览器扩展</h3><p>在 Chrome / Edge 中加载随附的 NeatDM 扩展（见安装区），或安装官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可）。</p></div>
         </div>
         <div class="step glass reveal">
           <div class="n">02</div>
@@ -652,7 +653,7 @@
         </div>
         <div class="step glass reveal">
           <div class="n">03</div>
-          <div><h3>照常下载</h3><p>点击下载链接，任务进入 NeatDM 并弹出系统通知；播放视频后也可从扩展面板把媒体 / m3u8 资源交给 NeatDM。</p></div>
+          <div><h3>照常下载</h3><p>点击下载链接，任务进入 NeatDM 并弹出系统通知；播放视频后也可从页面媒体面板（随附扩展）或官方扩展面板把媒体 / m3u8 资源交给 NeatDM。</p></div>
         </div>
       </div>
       <div style="display:grid; gap:12px; align-content:start;">
@@ -666,6 +667,7 @@
           <ul>
             <li>协议：WebSocket 路径 <code>/download</code>，子协议 <code>neatextension.v1</code></li>
             <li>支持普通下载、POST 表单与 <code>6:hls</code> / <code>6:media</code> 请求</li>
+            <li>随附 Chrome 扩展支持下载接管、右键菜单、页面媒体嗅探面板与弹窗状态，未连接时回退浏览器原生下载</li>
             <li>支持 Chrome / Firefox / Edge 面板开关</li>
             <li>本项目是第三方兼容实现，与 Neat Download Manager 官方无关</li>
           </ul>
@@ -678,45 +680,36 @@
   <section id="install" class="wrap">
     <div class="sec-head reveal">
       <div class="eyebrow">Install</div>
-      <h2>三步安装</h2>
-      <p>下载发布包解压后运行安装脚本，或直接从源码构建。</p>
+      <h2>选择你的平台</h2>
+      <p>Windows、macOS、Linux 与 Chrome 扩展的发布产物均在 GitHub Releases，附有 .sha256 校验文件。</p>
     </div>
     <div class="install-grid">
-      <div class="term reveal">
-        <div class="term-bar"><i></i><i></i><i></i><span>安装发布包</span></div>
-        <pre><span class="c"># 解压发布包</span>
-tar xzf neatdm-linux-1.0.0-linux-x86_64.tar.gz
-cd neatdm-linux-1.0.0-linux-x86_64
-
-<span class="c"># 安装到 ~/.local（程序、图标、桌面入口、自启项）</span>
-./install.sh
-
-<span class="c"># 启动</span>
-neatdm-linux</pre>
-      </div>
-      <div class="term reveal">
-        <div class="term-bar"><i></i><i></i><i></i><span>从源码构建</span></div>
-        <pre><span class="c"># 依赖：Qt 5.15（Widgets / Network / DBus）、g++、qmake、OpenSSL</span>
-git clone https://github.com/RabbitAn/neatdm-linux.git
-cd neatdm-linux/src/neatdm-linux
-mkdir -p build && cd build
-qmake ../neatdm-linux.pro && make -j4
-
-<span class="c"># 打包或直接安装</span>
-../package.sh
-../install.sh</pre>
+      <div class="install-card glass reveal">
+        <h3>Linux</h3>
+        <p>Debian 12+ / Ubuntu 22.04+ 可直接安装 <code>.deb</code>；或下载便携 tar.gz，解压后运行 <code>./install.sh</code> 安装到 <code>~/.local</code>。卸载：<code>sudo apt remove neatdm-linux</code> 或 <code>./uninstall.sh</code>，配置与下载保留。</p>
+        <div class="chips"><span>neatdm-linux_1.0.0_amd64.deb</span><span>neatdm-linux-1.0.0-linux-x86_64.tar.gz</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Linux 版</a>
       </div>
       <div class="install-card glass reveal">
-        <h3>直接下载</h3>
-        <p>发布包约 208 KB，包含可执行文件、图标、安装 / 卸载脚本与桌面入口。</p>
-        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">前往 GitHub Releases</a>
+        <h3>Windows x64</h3>
+        <p>绿色 zip 解压即用，或运行 NSIS 安装程序（安装到 <code>%LOCALAPPDATA%\Programs\NeatDM</code>，无需管理员权限）。未签名，首次运行按 SmartScreen 提示选择「仍要运行」；卸载会删除自启值并保留 <code>%APPDATA%\NeatDM</code>。</p>
+        <div class="chips"><span>neatdm-linux-1.0.0-windows-x64.zip</span><span>neatdm-linux-1.0.0-windows-x64-setup.exe</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Windows 版</a>
       </div>
       <div class="install-card glass reveal">
-        <h3>卸载</h3>
-        <p>只删除程序、图标、桌面入口与自启项，不删除下载文件、配置与任务状态。</p>
-        <code>./uninstall.sh</code>
+        <h3>macOS x86_64</h3>
+        <p>打开 dmg 将应用拖入 Applications。未公证，首次打开请右键 → 打开，或执行 <code>xattr -dr com.apple.quarantine /Applications/neatdm-linux.app</code>；Apple Silicon 需先安装 Rosetta 2。卸载时删除应用与 <code>~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist</code>。</p>
+        <div class="chips"><span>neatdm-linux-1.0.0-macos-x86_64.dmg</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 macOS 版</a>
+      </div>
+      <div class="install-card glass reveal">
+        <h3>Chrome 扩展</h3>
+        <p>下载 zip 并解压；打开 <code>chrome://extensions</code>，开启右上角「开发者模式」，点击「加载已解压的扩展程序」，选择解压后的目录（或源码 <code>extension/chrome</code>）。</p>
+        <div class="chips"><span>neatdm-chrome-extension-1.0.0.zip</span></div>
+        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Chrome 扩展</a>
       </div>
     </div>
+    <p class="race-note">所有产物及 <code>.sha256</code> 校验文件见 GitHub Releases；从源码构建的步骤见 README。</p>
   </section>
 
   <!-- 更新日志 -->
@@ -731,6 +724,9 @@ qmake ../neatdm-linux.pro && make -j4
         <span class="ver">v1.0.0</span><span class="latest">最新</span><span class="date">2026-12-24</span>
       </div>
       <ul>
+        <li>跨平台支持：新增 Windows x64 绿色包 / NSIS 安装程序、macOS x86_64 dmg（ad-hoc 签名）与 Linux .deb 安装包，GitHub Actions 自动构建发布</li>
+        <li>新增自研 Chrome 扩展（Manifest V3，中英双语）：下载接管、右键菜单、页面媒体嗅探面板与弹窗状态，未连接时回退浏览器原生下载</li>
+        <li>README 国际化：英文主文档与简体中文文档，落地页补充跨平台与 Chrome 扩展下载入口</li>
         <li>全新 N + 箭头托盘图标：下载中箭头跳动，完成闪现绿色 3 秒，暂停 / 错误状态分色；托盘右键菜单顶部显示应用图标与名称</li>
         <li>新增深色主题：主题色令牌化，支持跟随系统（桌面门户 D-Bus 实时切换）/ 浅色 / 深色三选，默认跟随系统</li>
         <li>下载完成后 MD5 / SHA-256 校验（默认开启）：支持手填期望值、自动读取服务器 Digest / Content-MD5，后台单遍计算，失败标记并通知，结果可查看复制</li>
@@ -752,8 +748,8 @@ qmake ../neatdm-linux.pro && make -j4
     </div>
     <div class="faq">
       <details class="glass reveal">
-        <summary>需要安装官方浏览器扩展吗？</summary>
-        <p>浏览器接管下载依赖官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可）。不装扩展也可以直接用 NeatDM 的新建下载、命令行或拖入链接下载。</p>
+        <summary>需要安装浏览器扩展吗？</summary>
+        <p>浏览器接管下载可以使用随附的 NeatDM Chrome 扩展（Chrome / Edge），也可以使用官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可），安装其一即可。不装扩展也可以直接用 NeatDM 的新建下载、命令行或拖入链接下载。</p>
       </details>
       <details class="glass reveal">
         <summary>提示端口 10007 被占用怎么办？</summary>
@@ -769,11 +765,11 @@ qmake ../neatdm-linux.pro && make -j4
       </details>
       <details class="glass reveal">
         <summary>任务和设置保存在哪里？</summary>
-        <p>任务状态保存在 <code>~/.local/share/NeatDM/neatdm-linux/tasks.json</code>，配置保存在 <code>~/.config/NeatDM/neatdm-linux/config.ini</code>，临时文件位于缓存目录下。卸载程序不会删除这些数据与已下载文件。</p>
+        <p>Linux 下任务状态在 <code>~/.local/share/NeatDM/neatdm-linux/tasks.json</code>，配置在 <code>~/.config/NeatDM/neatdm-linux/config.ini</code>；Windows 位于 <code>%APPDATA%\NeatDM\neatdm-linux</code>；macOS 位于 <code>~/Library/Application Support/NeatDM/neatdm-linux</code> 与 <code>~/Library/Preferences/NeatDM/neatdm-linux</code>。临时文件位于各平台缓存目录下。卸载程序不会删除这些数据与已下载文件。</p>
       </details>
       <details class="glass reveal">
-        <summary>支持哪些 Linux 发行版？</summary>
-        <p>目前提供 Linux x86_64 发布包，在 Arch Linux 上验证。需要 Qt 5.15（Widgets / Network / DBus，含 Qt SVG 图片插件）与 OpenSSL libcrypto，主流发行版均可从源码构建。</p>
+        <summary>支持哪些平台？</summary>
+        <p>提供 Linux x86_64（.deb 需 Debian 12+ / Ubuntu 22.04+，或便携 tar.gz）、Windows x64（绿色 zip / NSIS 安装程序）、macOS x86_64（dmg，Apple Silicon 需 Rosetta 2）以及 Chrome 扩展 zip。Windows 与 macOS 安装包未签名，首次运行分别有 SmartScreen / Gatekeeper 提示；也可从源码使用 Qt 5.15 构建。</p>
       </details>
     </div>
   </section>
@@ -782,9 +778,9 @@ qmake ../neatdm-linux.pro && make -j4
   <section class="final wrap">
     <div class="reveal">
       <h2>现在就试试 NeatDM</h2>
-      <p>免费、开源、无广告。一个安静好用的 Linux 下载器，接管浏览器的每一次下载。</p>
+      <p>免费、开源、无广告。一个安静好用的跨平台下载器，接管浏览器的每一次下载。</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Linux 版</a>
+        <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 NeatDM</a>
         <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">在 GitHub 查看源码</a>
       </div>
       <div class="meta">v1.0.0 · GPL-3.0 · 第三方兼容实现，与 Neat Download Manager 官方无关</div>
@@ -793,7 +789,7 @@ qmake ../neatdm-linux.pro && make -j4
 
   <footer>
     <div class="wrap">
-      <div class="fl"><img src="assets/icon.svg" alt="" />NeatDM · Neat Download Manager for Linux</div>
+      <div class="fl"><img src="assets/icon.svg" alt="" />NeatDM · 跨平台下载器</div>
       <div class="foot-links">
         <a href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/RabbitAn/neatdm-linux/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>

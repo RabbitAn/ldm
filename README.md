@@ -1,131 +1,309 @@
-# Neat Download Manager for Linux（neatdm-linux）
+# Neat Download Manager for Linux (NeatDM)
 
-Linux 原生下载器：Qt5/C++ 桌面界面 + 多连接下载引擎 + 与官方 NDM 浏览器扩展兼容的 WebSocket 服务端。
-浏览器继续使用官方 NeatDownloadManager 扩展，本程序在 `127.0.0.1:10007` 承接扩展发来的下载请求。
+English | [简体中文](README.zh-CN.md)
 
-> 本项目是第三方兼容实现，与 Neat Download Manager 官方无关。
+A cross-platform desktop download manager built with Qt5/C++: a multi-connection download engine, HLS (m3u8) downloader/merger, built-in MD5/SHA-256 verification, a frameless native-style UI with light/dark themes, and a local WebSocket server compatible with the NeatDownloadManager browser extension protocol. It runs on Linux, Windows and macOS, and ships with its own Manifest V3 Chrome extension (download takeover, context menu, media sniffing panel and popup status).
 
-## 功能
+The desktop app listens on `127.0.0.1:10007` and accepts download requests from the browser extension over `ws://127.0.0.1:10007/download` (subprotocol `neatextension.v1`).
 
-- **多连接分段下载**：先发 `Range: bytes=0-0` 探测，支持 Range 时按连接数（默认 8）均分分段并发下载，写入预分配的临时文件
-- **断点续传**：暂停/继续、程序异常退出后重启自动恢复、分段级续传（从各分段已完成偏移继续请求）
-- **非分段场景**：服务器忽略 Range 时自动回退单连接；支持 chunked（未知长度）、重定向（最多 10 跳）、POST 表单提交
-- **探测失败自动重试**：探测阶段遇到瞬时连接关闭 / 5xx 自动重试（最多 3 次，1/2/3 秒退避），并带 30 秒传输超时
-- **全局限速**（令牌桶，`BandWidthLimit` 字节/秒）
-- **下载失败自动重试**（最多 5 次，间隔 1 秒）
-- **任务持久化**（`tasks.json`）与崩溃恢复
-- **HLS（m3u8）下载与合并**：兼容官方扩展的 `6:hls` 请求（`6:media` 直链按普通下载处理），
-  支持 master 播放列表选码率、`EXT-X-BYTERANGE`、`EXT-X-MAP` fMP4 分片、AES-128-CBC 解密，
-  并发下载分片并合并输出 `.ts`（或 fMP4 的 `.mp4`）；支持暂停/续传（跳过已完成分片），
-  完成后自动清理临时分片目录
-- **MD5 / SHA-256 校验**：下载完成后自动计算 MD5 与 SHA-256；新建下载可填写期望校验值，也会自动读取 HTTP 200 响应头的 `Content-MD5` / `Digest` / `Repr-Digest` 摘要；有期望值时比对，不一致标为错误、保留文件并弹出「校验失败」通知，右键可「重新校验」或「重新下载」；无期望值时记录结果，可在任务悬浮提示查看、右键复制；设置中提供开关「下载完成后校验 MD5 / SHA-256」（配置键 `VerifyHash`，默认开启）
-- **桌面界面**：
-  - 自绘无边框窗口：自定义标题栏（应用图标、菜单、最小化/最大化/关闭按钮），支持标题栏拖动、双击最大化、窗口四边与四角缩放
-  - 深色主题：默认跟随系统深浅色（通过桌面门户检测并实时响应切换），设置中可切换「跟随系统 / 浅色 / 深色」（配置键 `ThemeMode`），标题栏、表格、菜单、对话框统一配色
-  - 原生桌面工具风格：真实列头（文件名 / 大小 / 进度 / 速度 / 状态 / 描述·地址）、10 格分段进度条 + 等宽百分比、状态栏（活动统计、总速度、扩展服务连接状态）
-  - 多选任务：Ctrl / Shift 多选、Ctrl+A 全选、Delete 键删除，批量继续 / 暂停 / 删除（删除含已完成或校验失败任务时统一确认是否同时删除文件）
-  - 新建下载对话框（可填写期望的 MD5 / SHA-256 校验值）、分类导航的设置对话框、空列表引导页
-  - 单实例保护：同一用户只运行一个实例，重复启动时唤醒已有主窗口（从托盘/最小化恢复）后退出，避免端口冲突与重复托盘图标
-- **托盘与自启**：N + 箭头造型托盘图标，按状态变色（下载中品牌蓝箭头上下跳动循环、完成绿色闪现、出错红色、暂停灰色、空闲静止）；托盘菜单顶部显示应用图标与 NeatDM 标题；收到下载请求、下载完成与校验失败时弹出系统桌面通知（通过 `org.freedesktop.Notifications` D-Bus 服务，不可用时回退托盘气泡；`--headless` 模式不弹）；关闭窗口最小化到托盘、开机自启（XDG autostart）
-- **安装 / 卸载 / 打包脚本**：`install.sh`、`uninstall.sh`、`package.sh`
-- **浏览器扩展协议兼容**：
-  - WebSocket 服务端 `127.0.0.1:10007`，路径 `/download`，子协议 `neatextension.v1`
-  - 连接后发送 `WinVersion1424`、`waiting`（有活动浏览器任务时）、`ShowPanelChrome/Fox/Edge=1|0`
-  - 广播 `waiting` / `nowaiting`，扩展据此决定是否在消息末尾追加 `7:`/`8:` 字段
-  - 解析 `1:方法`、`2:URL`、`6:类型`、`4/9:描述`、`5:页面URL`、`7:大小`、`8:Content-Type`、`10:`、`11:` 及 `Origin/Referer/Cookie/X-*` 等请求头，`__0NeatPostData9__:` 后的 POST 请求体
-  - 透传 Cookie / Referer / Origin / X-* 头；未指定 UA 时使用设置中的默认 UA（与 NDM 一致的 Chrome 107 UA）
-- **配置文件键名与 NDM 一致**：`DownloadDirectory`、`TempDirectory`、`MaxConnections`、`ConnectionsAtOnce`、`BandWidthLimit`、`UseUAgent`、`DefaultAgent`、`_ProxyType`（0 无 / 1 HTTP / 2 SOCKS5）、`_ProxyAddress`、`_ProxyPort`、`_UserName`、`_PassWord`、`ChromePanel`、`FoxPanel`、`EdgePanel`、`CompletionDialog`、`MinimizeToTray`、`AppAutoStart`、`ThemeMode`、`VerifyHash`
+> This is a third-party compatible implementation and is not affiliated with the official Neat Download Manager.
 
-## 构建
+## Features
 
-依赖：Qt 5.15（Core / Gui / Widgets / Network / DBus / Concurrent，含 Qt SVG 图片插件）、g++（C++17）、qmake、OpenSSL `libcrypto`（HLS AES-128 解密）。
+- **Multi-connection segmented downloads**: probes with `Range: bytes=0-0` first; when the server supports ranges, splits the file into segments (default 8 connections) and downloads them concurrently into a pre-allocated temporary file.
+- **Resume**: pause/continue, automatic recovery after an unexpected exit or restart, and segment-level resume (each segment resumes from its own completed offset).
+- **Non-segmented cases**: automatically falls back to a single connection when the server ignores `Range`; supports chunked responses (unknown length), redirects (up to 10 hops) and POST form submissions.
+- **Probe retry**: retries transient connection closes / 5xx during probing (up to 3 attempts with 1/2/3 s backoff) and uses a 30 s transfer timeout.
+- **Global rate limit**: token bucket, `BandWidthLimit` in bytes per second.
+- **Download retry**: failed downloads are retried automatically (up to 5 attempts, 1 s apart).
+- **Task persistence and crash recovery**: `tasks.json`.
+- **HLS (m3u8) download and merge**: handles the official extension's `6:hls` requests (`6:media` direct links are downloaded as regular files); supports master playlist bitrate selection, `EXT-X-BYTERANGE`, `EXT-X-MAP` fMP4 segments and AES-128-CBC decryption; downloads segments concurrently and merges them into `.ts` (or `.mp4` for fMP4); supports pause/resume (skipping completed segments) and cleans up the temporary segment directory on completion.
+- **MD5 / SHA-256 verification**: computes MD5 and SHA-256 in a single background pass after completion. A new download may include an expected hash, and the app also reads `Content-MD5` / `Digest` / `Repr-Digest` from HTTP 200 response headers. When an expected value is available it is compared: a mismatch marks the task as an error, keeps the file and shows a "verification failed" notification; right-click to "Re-verify" or "Re-download". When there is no expected value the computed hashes are recorded and can be viewed in the task tooltip and copied from the context menu. Setting: "Verify MD5 / SHA-256 after download completes" (`VerifyHash`, enabled by default).
+- **Desktop UI**:
+  - Frameless custom-drawn window: custom title bar (app icon, menus, minimize/maximize/close buttons), title bar dragging, double-click to maximize, resize from all four edges and corners.
+  - Light/dark themes: follows the system by default (live changes via the desktop portal on Linux), switchable in Settings between "Follow system / Light / Dark" (`ThemeMode`); title bar, table, menus and dialogs share one palette.
+  - Native desktop-tool look: real column headers (File name / Size / Progress / Speed / Status / Description·URL), 10-cell segmented progress bar with monospaced percentage, status bar (active count, total speed, extension service status).
+  - Multi-select: Ctrl / Shift selection, Ctrl+A select all, Delete key, batch resume / pause / delete (deleting completed or verification-failed tasks asks once whether to delete the files too).
+  - New download dialog (with optional expected MD5 / SHA-256), categorized Settings dialog, empty-list onboarding.
+  - Single instance: only one instance per user; launching again wakes the existing main window (restoring it from the tray/minimized state) and exits, avoiding port conflicts and duplicate tray icons.
+- **Tray and autostart**: N+arrow tray icon that changes color by state (brand-blue arrows bouncing while downloading, green flash on completion, red on error, gray when paused, static when idle); tray menu header shows the app icon and NeatDM title. System notifications appear on incoming download requests, download completion and verification failure (via `org.freedesktop.Notifications` D-Bus on Linux, falling back to tray balloons; not shown in `--headless` mode). Closing the window minimizes to the tray; optional launch at login (XDG autostart on Linux, registry Run key on Windows, LaunchAgent on macOS).
+- **Install / uninstall / packaging scripts**: `install.sh`, `uninstall.sh`, `package.sh`, `package_deb.sh`, `extension/package_extension.sh`.
+- **Chrome extension (`extension/chrome/`, Manifest V3, English/Simplified Chinese)**:
+  - Takes over browser downloads: when the desktop app is connected and "Take over browser downloads" is enabled, `chrome.downloads.onCreated` requests are sent to NeatDM and the native Chrome download is cancelled. When the desktop app is not running, the toggle is off, the URL is not http(s) (e.g. `blob:` / `data:`) or the message exceeds 118784 bytes, the extension does nothing and Chrome's native download continues.
+  - Context menu entries: "Download with NeatDM" (links, images, video, audio, page) and "Download media with NeatDM" (video, audio, links); `.m3u8` links use `6:hls`, other links use `6:normal`, media elements use `6:media`.
+  - Media sniffing panel: injected into pages via a content script (Shadow DOM, draggable/closable), lists video/audio/HLS candidates observed from network responses (`video/*`, `audio/*`, HLS/DASH MIME types or media file extensions) and page `<video>/<audio>/<source>` elements, and sends the selected candidate to NeatDM with one click.
+  - Popup: connection status (connected / not connected / waiting), version, "Take over browser downloads" toggle, media candidate count for the current tab and a short hint; toolbar badge shows `!` when disconnected.
+  - Bilingual UI (`_locales/en`, `_locales/zh_CN`).
+- **Browser extension protocol compatibility**:
+  - WebSocket server on `127.0.0.1:10007`, path `/download`, subprotocol `neatextension.v1`.
+  - Sends `WinVersion1424`, `waiting` (when browser tasks are active) and `ShowPanelChrome/Fox/Edge=1|0` after connecting.
+  - Broadcasts `waiting` / `nowaiting`; the extension uses this to decide whether to append `7:`/`8:` fields at the end of a message.
+  - Parses `1:method`, `2:URL`, `6:type`, `4/9:description`, `5:page URL`, `7:size`, `8:Content-Type`, `10:`, `11:` and request headers such as `Origin/Referer/Cookie/X-*`, plus the POST request body after `__0NeatPostData9__:`.
+  - Passes through Cookie / Referer / Origin / X-* headers; when no UA is specified, uses the default UA from Settings (Chrome 107 UA, same as NDM).
+  - Works with both the bundled NeatDM Chrome extension and the official NeatDownloadManager extension (Chrome / Edge / Firefox).
+- **Configuration keys match NDM**: `DownloadDirectory`, `TempDirectory`, `MaxConnections`, `ConnectionsAtOnce`, `BandWidthLimit`, `UseUAgent`, `DefaultAgent`, `_ProxyType` (0 none / 1 HTTP / 2 SOCKS5), `_ProxyAddress`, `_ProxyPort`, `_UserName`, `_PassWord`, `ChromePanel`, `FoxPanel`, `EdgePanel`, `CompletionDialog`, `MinimizeToTray`, `AppAutoStart`, `ThemeMode`, `VerifyHash`.
+
+## Download & Install
+
+All release artifacts and their `.sha256` checksum files are on the [GitHub Releases page](https://github.com/RabbitAn/neatdm-linux/releases/latest) (version `1.0.0`). Release assets:
+
+| Platform | Artifact |
+| --- | --- |
+| Linux x86_64 | `neatdm-linux-1.0.0-linux-x86_64.tar.gz`, `neatdm-linux_1.0.0_amd64.deb` |
+| Windows x64 | `neatdm-linux-1.0.0-windows-x64.zip`, `neatdm-linux-1.0.0-windows-x64-setup.exe` |
+| macOS x86_64 | `neatdm-linux-1.0.0-macos-x86_64.dmg` |
+| Chrome extension | `neatdm-chrome-extension-1.0.0.zip` |
+
+### Linux (x86_64)
+
+**Debian `.deb` (system-wide, recommended for Debian 12+ / Ubuntu 22.04+):**
 
 ```bash
-# Arch Linux
-sudo pacman -S qt5-base qt5-svg gcc make openssl
-# Debian / Ubuntu
-sudo apt install qtbase5-dev libqt5svg5 g++ make libssl-dev
+sudo apt install ./neatdm-linux_1.0.0_amd64.deb
+# or: sudo dpkg -i neatdm-linux_1.0.0_amd64.deb && sudo apt-get -f install
 ```
 
+- Requires glibc `>= 2.35` (Debian 12+ / Ubuntu 22.04+), Qt5 runtime libraries (`libqt5core5a`, `libqt5gui5`, `libqt5widgets5`, `libqt5network5`, `libqt5dbus5`, `libqt5concurrent5`, `libqt5svg5`, with the `t64` alternatives on newer Ubuntu releases) and recommends `fonts-noto-cjk` for the Chinese UI.
+- Installs `/usr/bin/neatdm-linux`, a desktop entry and a scalable icon; the official release `.deb` is built in CI on Ubuntu 22.04.
+- Uninstall: `sudo apt remove neatdm-linux`. Configuration, task state and downloaded files are kept.
+
+**Portable `tar.gz` (per-user, no root):**
+
 ```bash
+tar xzf neatdm-linux-1.0.0-linux-x86_64.tar.gz
+cd neatdm-linux-1.0.0-linux-x86_64
+./install.sh      # installs to ~/.local (PREFIX/XDG_DATA_HOME/XDG_CONFIG_HOME/DESTDIR supported)
+neatdm-linux
+```
+
+`install.sh` installs the binary to `~/.local/bin/neatdm-linux`, the icon to `~/.local/share/icons/hicolor/scalable/apps/neatdm-linux.svg`, the menu entry to `~/.local/share/applications/neatdm-linux.desktop` and an autostart entry to `~/.config/autostart/neatdm-linux.desktop` (`--minimized`). The portable build needs a Qt 5.15 runtime with the Qt SVG image plugin on the system (e.g. `qtbase5-dev`/`libqt5svg5` on Debian/Ubuntu, `qt5-base`/`qt5-svg` on Arch). Uninstall with `./uninstall.sh` (removes those four files only; configuration, task state and downloads are kept). See `README.txt` inside the archive.
+
+### Windows (x64)
+
+**Green ZIP (portable):** download `neatdm-linux-1.0.0-windows-x64.zip`, extract it, and run `neatdm-linux.exe` inside the top-level `neatdm-linux-1.0.0-windows-x64` folder (includes Qt runtime DLLs/plugins and `README.txt`). The folder can be moved anywhere.
+
+**NSIS installer:** run `neatdm-linux-1.0.0-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\NeatDM`, and creates Start Menu and Desktop shortcuts.
+
+- **Uninstall:** use "Settings → Apps" or the Start Menu uninstaller. The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` autostart value. User configuration and task state in `%APPDATA%\NeatDM` and downloaded files are kept.
+- **Unsigned binary:** the executable and installer are not code-signed. On first launch Windows SmartScreen may warn; choose "More info → Run anyway".
+
+### macOS (x86_64)
+
+Download `neatdm-linux-1.0.0-macos-x86_64.dmg`, open it and drag `neatdm-linux.app` to `/Applications`.
+
+- The app is ad-hoc signed and **not notarized**. On first launch macOS Gatekeeper blocks it; right-click the app → **Open** (or System Settings → Privacy & Security → Open Anyway). Alternatively remove the quarantine attribute:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/neatdm-linux.app
+  ```
+
+- **Apple Silicon (M1/M2/M3/...):** the build is x86_64 only. Install Rosetta 2 first:
+
+  ```bash
+  softwareupdate --install-rosetta
+  ```
+
+- Minimum system version is macOS 10.13; the CI build runs on `macos-15-intel` with Qt 5.15.2 `clang_64`.
+- **Uninstall:** quit NeatDM, delete `/Applications/neatdm-linux.app`; if autostart was enabled, also delete `~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist`. Optionally remove user data: `~/Library/Application Support/NeatDM`, `~/Library/Preferences/NeatDM` and `~/Library/Caches/NeatDM`.
+
+### Chrome extension
+
+Download `neatdm-chrome-extension-1.0.0.zip` (the ZIP root is `manifest.json`, so it can be loaded directly after extraction), or use the source directory `extension/chrome` from a checkout:
+
+1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
+2. Enable **Developer mode** (top right).
+3. Click **Load unpacked** and select the extracted ZIP directory (the one containing `manifest.json`) or the `extension/chrome` source directory.
+4. Start the NeatDM desktop app. The extension connects to `ws://127.0.0.1:10007/download`; the popup shows "Connected to NeatDM" and the toolbar badge clears.
+
+Notes:
+
+- The extension is not published to the Chrome Web Store; load it in Developer mode as above. The official NeatDownloadManager extension also works with the desktop app — install only one of them to avoid duplicate takeover.
+- When the desktop app is not running or the popup toggle "Take over browser downloads" is off, downloads fall back to Chrome's native download manager automatically.
+- **Permissions**: `webRequest` / `webNavigation` observe downloads and media responses to reconstruct method, POST body, Content-Type and Referer/Origin/User-Agent/Cookie/X-* headers; `cookies` attaches cookies for the download URL; `downloads` detects and cancels browser downloads after handoff; `contextMenus` adds the two NeatDM menu entries; `storage` persists the takeover toggle and panel state; `tabs` pushes media candidates to the in-page panel; `<all_urls>` + content scripts on `http://*/*` and `https://*/*` are needed to sniff media and render the panel on any site. All communication stays on loopback `127.0.0.1:10007`.
+- A page panel can be hidden per tab; the desktop app broadcasts `ShowPanelChrome=0` when the Chrome panel toggle is disabled in Settings.
+
+## Build
+
+Requirements: Qt 5.15 (Core / Gui / Widgets / Network / Concurrent; DBus on Linux; SVG image plugin), a C++17 compiler, qmake and `make` (or `nmake` on Windows). AES-128-CBC is implemented in-tree, so OpenSSL is no longer required.
+
+### Linux
+
+```bash
+# Debian / Ubuntu
+sudo apt install qtbase5-dev libqt5svg5-dev g++ make
+# Arch Linux
+sudo pacman -S qt5-base qt5-svg gcc make
+
 cd src/neatdm-linux
 mkdir -p build && cd build
-qmake .. && make -j$(nproc)
-# 生成 build/neatdm-linux
+qmake .. && make -j"$(nproc)"
+# produces build/neatdm-linux
 ```
 
-## 运行
+### Windows (MSVC 2019 x64)
 
-```bash
-./build/neatdm-linux                                   # 启动 GUI
-./build/neatdm-linux "https://example.com/f.zip"       # 启动并直接添加任务
-./build/neatdm-linux --add URL --dir ~/Downloads --file name.bin --connections 8
-./build/neatdm-linux --headless --quit-when-done --add URL --dir /tmp/out   # 无界面模式（自动化测试用）
-./build/neatdm-linux --minimized                       # 启动后隐藏到托盘
+Use the MSVC x64 developer environment and Qt 5.15.2 `win64_msvc2019_64` (with `qtbase`, `qtsvg`, `qttools`). In CI this is installed with `aqtinstall`:
+
+```powershell
+pip install aqtinstall
+aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg qttools -O C:\Qt
+$env:PATH = "C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
+
+cd src\neatdm-linux
+New-Item -ItemType Directory -Path build -Force | Out-Null
+cd build
+qmake .. CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
+nmake
 ```
 
-浏览器扩展：从 Chrome 应用商店 / Firefox AMO 安装官方 NeatDownloadManager Extension 即可，
-扩展会连接 `ws://127.0.0.1:10007/download`，无需额外配置。若本程序未运行，扩展回退为浏览器原生下载。
+Deploy the runtime next to the executable for a portable folder or installer staging directory:
 
-配置与数据位置（遵循 XDG）：
+```powershell
+windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\neatdm-linux.exe
+```
 
-- 配置：`~/.config/NeatDM/neatdm-linux/config.ini`
-- 任务状态：`~/.local/share/NeatDM/neatdm-linux/tasks.json`
-- 临时文件：`~/.cache/NeatDM/neatdm-linux/temp/<任务ID>.part`（默认；HLS 任务使用 `<任务ID>.parts/` 分片目录，完成后自动删除）
+Ensure `platforms\qwindows.dll`, `imageformats\qsvg.dll`, `Qt5Svg.dll` and `styles\qwindowsvistastyle.dll` are present (the release workflow copies any missing ones from the Qt installation).
 
-## 安装 / 卸载 / 打包
+### macOS (Qt 5.15.2 clang_64, x86_64)
 
 ```bash
+pip3 install aqtinstall
+aqt install-qt mac desktop 5.15.2 clang_64 --archives qtbase qtsvg qttools -O "$HOME/Qt"
+export PATH="$HOME/Qt/5.15.2/clang_64/bin:$PATH"
+
 cd src/neatdm-linux
-./install.sh      # 安装到当前用户（默认前缀 ~/.local，无需 root；未构建时自动 qmake && make）
-./uninstall.sh    # 卸载（保留配置与下载数据）
-./package.sh      # 打包发布版：dist/neatdm-linux-<版本>-linux-x86_64.tar.gz（含安装脚本与校验文件）
+mkdir -p build && cd build
+qmake .. && make -j"$(sysctl -n hw.ncpu)"
 ```
 
-`install.sh` 会安装以下文件（可用 `PREFIX`、`XDG_DATA_HOME`、`XDG_CONFIG_HOME`、`DESTDIR` 覆盖默认位置）：
-
-- 程序：`~/.local/bin/neatdm-linux`
-- 图标：`~/.local/share/icons/hicolor/scalable/apps/neatdm-linux.svg`
-- 应用菜单项：`~/.local/share/applications/neatdm-linux.desktop`
-- 开机自启项：`~/.config/autostart/neatdm-linux.desktop`（`--minimized` 启动到托盘）
-
-安装后可从应用菜单启动 “Neat Download Manager for Linux”。开机自启也可在 “设置” 对话框中通过
-“开机自动启动（最小化到托盘）” 复选框启用或关闭。`uninstall.sh` 仅删除上述四个文件，不删除配置、任务状态与下载数据。
-
-发布包解压后直接运行其中的 `install.sh` 即可安装（同样无需 root），`README.txt` 中有说明。
-
-## 与 Windows 原版的差异 / 限制
-
-- 不做视频嗅探（检测由官方扩展的媒体面板完成；`6:media` 直链按普通下载处理）
-- 不支持直播 HLS（无 `#EXT-X-ENDLIST` 的播放列表按当前快照下载一次）、不支持 SAMPLE-AES / DRM 加密
-- 不做 TS→MP4 转封装、不调用 ffmpeg；无 WebM→MKV 混流
-- 不支持 NTLM / Kerberos 认证、PAC 自动代理
-- 不读取 Windows 注册表；扩展协议中未使用的 `3:` 字段被忽略
-- 浏览器面板（`ShowPanel*`）只维护开关状态并广播，不绘制页面悬浮面板
-
-## 测试
-
-测试脚本与独立测试程序位于 `tests/`：
+Bundle the runtime, ad-hoc sign and create the DMG (as in the release workflow):
 
 ```bash
-cd tests
-python3 testserver.py --port 18080 &        # 本地测试 HTTP 服务器（Range/重定向/chunked/echo/HLS 等端点）
-python3 ws_client_test.py                   # 模拟官方扩展的 WebSocket 协议测试（37 项）
-python3 chrome_e2e.py                       # 真实 Chrome + 官方扩展端到端测试（14 项）
-python3 hls_test.py                         # HLS 下载/解析/AES 解密/错误处理测试（34 项）
+macdeployqt build/neatdm-linux.app
+codesign --force --deep --sign - build/neatdm-linux.app
+hdiutil create -volname NeatDM -srcfolder build/neatdm-linux.app -ov -format UDZO build/neatdm-linux.dmg
 ```
 
-> 注意：`ws_client_test.py` / `hls_test.py` 会启动独立的测试实例并占用 `127.0.0.1:10007`，
-> 运行前请先关闭正在运行的 NeatDM，否则测试客户端会连到已运行的实例。
+## Run
 
-独立 C++ 测试程序（不依赖 GUI，编译命令见各文件头部注释）：
+```bash
+./build/neatdm-linux                                   # start the GUI
+./build/neatdm-linux "https://example.com/f.zip"       # start and add a download immediately
+./build/neatdm-linux --add URL --dir ~/Downloads --file name.bin --connections 8
+./build/neatdm-linux --headless --quit-when-done --add URL --dir /tmp/out   # no UI (for automated tests)
+./build/neatdm-linux --minimized                       # start hidden in the tray
+```
 
-- `hls_pause_test.cpp`：HLS 暂停/续传（续传跳过已完成分片）与完成后临时分片目录清理
-- `pause_resume_test.cpp`：普通下载暂停/继续核心逻辑（8 项）
-- `autostart_test.cpp`：开机自启文件读写与设置项回显
-- `notify_test.cpp`：任务添加信号 `taskAdded`（托盘通知触发路径）
-- `task_json_test.cpp`：HLS 任务 JSON 持久化往返
+Command-line options:
 
-## 许可证
+| Option | Description |
+| --- | --- |
+| `[url]` | Optional positional download URL |
+| `--add <url>` | Add a download immediately |
+| `--dir <dir>` | Destination directory |
+| `--file <name>` | File name hint |
+| `--connections <n>` | Number of connections for this download |
+| `--headless` | Do not show the UI (useful for automation/tests) |
+| `--quit-when-done` | Exit when all tasks finish (use with `--headless`) |
+| `--minimized` | Start hidden in the tray (if a system tray is available) |
+| `--screenshot <file>` | Save a window screenshot and exit (test helper) |
+| `--help` / `--version` | Show help / print version (`1.0.0`) |
 
-本项目以 [GPL-3.0](LICENSE) 协议开源。
+Browser integration: install either the bundled NeatDM Chrome extension or the official NeatDownloadManager extension. The extension connects to `ws://127.0.0.1:10007/download` automatically; if the desktop app is not running, it falls back to the browser's native download.
+
+## Configuration & data paths
+
+Paths follow Qt `QStandardPaths` with organization `NeatDM` and application `neatdm-linux`:
+
+| Platform | Configuration (`config.ini`) | Task state (`tasks.json`) | Default temp files | Autostart |
+| --- | --- | --- | --- | --- |
+| Linux | `~/.config/NeatDM/neatdm-linux/config.ini` (`XDG_CONFIG_HOME`) | `~/.local/share/NeatDM/neatdm-linux/tasks.json` (`XDG_DATA_HOME`) | `~/.cache/NeatDM/neatdm-linux/temp/` (`XDG_CACHE_HOME`) | `~/.config/autostart/neatdm-linux.desktop` |
+| Windows | `%APPDATA%\NeatDM\neatdm-linux\config.ini` | `%APPDATA%\NeatDM\neatdm-linux\tasks.json` | `%LOCALAPPDATA%\NeatDM\neatdm-linux\cache\temp\` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` |
+| macOS | `~/Library/Preferences/NeatDM/neatdm-linux/config.ini` | `~/Library/Application Support/NeatDM/neatdm-linux/tasks.json` | `~/Library/Caches/NeatDM/neatdm-linux/temp/` | `~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist` |
+
+Temp files are named `<task id>.part`; HLS tasks use `<task id>.parts/` and remove it when finished. `TempDirectory` can be changed in Settings.
+
+Configuration keys: `DownloadDirectory`, `TempDirectory`, `MaxConnections`, `ConnectionsAtOnce`, `BandWidthLimit`, `UseUAgent`, `DefaultAgent`, `_ProxyType`, `_ProxyAddress`, `_ProxyPort`, `_UserName`, `_PassWord`, `ChromePanel`, `FoxPanel`, `EdgePanel`, `CompletionDialog`, `MinimizeToTray`, `AppAutoStart`, `ThemeMode`, `VerifyHash`.
+
+## Packaging
+
+Run from `src/neatdm-linux` (or repo root for the extension):
+
+| Script | Output / purpose |
+| --- | --- |
+| `src/neatdm-linux/install.sh` | Installs the binary, icon, desktop entry and XDG autostart entry for the current user (default prefix `~/.local`, no root; builds first if needed). Supports `PREFIX`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `DESTDIR`. |
+| `src/neatdm-linux/uninstall.sh` | Removes the four installed files only; keeps configuration, task state and downloaded files. |
+| `src/neatdm-linux/package.sh` | Builds and produces `dist/neatdm-linux-<version>-linux-x86_64.tar.gz` (+ `.sha256`), containing the binary, icon, `install.sh`, `uninstall.sh` and `README.txt`. |
+| `src/neatdm-linux/package_deb.sh` | Builds (if needed) and produces `dist/neatdm-linux_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `1.0.0`), `ARCH` (default `amd64`), `DIST_DIR`. |
+| `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/neatdm-chrome-extension-1.0.0.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
+
+Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on tags `v*` (or manual `workflow_dispatch` with a `tag` input):
+
+- Linux (`ubuntu-22.04`): installs Qt5 dev packages, builds, runs `package_deb.sh` and `package.sh`, uploads `.deb`, `.tar.gz` and `.sha256`.
+- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`neatdm-linux-1.0.0-windows-x64.zip`) and the NSIS installer from [`packaging/windows/neatdm.nsi`](packaging/windows/neatdm.nsi) (`neatdm-linux-1.0.0-windows-x64-setup.exe`), plus `.sha256` for both.
+- macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `neatdm-linux-1.0.0-macos-x86_64.dmg` (+ `.sha256`).
+- Extension (`ubuntu-22.04`): runs `extension/package_extension.sh` and uploads the ZIP (+ `.sha256`).
+- Publish job: downloads all artifacts and uploads them to the GitHub Release with `gh release upload --clobber`.
+
+## Platform differences
+
+| Capability | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| Notifications | `org.freedesktop.Notifications` D-Bus service; falls back to tray balloon | `QSystemTrayIcon::showMessage` (tray balloon / toast) | `QSystemTrayIcon::showMessage` (Notification Center) |
+| Autostart | XDG autostart file `~/.config/autostart/neatdm-linux.desktop` (`--minimized`) | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\NeatDM` = `"<exe path>" --minimized` | LaunchAgent `~/Library/LaunchAgents/com.neatdm.neatdm-linux.plist` (`RunAtLoad=true`, `--minimized`) |
+| Theme detection | XDG Desktop Portal `org.freedesktop.portal.Settings` (`org.freedesktop.appearance color-scheme`) with live `SettingChanged`; falls back to platform palette | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` value `AppsUseLightTheme` (0 dark / 1 light); falls back to palette | `/usr/bin/defaults read -g AppleInterfaceStyle` (`Dark` = dark); falls back to light/palette |
+| System theme refresh | Live via portal | Re-open Settings or restart app | Re-open Settings or restart app (no live watch) |
+| Fonts | `Noto Sans CJK SC`, `Noto Sans Mono CJK SC` | `Microsoft YaHei UI` / `Microsoft YaHei` / `Segoe UI`; `Consolas` / `Cascadia Mono` / `Courier New` | `PingFang SC` / `Hiragino Sans GB` / `Helvetica Neue`; `SF Mono` / `Menlo` / `Courier New` |
+| Single instance | Lock file + local socket in runtime dir (`uid`) | Lock file + named pipe `neatdm-linux-<USERNAME>` | Lock file + local socket in runtime dir (`uid`) |
+| Code signing | n/a | Not signed (SmartScreen warning on first run) | Ad-hoc signed, not notarized (Gatekeeper; right-click Open or `xattr`) |
+| Release architecture | x86_64 | x64 | x86_64 only (Apple Silicon needs Rosetta 2) |
+
+Notes:
+
+- `--headless` mode does not show notifications.
+- Manual theme selection (Light / Dark) always works on every platform; "Follow system" only affects the automatic resolution.
+- Windows and macOS builds are compiled and packaged by CI (`windows-2022` / `macos-15-intel`); runtime behavior on those platforms relies on Qt's cross-platform APIs and may need real-machine feedback.
+- Windows and macOS have no local automated test run; the shared engine is validated by the C++/Python tests on Linux.
+
+## Differences from the original Windows NDM / Limitations
+
+- No video sniffing in the desktop app (sniffing is done by the browser extension's media panel; the bundled Chrome extension provides its own page panel; `6:media` direct links are downloaded as regular files).
+- Live HLS is not supported (playlists without `#EXT-X-ENDLIST` are downloaded once as a snapshot); SAMPLE-AES / DRM encryption is not supported.
+- No TS→MP4 remuxing and no ffmpeg invocation; no WebM→MKV muxing.
+- No NTLM / Kerberos authentication and no PAC automatic proxy.
+- Does not read the Windows registry for settings (except theme detection and autostart); unused `3:` fields in the extension protocol are ignored.
+- Browser panels (`ShowPanel*`) only maintain and broadcast the toggle state; the desktop app does not draw an in-page panel itself (the bundled Chrome extension's content script renders its own panel).
+
+## Tests
+
+Test scripts and standalone C++ test programs live in `tests/`.
+
+Python and Node tests (from the repository root):
+
+```bash
+python3 tests/testserver.py --port 18080 &   # local test HTTP server (Range/redirect/chunked/echo/HLS endpoints)
+python3 tests/ws_client_test.py              # WebSocket protocol test simulating the official extension (37 checks)
+python3 tests/hls_test.py                    # HLS download/parsing/AES decryption/error handling (34 checks)
+python3 tests/chrome_extension_e2e.py        # real headless Chrome + bundled extension E2E
+python3 tests/chrome_e2e.py                  # real headless Chrome + official NDM extension E2E (needs artifacts/extension/ext_chrome)
+node tests/extension_protocol_test.mjs       # Chrome extension protocol/message-building unit tests
+```
+
+> Note: `ws_client_test.py` / `hls_test.py` start an isolated test instance and use `127.0.0.1:10007`. Close any running NeatDM instance first, otherwise test clients will connect to the running app. The Chrome E2E tests require `/opt/google/chrome/chrome` and start their own test server/instance.
+
+Standalone C++ test programs (no GUI; compile commands are in the header comments of each file):
+
+- `aes128_test.cpp`: FIPS-197 AES-128 block vectors, NIST SP 800-38A CBC vectors, PKCS#7 padding and invalid-input cases.
+- `hash_utils_test.cpp`: expected hash parsing (MD5/SHA-256), `Content-MD5` / `Digest` / `Repr-Digest` parsing and single-pass file hashing.
+- `hash_verify_test.cpp`: download-completion verification pipeline (server digest, mismatch, re-download, `VerifyHash` toggle, 206 digest ignored).
+- `theme_test.cpp`: theme tokens, light/dark resolution and font helpers without a GUI.
+- `tray_icon_test.cpp`: tray icon rendering per state.
+- `pause_resume_test.cpp`: core pause/resume logic (8 checks).
+- `hls_pause_test.cpp`: HLS pause/resume (skips completed segments) and temp directory cleanup.
+- `task_json_test.cpp`: HLS task JSON persistence round-trip.
+- `autostart_test.cpp`: autostart file read/write and settings reflection.
+- `notify_test.cpp`: `taskAdded` signal path (tray notification trigger).
+
+## License
+
+This project is open source under [GPL-3.0](LICENSE).
