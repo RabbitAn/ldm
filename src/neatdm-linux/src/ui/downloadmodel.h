@@ -29,7 +29,12 @@ public:
         DownloadedRole = Qt::UserRole + 7,
         HlsRole = Qt::UserRole + 8,
         UrlRole = Qt::UserRole + 9,
-        StatusDetailRole = Qt::UserRole + 10
+        StatusDetailRole = Qt::UserRole + 10,
+        HashStateRole = Qt::UserRole + 11,
+        Md5Role = Qt::UserRole + 12,
+        Sha256Role = Qt::UserRole + 13,
+        ExpectedHashRole = Qt::UserRole + 14,
+        HashAlgorithmRole = Qt::UserRole + 15
     };
 
     explicit DownloadTableModel(DownloadManager* mgr, QObject* parent = nullptr);

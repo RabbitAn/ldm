@@ -18,13 +18,15 @@ Linux 原生下载器：Qt5/C++ 桌面界面 + 多连接下载引擎 + 与官方
   支持 master 播放列表选码率、`EXT-X-BYTERANGE`、`EXT-X-MAP` fMP4 分片、AES-128-CBC 解密，
   并发下载分片并合并输出 `.ts`（或 fMP4 的 `.mp4`）；支持暂停/续传（跳过已完成分片），
   完成后自动清理临时分片目录
+- **MD5 / SHA-256 校验**：下载完成后自动计算 MD5 与 SHA-256；新建下载可填写期望校验值，也会自动读取 HTTP 200 响应头的 `Content-MD5` / `Digest` / `Repr-Digest` 摘要；有期望值时比对，不一致标为错误、保留文件并弹出「校验失败」通知，右键可「重新校验」或「重新下载」；无期望值时记录结果，可在任务悬浮提示查看、右键复制；设置中提供开关「下载完成后校验 MD5 / SHA-256」（配置键 `VerifyHash`，默认开启）
 - **桌面界面**：
   - 自绘无边框窗口：自定义标题栏（应用图标、菜单、最小化/最大化/关闭按钮），支持标题栏拖动、双击最大化、窗口四边与四角缩放
+  - 深色主题：默认跟随系统深浅色（通过桌面门户检测并实时响应切换），设置中可切换「跟随系统 / 浅色 / 深色」（配置键 `ThemeMode`），标题栏、表格、菜单、对话框统一配色
   - 原生桌面工具风格：真实列头（文件名 / 大小 / 进度 / 速度 / 状态 / 描述·地址）、10 格分段进度条 + 等宽百分比、状态栏（活动统计、总速度、扩展服务连接状态）
-  - 多选任务：Ctrl / Shift 多选、Ctrl+A 全选、Delete 键删除，批量继续 / 暂停 / 删除（删除含已完成任务时统一确认是否同时删除文件）
-  - 新建下载对话框、分类导航的设置对话框、空列表引导页
+  - 多选任务：Ctrl / Shift 多选、Ctrl+A 全选、Delete 键删除，批量继续 / 暂停 / 删除（删除含已完成或校验失败任务时统一确认是否同时删除文件）
+  - 新建下载对话框（可填写期望的 MD5 / SHA-256 校验值）、分类导航的设置对话框、空列表引导页
   - 单实例保护：同一用户只运行一个实例，重复启动时唤醒已有主窗口（从托盘/最小化恢复）后退出，避免端口冲突与重复托盘图标
-- **托盘与自启**：收到下载请求与下载完成时弹出系统桌面通知（通过 `org.freedesktop.Notifications` D-Bus 服务，不可用时回退托盘气泡；`--headless` 模式不弹）、下载中托盘图标动效（箭头跳动 + 底部进度横线循环，空闲时静止）、关闭窗口最小化到托盘、开机自启（XDG autostart）
+- **托盘与自启**：N + 箭头造型托盘图标，按状态变色（下载中强调色箭头跳动 + 底部进度横线循环、完成绿色闪现、出错红色、暂停灰色、空闲静止）；托盘菜单顶部显示应用图标与 NeatDM 标题；收到下载请求、下载完成与校验失败时弹出系统桌面通知（通过 `org.freedesktop.Notifications` D-Bus 服务，不可用时回退托盘气泡；`--headless` 模式不弹）；关闭窗口最小化到托盘、开机自启（XDG autostart）
 - **安装 / 卸载 / 打包脚本**：`install.sh`、`uninstall.sh`、`package.sh`
 - **浏览器扩展协议兼容**：
   - WebSocket 服务端 `127.0.0.1:10007`，路径 `/download`，子协议 `neatextension.v1`
@@ -32,11 +34,11 @@ Linux 原生下载器：Qt5/C++ 桌面界面 + 多连接下载引擎 + 与官方
   - 广播 `waiting` / `nowaiting`，扩展据此决定是否在消息末尾追加 `7:`/`8:` 字段
   - 解析 `1:方法`、`2:URL`、`6:类型`、`4/9:描述`、`5:页面URL`、`7:大小`、`8:Content-Type`、`10:`、`11:` 及 `Origin/Referer/Cookie/X-*` 等请求头，`__0NeatPostData9__:` 后的 POST 请求体
   - 透传 Cookie / Referer / Origin / X-* 头；未指定 UA 时使用设置中的默认 UA（与 NDM 一致的 Chrome 107 UA）
-- **配置文件键名与 NDM 一致**：`DownloadDirectory`、`TempDirectory`、`MaxConnections`、`ConnectionsAtOnce`、`BandWidthLimit`、`UseUAgent`、`DefaultAgent`、`_ProxyType`（0 无 / 1 HTTP / 2 SOCKS5）、`_ProxyAddress`、`_ProxyPort`、`_UserName`、`_PassWord`、`ChromePanel`、`FoxPanel`、`EdgePanel`、`CompletionDialog`、`MinimizeToTray`、`AppAutoStart`
+- **配置文件键名与 NDM 一致**：`DownloadDirectory`、`TempDirectory`、`MaxConnections`、`ConnectionsAtOnce`、`BandWidthLimit`、`UseUAgent`、`DefaultAgent`、`_ProxyType`（0 无 / 1 HTTP / 2 SOCKS5）、`_ProxyAddress`、`_ProxyPort`、`_UserName`、`_PassWord`、`ChromePanel`、`FoxPanel`、`EdgePanel`、`CompletionDialog`、`MinimizeToTray`、`AppAutoStart`、`ThemeMode`、`VerifyHash`
 
 ## 构建
 
-依赖：Qt 5.15（Core / Gui / Widgets / Network / DBus，含 Qt SVG 图片插件）、g++（C++17）、qmake、OpenSSL `libcrypto`（HLS AES-128 解密）。
+依赖：Qt 5.15（Core / Gui / Widgets / Network / DBus / Concurrent，含 Qt SVG 图片插件）、g++（C++17）、qmake、OpenSSL `libcrypto`（HLS AES-128 解密）。
 
 ```bash
 # Arch Linux

@@ -70,6 +70,16 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         return t.url;
     if (role == StatusDetailRole)
         return t.statusDetail;
+    if (role == HashStateRole)
+        return t.hashState;
+    if (role == Md5Role)
+        return t.md5;
+    if (role == Sha256Role)
+        return t.sha256;
+    if (role == ExpectedHashRole)
+        return t.expectedHash;
+    if (role == HashAlgorithmRole)
+        return t.hashAlgorithm;
 
     if (role == Qt::DisplayRole) {
         switch (col) {
@@ -104,6 +114,8 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         case ColSpeed:
             return t.status == TaskStatus::Downloading ? Fmt::speed(t.speed) : QString();
         case ColStatus:
+            if (t.status == TaskStatus::Completed && t.hashState == QLatin1String("computing"))
+                return QStringLiteral("校验中");
             if (t.status == TaskStatus::Error && !t.errorText.isEmpty())
                 return t.errorText;
             return statusText(t.status);
@@ -123,6 +135,29 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         }
         if (!t.errorText.isEmpty())
             tip += QStringLiteral("\n错误：") + t.errorText;
+        // 哈希信息仅在对应字段非空时追加
+        if (!t.md5.isEmpty())
+            tip += QStringLiteral("\nMD5：") + t.md5;
+        if (!t.sha256.isEmpty())
+            tip += QStringLiteral("\nSHA-256：") + t.sha256;
+        if (!t.expectedHash.isEmpty()) {
+            tip += QStringLiteral("\n期望值：") + t.expectedHash;
+            if (!t.hashAlgorithm.isEmpty())
+                tip += QStringLiteral("（%1）").arg(t.hashAlgorithm);
+        }
+        if (!t.hashState.isEmpty()) {
+            QString result;
+            if (t.hashState == QLatin1String("verified"))
+                result = QStringLiteral("通过");
+            else if (t.hashState == QLatin1String("computed"))
+                result = QStringLiteral("已计算");
+            else if (t.hashState == QLatin1String("mismatch"))
+                result = QStringLiteral("不一致");
+            else if (t.hashState == QLatin1String("computing"))
+                result = QStringLiteral("校验中");
+            if (!result.isEmpty())
+                tip += QStringLiteral("\n校验结果：") + result;
+        }
         return tip;
     } else if (role == Qt::TextAlignmentRole) {
         if (col == ColSize || col == ColSpeed || col == ColProgress)
@@ -130,6 +165,8 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
         return static_cast<int>(Qt::AlignLeft | Qt::AlignVCenter);
     } else if (role == Qt::ForegroundRole) {
         if (col == ColStatus) {
+            if (t.status == TaskStatus::Completed && t.hashState == QLatin1String("computing"))
+                return Theme::Accent;
             if (t.status == TaskStatus::Error)
                 return Theme::Danger;
             if (t.status == TaskStatus::Completed)

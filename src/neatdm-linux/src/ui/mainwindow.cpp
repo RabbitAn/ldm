@@ -358,6 +358,7 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
     painter->fillRect(QRect(r.left(), r.bottom(), r.width(), 1), Theme::Divider);
 
     const auto status = static_cast<TaskStatus>(index.data(DownloadTableModel::StatusRole).toInt());
+    const QString hashState = index.data(DownloadTableModel::HashStateRole).toString();
     const bool isHls = index.data(DownloadTableModel::HlsRole).toBool();
     const qint64 size = index.data(DownloadTableModel::SizeRole).toLongLong();
     const qint64 speed = index.data(DownloadTableModel::SpeedRole).toLongLong();
@@ -458,7 +459,12 @@ void TaskRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& optio
 
     // 状态：符号 + 文字
     {
-        const StatusStyle st = statusStyle(status);
+        // 下载已完成但后台仍在计算哈希时显示「校验中」
+        const bool verifying =
+            status == TaskStatus::Completed && hashState == QLatin1String("computing");
+        const StatusStyle st =
+            verifying ? StatusStyle{QStringLiteral("…"), QStringLiteral("校验中"), Theme::Accent}
+                      : statusStyle(status);
         const QFont f = uiFont(11, QFont::Medium);
         const QFontMetrics fm(f);
         painter->setFont(f);
@@ -747,17 +753,36 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     connect(m_mgr, &DownloadManager::taskAdded, this, &MainWindow::onTaskAdded);
     connect(m_mgr, &DownloadManager::progressUpdated, this, &MainWindow::onProgressUpdated);
     connect(m_mgr, &DownloadManager::taskFinished, this, [this](const QString& id, bool ok) {
-        if (!ok)
+        const DownloadTask* t = m_mgr->findTask(id);
+        if (!ok) {
+            // 校验失败：单独弹出通知（标题、文件名与错误原因）
+            if (t && t->hashState == QLatin1String("mismatch")) {
+                const QString title = QStringLiteral("校验失败");
+                QString body;
+                if (!t->description.isEmpty())
+                    body += t->description + QStringLiteral("\n");
+                body += t->fileName;
+                if (!t->errorText.isEmpty())
+                    body += QStringLiteral("\n") + t->errorText;
+                if (!Notifier::notify(title, body, 6000)) {
+                    if (m_tray && QSystemTrayIcon::supportsMessages())
+                        m_tray->showMessage(title, body, makeTrayIcon(), 6000);
+                }
+            }
             return;
+        }
         // 完成后托盘图标闪现绿色 3 秒
         m_trayFlashUntil = QDateTime::currentMSecsSinceEpoch() + 3000;
         if (m_trayFlashTimer)
             m_trayFlashTimer->start();
         updateTrayIcon();
-        const DownloadTask* t = m_mgr->findTask(id);
         if (!t)
             return;
-        const QString body = QStringLiteral("%1\n%2").arg(t->fileName, t->targetPath);
+        QString body = QStringLiteral("%1\n%2").arg(t->fileName, t->targetPath);
+        if (t->hashState == QLatin1String("verified"))
+            body += QStringLiteral("\n校验通过（%1）").arg(t->hashAlgorithm);
+        else if (t->hashState == QLatin1String("computed"))
+            body += QStringLiteral("\nMD5 / SHA-256 已计算");
         if (!Notifier::notify(QStringLiteral("下载完成"), body, 6000)) {
             if (m_tray && QSystemTrayIcon::supportsMessages())
                 m_tray->showMessage(QStringLiteral("下载完成"), body, makeTrayIcon(), 6000);
@@ -1207,7 +1232,8 @@ void MainWindow::onRemove()
     QStringList completedPaths;
     for (const QString& id : ids) {
         const DownloadTask* t = m_mgr->findTask(id);
-        if (t && t->status == TaskStatus::Completed)
+        // 校验失败的文件仍保留在磁盘上，删除时同样询问并一并删除
+        if (t && (t->status == TaskStatus::Completed || t->hashState == QLatin1String("mismatch")))
             completedPaths.append(t->targetPath);
     }
     bool deleteFile = false;
@@ -1216,7 +1242,7 @@ void MainWindow::onRemove()
         if (ids.size() == 1) {
             detail = completedPaths.first();
         } else {
-            detail = QStringLiteral("所选 %1 项中有 %2 个已完成的任务，将删除对应文件：")
+            detail = QStringLiteral("所选 %1 项中有 %2 个已完成或校验失败的任务，将删除对应文件：")
                          .arg(ids.size())
                          .arg(completedPaths.size());
             const int shown = qMin(completedPaths.size(), 6);
@@ -1315,14 +1341,34 @@ void MainWindow::onContextMenu(const QPoint& pos)
         QAction* a = menu.addAction(QStringLiteral("暂停"));
         connect(a, &QAction::triggered, this, [this, id]() { m_mgr->pauseTask(id); });
     }
-    if (t->status == TaskStatus::Completed) {
+    const bool mismatch = t->hashState == QLatin1String("mismatch");
+    if (t->status == TaskStatus::Completed || mismatch) {
+        const QString targetPath = t->targetPath;
         QAction* a = menu.addAction(QStringLiteral("打开文件"));
-        connect(a, &QAction::triggered, this, [t]() {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(t->targetPath));
+        connect(a, &QAction::triggered, this, [targetPath]() {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(targetPath));
         });
         QAction* b = menu.addAction(QStringLiteral("打开所在文件夹"));
-        connect(b, &QAction::triggered, this, [t]() {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(t->targetPath).absolutePath()));
+        connect(b, &QAction::triggered, this, [targetPath]() {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(targetPath).absolutePath()));
+        });
+    }
+    if (mismatch) {
+        QAction* a = menu.addAction(QStringLiteral("重新校验"));
+        connect(a, &QAction::triggered, this, [this, id]() { m_mgr->resumeTask(id); });
+        QAction* b = menu.addAction(QStringLiteral("重新下载"));
+        connect(b, &QAction::triggered, this, [this, id]() { m_mgr->redownloadTask(id); });
+    }
+    if ((t->status == TaskStatus::Completed || mismatch) && !t->md5.isEmpty()) {
+        const QString md5 = t->md5;
+        QAction* a = menu.addAction(QStringLiteral("复制 MD5"));
+        connect(a, &QAction::triggered, this, [md5]() { QApplication::clipboard()->setText(md5); });
+    }
+    if ((t->status == TaskStatus::Completed || mismatch) && !t->sha256.isEmpty()) {
+        const QString sha256 = t->sha256;
+        QAction* a = menu.addAction(QStringLiteral("复制 SHA-256"));
+        connect(a, &QAction::triggered, this, [sha256]() {
+            QApplication::clipboard()->setText(sha256);
         });
     }
     menu.addSeparator();

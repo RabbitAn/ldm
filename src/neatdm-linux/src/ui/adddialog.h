@@ -23,5 +23,6 @@ private:
     QLineEdit* m_url = nullptr;
     QLineEdit* m_dir = nullptr;
     QLineEdit* m_file = nullptr;
+    QLineEdit* m_hash = nullptr;
     QSpinBox* m_conn = nullptr;
 };
