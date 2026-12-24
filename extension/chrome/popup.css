@@ -78,7 +78,7 @@ body {
   padding: 6px 10px;
   border-radius: 8px;
   background: #eef5fd;
-  color: #1d5fa8;
+  color: #10231C;
   font-size: 12px;
 }
 
@@ -96,7 +96,7 @@ body {
 
 .toggle-row input {
   margin: 0;
-  accent-color: #1d5fa8;
+  accent-color: #2E7D4F;
 }
 
 .toggle-label {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 打包 Chrome 扩展：将 extension/chrome/ 下所有文件写入 dist/neatdm-chrome-extension-1.0.0.zip
+# 打包 Chrome 扩展：将 extension/chrome/ 下所有文件写入 dist/loofah-chrome-extension-2.0.0.zip
 # zip 根目录直接为 manifest.json 等文件，便于解压后通过“加载已解压的扩展程序”加载。
 # 同时生成 .sha256 校验文件。
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/extension/chrome"
 DIST_DIR="${DIST_DIR:-$ROOT/dist}"
-NAME="neatdm-chrome-extension-1.0.0.zip"
+NAME="loofah-chrome-extension-2.0.0.zip"
 OUT="$DIST_DIR/$NAME"
 
 mkdir -p "$DIST_DIR"
@@ -37,8 +37,12 @@ required = [
     "protocol.js",
     "content.js",
     "popup.html",
+    "popup.css",
+    "popup.js",
     "_locales/en/messages.json",
     "_locales/zh_CN/messages.json",
+    "icons/icon16.png",
+    "icons/icon48.png",
     "icons/icon128.png",
 ]
 with zipfile.ZipFile(out, "r") as zf:

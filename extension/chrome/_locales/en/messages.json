@@ -1,24 +1,24 @@
 {
   "extName": {
-    "message": "NeatDM"
+    "message": "Loofah"
   },
   "extDesc": {
-    "message": "Sends downloads to NeatDM"
+    "message": "Sends downloads to Loofah"
   },
   "ctxDownload": {
-    "message": "Download with NeatDM"
+    "message": "Download with Loofah"
   },
   "ctxDownloadMedia": {
-    "message": "Download media with NeatDM"
+    "message": "Download media with Loofah"
   },
   "popupConnected": {
-    "message": "Connected to NeatDM"
+    "message": "Connected to Loofah"
   },
   "popupDisconnected": {
-    "message": "NeatDM not running"
+    "message": "Loofah not running"
   },
   "popupWaiting": {
-    "message": "NeatDM is waiting for downloads"
+    "message": "Loofah is waiting for downloads"
   },
   "popupToggleIntercept": {
     "message": "Take over browser downloads"
@@ -33,19 +33,19 @@
     }
   },
   "popupHint": {
-    "message": "Start NeatDM to take over downloads."
+    "message": "Start Loofah to take over downloads."
   },
   "panelTitle": {
-    "message": "NeatDM Media"
+    "message": "Loofah Media"
   },
   "panelClose": {
     "message": "Close"
   },
   "panelSent": {
-    "message": "Sent to NeatDM"
+    "message": "Sent to Loofah"
   },
   "panelFailed": {
-    "message": "NeatDM not connected"
+    "message": "Loofah not connected"
   },
   "panelTypeHls": {
     "message": "HLS"

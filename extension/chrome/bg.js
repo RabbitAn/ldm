@@ -1,4 +1,4 @@
-// NeatDM Chrome 扩展后台 Service Worker（经典脚本，非 module）。
+// Loofah Chrome 扩展后台 Service Worker（经典脚本，非 module）。
 importScripts("protocol.js");
 
 const WS_URL = "ws://127.0.0.1:10007/download";
@@ -695,14 +695,14 @@ chrome.runtime.onInstalled.addListener(() => {
       void chrome.runtime.lastError;
       chrome.contextMenus.create({
         id: "ctx-download",
-        title: chrome.i18n.getMessage("ctxDownload") || "Download with NeatDM",
+        title: chrome.i18n.getMessage("ctxDownload") || "Download with Loofah",
         contexts: ["link", "image", "video", "audio", "page"],
       }, () => {
         void chrome.runtime.lastError;
       });
       chrome.contextMenus.create({
         id: "ctx-download-media",
-        title: chrome.i18n.getMessage("ctxDownloadMedia") || "Download media with NeatDM",
+        title: chrome.i18n.getMessage("ctxDownloadMedia") || "Download media with Loofah",
         contexts: ["video", "audio", "link"],
       }, () => {
         void chrome.runtime.lastError;

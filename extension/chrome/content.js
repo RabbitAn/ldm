@@ -1,4 +1,4 @@
-// NeatDM Chrome 扩展内容脚本：媒体候选嗅探与页面内 Shadow DOM 面板。
+// Loofah Chrome 扩展内容脚本：媒体候选嗅探与页面内 Shadow DOM 面板。
 (function () {
   "use strict";
 
@@ -470,7 +470,7 @@
     if (!isTopFrame) return false;
     if (host && host.isConnected) return true;
     if (!document.documentElement) return false;
-    var existing = document.getElementById("neatdm-panel-host");
+    var existing = document.getElementById("loofah-panel-host");
     if (existing && existing.shadowRoot) {
       host = existing;
       shadow = host.shadowRoot;
@@ -481,7 +481,7 @@
     }
 
     host = document.createElement("div");
-    host.id = "neatdm-panel-host";
+    host.id = "loofah-panel-host";
     host.style.position = "fixed";
     host.style.right = "16px";
     host.style.bottom = "16px";
@@ -506,7 +506,7 @@
 
     var title = document.createElement("span");
     title.className = "title";
-    title.textContent = t("panelTitle", "NeatDM");
+    title.textContent = t("panelTitle", "Loofah");
 
     var close = document.createElement("button");
     close.type = "button";
@@ -601,8 +601,8 @@
     if (!createPanel()) return;
     if (!toastEl) return;
     toastEl.textContent = ok
-      ? t("panelSent", "Sent to NeatDM")
-      : t("panelFailed", "NeatDM not connected");
+      ? t("panelSent", "Sent to Loofah")
+      : t("panelFailed", "Loofah not connected");
     toastEl.className = "toast " + (ok ? "ok" : "fail");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
