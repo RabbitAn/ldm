@@ -16,6 +16,7 @@
 #endif
 
 #include "core/downloadmanager.h"
+#include "core/migration.h"
 #include "core/settings.h"
 #include "ext/websocketserver.h"
 #include "ui/mainwindow.h"
@@ -112,6 +113,11 @@ int main(int argc, char** argv)
     if (!instanceServer.listen(socketPath))
         std::fprintf(stderr, "[loofah] 警告：无法创建单实例唤醒服务：%s\n",
                      qPrintable(instanceServer.errorString()));
+
+    // 旧版数据与自启迁移：在加载配置之前执行，失败仅告警并继续启动
+    const Migration::Result migration = Migration::migrateIfNeeded();
+    for (const QString& warning : migration.warnings)
+        std::fprintf(stderr, "[loofah] 警告：旧版数据迁移失败：%s\n", qPrintable(warning));
 
     Settings::instance().load();
     Theme::setMode(Theme::modeFromString(Settings::instance().themeMode));

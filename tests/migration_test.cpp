@@ -1,0 +1,448 @@
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QStringList>
+#include <cstdio>
+#include "core/autostart.h"
+#include "core/migration.h"
+
+// 测试辅助：写文本文件（自动创建父目录）
+static bool writeTextFile(const QString& path, const QByteArray& data)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    const bool ok = f.write(data) == data.size();
+    f.close();
+    return ok;
+}
+
+static QByteArray readAll(const QString& path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return QByteArray();
+    return f.readAll();
+}
+
+// autoStart：0 不写该键，1 写 true，2 写 false
+static void writeConfig(const QString& path, const QString& tempDir, int autoStart,
+                        bool setTemp = true, const QString& downloadDir = QString())
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSettings s(path, QSettings::IniFormat);
+    if (setTemp)
+        s.setValue(QStringLiteral("TempDirectory"), tempDir);
+    if (!downloadDir.isEmpty())
+        s.setValue(QStringLiteral("DownloadDirectory"), downloadDir);
+    if (autoStart == 1)
+        s.setValue(QStringLiteral("AppAutoStart"), true);
+    else if (autoStart == 2)
+        s.setValue(QStringLiteral("AppAutoStart"), false);
+    s.sync();
+}
+
+static QString configValue(const QString& path, const QString& key)
+{
+    QSettings s(path, QSettings::IniFormat);
+    return s.value(key).toString();
+}
+
+static bool writeTasks(const QString& path, const QJsonArray& arr)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    const QByteArray data = QJsonDocument(arr).toJson(QJsonDocument::Indented);
+    const bool ok = f.write(data) == data.size();
+    f.close();
+    return ok;
+}
+
+static QJsonArray readTasks(const QString& path)
+{
+    const QByteArray data = readAll(path);
+    return QJsonDocument::fromJson(data).array();
+}
+
+struct PathSet {
+    QString oldRoot;
+    QString newRoot;
+    Migration::Paths oldPaths;
+    Migration::Paths newPaths;
+};
+
+// 构造不依赖真实用户目录的旧/新路径；新自启使用真实的 autostartFilePath（测试运行时 XDG_CONFIG_HOME 指向临时目录）
+static PathSet makePathSet(const QString& root)
+{
+    PathSet p;
+    p.oldRoot = root + QStringLiteral("/old");
+    p.newRoot = root + QStringLiteral("/new");
+    p.oldPaths.configFile = p.oldRoot + QStringLiteral("/config/config.ini");
+    p.oldPaths.tasksFile = p.oldRoot + QStringLiteral("/data/tasks.json");
+    p.oldPaths.tempDir = p.oldRoot + QStringLiteral("/cache/temp");
+    p.oldPaths.autostartEntry = p.oldRoot + QStringLiteral("/autostart/neatdm-linux.desktop");
+    p.newPaths.configFile = p.newRoot + QStringLiteral("/config/config.ini");
+    p.newPaths.tasksFile = p.newRoot + QStringLiteral("/data/tasks.json");
+    p.newPaths.tempDir = p.newRoot + QStringLiteral("/cache/temp");
+    p.newPaths.autostartEntry = autostartFilePath();
+    return p;
+}
+
+int main(int argc, char** argv)
+{
+    // 防止未设置 XDG_CONFIG_HOME 时写入真实用户的自启目录
+    QTemporaryDir fallbackConfigHome;
+    if (qEnvironmentVariableIsEmpty("XDG_CONFIG_HOME"))
+        qputenv("XDG_CONFIG_HOME", fallbackConfigHome.path().toUtf8());
+
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
+    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+
+    int fails = 0;
+    auto check = [&](const char* name, bool cond, const QString& detail = QString()) {
+        if (cond)
+            printf("  PASS  %s\n", name);
+        else {
+            ++fails;
+            printf("  FAIL  %s  %s\n", name, qPrintable(detail));
+        }
+        fflush(stdout);
+    };
+
+    const QString exePath = QStringLiteral("/opt/loofah/loofah");
+
+    // 场景 1：旧配置 + 旧任务 + 旧临时文件，全部迁移并改写路径
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, false, true,
+                    QStringLiteral("/old/downloads"));
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("url")] = QStringLiteral("http://x/a.bin");
+        a[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        a[QStringLiteral("status")] = QStringLiteral("Downloading");
+        a[QStringLiteral("totalSize")] = 1024;
+        QJsonObject b;
+        b[QStringLiteral("id")] = QStringLiteral("b");
+        b[QStringLiteral("url")] = QStringLiteral("http://x/b.bin");
+        b[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/b.part");
+        b[QStringLiteral("status")] = QStringLiteral("Completed");
+        tasks.append(a);
+        tasks.append(b);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.part"), "AAA");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.parts/seg0"), "SEG");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/b.part"), "BBB");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("1 配置迁移标记", r.configMigrated);
+        check("1 任务迁移标记", r.tasksMigrated);
+        check("1 临时文件复制标记", r.tempCopied);
+        check("1 未触发自启", !r.autostartMigrated);
+        check("1 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("1 新配置 TempDirectory 改写",
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")) == p.newPaths.tempDir,
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")));
+        check("1 新配置其他键保留",
+              configValue(p.newPaths.configFile, QStringLiteral("DownloadDirectory"))
+                  == QStringLiteral("/old/downloads"));
+        const QJsonArray nt = readTasks(p.newPaths.tasksFile);
+        check("1 新任务数量", nt.size() == 2, QString::number(nt.size()));
+        if (nt.size() == 2) {
+            const QJsonObject na = nt.at(0).toObject();
+            const QJsonObject nb = nt.at(1).toObject();
+            check("1 任务 A tempPath 改写",
+                  na.value(QStringLiteral("tempPath")).toString()
+                      == p.newPaths.tempDir + QStringLiteral("/a.part"),
+                  na.value(QStringLiteral("tempPath")).toString());
+            check("1 任务 B tempPath 改写",
+                  nb.value(QStringLiteral("tempPath")).toString()
+                      == p.newPaths.tempDir + QStringLiteral("/b.part"),
+                  nb.value(QStringLiteral("tempPath")).toString());
+            check("1 任务 A 其他字段保留",
+                  na.value(QStringLiteral("id")).toString() == QStringLiteral("a")
+                      && na.value(QStringLiteral("status")).toString() == QStringLiteral("Downloading")
+                      && na.value(QStringLiteral("totalSize")).toInt() == 1024);
+            check("1 任务 B 状态保留",
+                  nb.value(QStringLiteral("status")).toString() == QStringLiteral("Completed"));
+        }
+        check("1 a.part 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.part")) == QByteArray("AAA"));
+        check("1 a.parts/seg0 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.parts/seg0")) == QByteArray("SEG"));
+        check("1 b.part 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/b.part")) == QByteArray("BBB"));
+        check("1 旧配置保留", QFileInfo::exists(p.oldPaths.configFile));
+        check("1 旧任务保留", QFileInfo::exists(p.oldPaths.tasksFile));
+        check("1 旧临时文件保留",
+              QFileInfo::exists(p.oldPaths.tempDir + QStringLiteral("/a.part"))
+                  && QFileInfo::exists(p.oldPaths.tempDir + QStringLiteral("/a.parts/seg0"))
+                  && QFileInfo::exists(p.oldPaths.tempDir + QStringLiteral("/b.part")));
+    }
+
+    // 场景 2：旧配置不存在，仅有 tasks.json 与临时文件，按默认临时目录处理
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        QJsonArray tasks;
+        QJsonObject x;
+        x[QStringLiteral("id")] = QStringLiteral("x");
+        x[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/x.part");
+        tasks.append(x);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/x.part"), "XXX");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/x.parts/seg0"), "S0");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("2 配置未迁移", !r.configMigrated);
+        check("2 不创建新配置", !QFileInfo::exists(p.newPaths.configFile));
+        check("2 任务迁移标记", r.tasksMigrated);
+        check("2 临时文件复制标记", r.tempCopied);
+        check("2 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        const QJsonArray nt = readTasks(p.newPaths.tasksFile);
+        check("2 任务数量", nt.size() == 1, QString::number(nt.size()));
+        if (nt.size() == 1) {
+            check("2 tempPath 按新默认目录改写",
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString()
+                      == p.newPaths.tempDir + QStringLiteral("/x.part"),
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString());
+        }
+        check("2 x.part 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/x.part")) == QByteArray("XXX"));
+        check("2 x.parts/seg0 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/x.parts/seg0")) == QByteArray("S0"));
+    }
+
+    // 场景 3：自定义 TempDirectory 保留，仅改写位于旧默认目录下的任务
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        const QString custom = tmp.path() + QStringLiteral("/custom-temp");
+        writeConfig(p.oldPaths.configFile, custom, false);
+        QJsonArray tasks;
+        QJsonObject c;
+        c[QStringLiteral("id")] = QStringLiteral("c");
+        c[QStringLiteral("tempPath")] = custom + QStringLiteral("/c.part");
+        QJsonObject d;
+        d[QStringLiteral("id")] = QStringLiteral("d");
+        d[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/d.part");
+        tasks.append(c);
+        tasks.append(d);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(custom + QStringLiteral("/c.part"), "CCC");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/d.part"), "DDD");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("3 配置迁移标记", r.configMigrated);
+        check("3 任务迁移标记", r.tasksMigrated);
+        check("3 临时文件复制标记", r.tempCopied);
+        check("3 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("3 自定义 TempDirectory 保留",
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")) == custom,
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")));
+        const QJsonArray nt = readTasks(p.newPaths.tasksFile);
+        check("3 任务数量", nt.size() == 2, QString::number(nt.size()));
+        if (nt.size() == 2) {
+            check("3 自定义任务 C 不变",
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString()
+                      == custom + QStringLiteral("/c.part"));
+            check("3 默认任务 D 改写",
+                  nt.at(1).toObject().value(QStringLiteral("tempPath")).toString()
+                      == p.newPaths.tempDir + QStringLiteral("/d.part"));
+        }
+        check("3 d.part 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/d.part")) == QByteArray("DDD"));
+        check("3 自定义目录文件未复制到新默认目录",
+              !QFileInfo::exists(p.newPaths.tempDir + QStringLiteral("/c.part")));
+    }
+
+    // 场景 4：新配置已存在不覆盖，仍迁移缺失的新任务
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, false, true,
+                    QStringLiteral("/old/downloads"));
+        const QString newCustom = tmp.path() + QStringLiteral("/new-custom");
+        writeConfig(p.newPaths.configFile, newCustom, false, true,
+                    QStringLiteral("/new/downloads"));
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        tasks.append(a);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.part"), "AAA");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("4 配置不迁移", !r.configMigrated);
+        check("4 新配置 TempDirectory 未被覆盖",
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")) == newCustom,
+              configValue(p.newPaths.configFile, QStringLiteral("TempDirectory")));
+        check("4 新配置 DownloadDirectory 未被覆盖",
+              configValue(p.newPaths.configFile, QStringLiteral("DownloadDirectory"))
+                  == QStringLiteral("/new/downloads"));
+        check("4 任务仍迁移", r.tasksMigrated);
+        check("4 临时文件仍复制", r.tempCopied);
+        check("4 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        const QJsonArray nt = readTasks(p.newPaths.tasksFile);
+        check("4 新任务数量", nt.size() == 1, QString::number(nt.size()));
+        if (nt.size() == 1) {
+            check("4 tempPath 改写",
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString()
+                      == p.newPaths.tempDir + QStringLiteral("/a.part"));
+        }
+        check("4 a.part 已复制",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.part")) == QByteArray("AAA"));
+    }
+
+    // 场景 5：新 tasks.json 已存在不覆盖；目标临时文件已存在且内容不同不覆盖
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, false);
+        QJsonArray oldTasks;
+        QJsonObject oldTask;
+        oldTask[QStringLiteral("id")] = QStringLiteral("old");
+        oldTask[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        oldTasks.append(oldTask);
+        writeTasks(p.oldPaths.tasksFile, oldTasks);
+        QJsonArray newTasks;
+        QJsonObject newTask;
+        newTask[QStringLiteral("id")] = QStringLiteral("new");
+        newTask[QStringLiteral("tempPath")] = p.newPaths.tempDir + QStringLiteral("/new.part");
+        newTasks.append(newTask);
+        writeTasks(p.newPaths.tasksFile, newTasks);
+        const QByteArray newTasksBefore = readAll(p.newPaths.tasksFile);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.part"), "OLD");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/b.part"), "BBB");
+        writeTextFile(p.newPaths.tempDir + QStringLiteral("/a.part"), "NEW");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("5 新任务不被覆盖", !r.tasksMigrated);
+        check("5 新任务内容不变", readAll(p.newPaths.tasksFile) == newTasksBefore);
+        check("5 配置迁移仍进行", r.configMigrated);
+        check("5 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("5 已存在目标临时文件不覆盖",
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.part")) == QByteArray("NEW"),
+              readAll(p.newPaths.tempDir + QStringLiteral("/a.part")));
+        check("5 缺失临时文件补齐",
+              readAll(p.newPaths.tempDir + QStringLiteral("/b.part")) == QByteArray("BBB"));
+    }
+
+    // 场景 6：开机自启迁移（旧入口文件存在 / 旧配置 AppAutoStart=true / 均无）
+    {
+        // 6a：旧自启文件存在
+        setAutostartEnabled(false, exePath);
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeTextFile(p.oldPaths.autostartEntry,
+                      "[Desktop Entry]\nType=Application\nExec=/old/neatdm-linux --minimized\n");
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("6a 旧自启文件触发迁移", r.autostartMigrated);
+        check("6a 新自启文件存在", QFileInfo::exists(autostartFilePath()), autostartFilePath());
+        const QString content = QString::fromUtf8(readAll(autostartFilePath()));
+        check("6a 新自启含当前 exe 与 --minimized",
+              content.contains(exePath) && content.contains(QStringLiteral("--minimized")), content);
+        check("6a 旧自启文件被删除", !QFileInfo::exists(p.oldPaths.autostartEntry));
+        check("6a 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+    }
+    {
+        // 6b：旧入口不存在但旧配置 AppAutoStart=true
+        setAutostartEnabled(false, exePath);
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, true);
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("6b 旧配置自启触发迁移", r.autostartMigrated);
+        check("6b 新自启文件存在", QFileInfo::exists(autostartFilePath()), autostartFilePath());
+        const QString content = QString::fromUtf8(readAll(autostartFilePath()));
+        check("6b 新自启含当前 exe 与 --minimized",
+              content.contains(exePath) && content.contains(QStringLiteral("--minimized")), content);
+        check("6b 旧入口不存在", !QFileInfo::exists(p.oldPaths.autostartEntry));
+        check("6b 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+    }
+    {
+        // 6c：旧入口不存在且旧配置未开启，不创建新自启
+        setAutostartEnabled(false, exePath);
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("6c 未触发自启迁移", !r.autostartMigrated);
+        check("6c 不创建新自启",
+              !QFileInfo::exists(autostartFilePath()) && !isAutostartEnabled());
+    }
+    setAutostartEnabled(false, exePath);
+
+    // 场景 7：连续调用两次结果稳定
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, true);
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("tempPath")] = p.oldPaths.tempDir + QStringLiteral("/a.part");
+        tasks.append(a);
+        writeTasks(p.oldPaths.tasksFile, tasks);
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.part"), "AAA");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/a.parts/seg0"), "SEG");
+        writeTextFile(p.oldPaths.autostartEntry,
+                      "[Desktop Entry]\nType=Application\nExec=/old/neatdm-linux --minimized\n");
+
+        Migration::Result r1 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("7 首次配置迁移", r1.configMigrated);
+        check("7 首次任务迁移", r1.tasksMigrated);
+        check("7 首次临时文件复制", r1.tempCopied);
+        check("7 首次自启迁移", r1.autostartMigrated);
+        check("7 首次无警告", r1.warnings.isEmpty(), r1.warnings.join(QStringLiteral("; ")));
+
+        const QByteArray cfgBefore = readAll(p.newPaths.configFile);
+        const QByteArray tasksBefore = readAll(p.newPaths.tasksFile);
+        const QByteArray tempBefore = readAll(p.newPaths.tempDir + QStringLiteral("/a.part"));
+        const QByteArray autoBefore = readAll(autostartFilePath());
+
+        Migration::Result r2 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("7 第二次配置不重复", !r2.configMigrated);
+        check("7 第二次任务不重复", !r2.tasksMigrated);
+        check("7 第二次临时文件不重复", !r2.tempCopied);
+        check("7 第二次自启不重复", !r2.autostartMigrated);
+        check("7 第二次无警告", r2.warnings.isEmpty(), r2.warnings.join(QStringLiteral("; ")));
+        check("7 新配置未变", readAll(p.newPaths.configFile) == cfgBefore);
+        check("7 新任务未变", readAll(p.newPaths.tasksFile) == tasksBefore);
+        check("7 临时文件未变", readAll(p.newPaths.tempDir + QStringLiteral("/a.part")) == tempBefore);
+        check("7 新自启未变", readAll(autostartFilePath()) == autoBefore);
+        check("7 新自启仍存在", QFileInfo::exists(autostartFilePath()));
+        check("7 旧自启已删除", !QFileInfo::exists(p.oldPaths.autostartEntry));
+        check("7 旧数据保留",
+              QFileInfo::exists(p.oldPaths.configFile) && QFileInfo::exists(p.oldPaths.tasksFile)
+                  && QFileInfo::exists(p.oldPaths.tempDir + QStringLiteral("/a.part")));
+    }
+    setAutostartEnabled(false, exePath);
+
+    // 场景 8：新配置已关闭自启时，不因旧配置残留 AppAutoStart=true 而重新启用
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        writeConfig(p.oldPaths.configFile, p.oldPaths.tempDir, true);
+        writeConfig(p.newPaths.configFile, p.newPaths.tempDir, 2);
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("8 不重复启用自启", !r.autostartMigrated);
+        check("8 不创建新自启",
+              !QFileInfo::exists(autostartFilePath()) && !isAutostartEnabled());
+    }
+
+    printf("结果: %s\n", fails ? "FAIL" : "PASS");
+    return fails ? 1 : 0;
+}

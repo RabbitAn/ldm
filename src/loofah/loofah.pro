@@ -11,6 +11,7 @@ SOURCES += \
     src/main.cpp \
     src/core/settings.cpp \
     src/core/autostart.cpp \
+    src/core/migration.cpp \
     src/core/downloadtask.cpp \
     src/core/aes128.cpp \
     src/core/hashutils.cpp \
@@ -35,6 +36,7 @@ HEADERS += \
     src/core/hashutils.h \
     src/core/settings.h \
     src/core/autostart.h \
+    src/core/migration.h \
     src/core/urlutils.h \
     src/core/ratelimiter.h \
     src/core/networker.h \
