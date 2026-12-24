@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "NeatDM"
+  },
+  "extDesc": {
+    "message": "将浏览器下载交给 NeatDM"
+  },
+  "ctxDownload": {
+    "message": "使用 NeatDM 下载"
+  },
+  "ctxDownloadMedia": {
+    "message": "使用 NeatDM 下载媒体"
+  },
+  "popupConnected": {
+    "message": "已连接 NeatDM"
+  },
+  "popupDisconnected": {
+    "message": "未连接 NeatDM 桌面程序"
+  },
+  "popupWaiting": {
+    "message": "NeatDM 正在等待下载"
+  },
+  "popupToggleIntercept": {
+    "message": "接管浏览器下载"
+  },
+  "popupMediaCount": {
+    "message": "当前页面媒体候选：$COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "popupHint": {
+    "message": "启动 NeatDM 桌面程序后可接管下载。"
+  },
+  "panelTitle": {
+    "message": "NeatDM 媒体"
+  },
+  "panelClose": {
+    "message": "关闭"
+  },
+  "panelSent": {
+    "message": "已发送到 NeatDM"
+  },
+  "panelFailed": {
+    "message": "NeatDM 未连接"
+  }
+}

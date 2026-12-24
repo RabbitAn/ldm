@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "NeatDM"
+  },
+  "extDesc": {
+    "message": "Sends downloads to NeatDM"
+  },
+  "ctxDownload": {
+    "message": "Download with NeatDM"
+  },
+  "ctxDownloadMedia": {
+    "message": "Download media with NeatDM"
+  },
+  "popupConnected": {
+    "message": "Connected to NeatDM"
+  },
+  "popupDisconnected": {
+    "message": "NeatDM not running"
+  },
+  "popupWaiting": {
+    "message": "NeatDM is waiting for downloads"
+  },
+  "popupToggleIntercept": {
+    "message": "Take over browser downloads"
+  },
+  "popupMediaCount": {
+    "message": "Media found on this page: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "popupHint": {
+    "message": "Start NeatDM to take over downloads."
+  },
+  "panelTitle": {
+    "message": "NeatDM Media"
+  },
+  "panelClose": {
+    "message": "Close"
+  },
+  "panelSent": {
+    "message": "Sent to NeatDM"
+  },
+  "panelFailed": {
+    "message": "NeatDM not connected"
+  }
+}
