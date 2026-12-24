@@ -63,17 +63,17 @@ int main(int argc, char** argv)
     auto bgAt = [](TrayState state) {
         return makeTrayIcon(-1, state).pixmap(64, 64).toImage().pixelColor(10, 10);
     };
-    check("下载中/空闲底色为品牌蓝", bgAt(TrayState::Idle) == QColor(0x1D, 0x5F, 0xA8));
+    check("下载中/空闲底色为墨绿", bgAt(TrayState::Idle) == QColor(0x10, 0x23, 0x1C));
     check("完成闪现底色为绿", bgAt(TrayState::CompletedFlash) == QColor(0x2E, 0x7D, 0x4F));
-    check("错误底色为红", bgAt(TrayState::Error) == QColor(0xA2, 0x3A, 0x2C));
+    check("错误底色为红", bgAt(TrayState::Error) == QColor(0xC0, 0x56, 0x4A));
     check("暂停底色为灰", bgAt(TrayState::Paused) == QColor(0x6B, 0x71, 0x77));
 
     // 提示文字
     check("下载中提示文字",
-          trayTooltip(true, 2) == QStringLiteral("NeatDM · 正在下载 2 项"),
+          trayTooltip(true, 2) == QStringLiteral("Loofah · 正在下载 2 项"),
           trayTooltip(true, 2));
     check("空闲提示文字为默认文案",
-          trayTooltip(false, 0) == QStringLiteral("NeatDM · Neat Download Manager for Linux"),
+          trayTooltip(false, 0) == QStringLiteral("Loofah · 开源跨平台下载器"),
           trayTooltip(false, 0));
 
     if (fails == 0) {

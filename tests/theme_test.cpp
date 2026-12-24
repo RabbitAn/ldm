@@ -70,15 +70,16 @@ int main(int argc, char** argv)
     colorCheck("Light: Surface", Theme::Surface, QColor(0xFC, 0xFB, 0xF8));
     colorCheck("Light: Ink", Theme::Ink, QColor(0x1E, 0x22, 0x26));
     colorCheck("Light: InkMuted", Theme::InkMuted, QColor(0x5C, 0x62, 0x68));
-    colorCheck("Light: Accent", Theme::Accent, QColor(0x1D, 0x5F, 0xA8));
+    colorCheck("Light: Accent", Theme::Accent, QColor(0x10, 0x23, 0x1C));
     colorCheck("Light: Danger", Theme::Danger, QColor(0xA2, 0x3A, 0x2C));
     colorCheck("Light: Success", Theme::Success, QColor(0x2E, 0x7D, 0x4F));
     colorCheck("Light: CaptionHover", Theme::CaptionHover, QColor(0xE7, 0xE5, 0xE0));
     colorCheck("Light: CaptionPressed", Theme::CaptionPressed, QColor(0xDE, 0xDB, 0xD5));
     colorCheck("Light: DangerPressed", Theme::DangerPressed, QColor(0x8A, 0x30, 0x24));
-    colorCheck("Light: AccentHover", Theme::AccentHover, QColor(0x1A, 0x54, 0x96));
-    colorCheck("Light: AccentPressed", Theme::AccentPressed, QColor(0x16, 0x4A, 0x85));
-    colorCheck("Light: AccentDisabled", Theme::AccentDisabled, QColor(0x9D, 0xB6, 0xD3));
+    colorCheck("Light: AccentHover", Theme::AccentHover, QColor(0x1B, 0x3A, 0x2E));
+    colorCheck("Light: AccentPressed", Theme::AccentPressed, QColor(0x0A, 0x17, 0x12));
+    colorCheck("Light: AccentDisabled", Theme::AccentDisabled, QColor(0xA7, 0xB8, 0xAF));
+    colorCheck("Light: SelectedRow", Theme::SelectedRow, QColor(0xE2, 0xE9, 0xE3));
     colorCheck("Light: InkDisabled", Theme::InkDisabled, QColor(0x9A, 0xA0, 0xA4));
     colorCheck("Light: Border", Theme::Border, QColor(30, 34, 38, 36));
     colorCheck("Light: BorderStrong", Theme::BorderStrong, QColor(30, 34, 38, 64));
@@ -108,7 +109,7 @@ int main(int argc, char** argv)
     colorCheck("Dark: Surface", Theme::Surface, QColor(0x23, 0x26, 0x2A));
     colorCheck("Dark: Ink", Theme::Ink, QColor(0xE6, 0xE8, 0xEA));
     colorCheck("Dark: InkMuted", Theme::InkMuted, QColor(0x9C, 0xA3, 0xAA));
-    colorCheck("Dark: Accent", Theme::Accent, QColor(0x5B, 0x9B, 0xDD));
+    colorCheck("Dark: Accent", Theme::Accent, QColor(0x7B, 0xC4, 0x7F));
     colorCheck("Dark: Danger", Theme::Danger, QColor(0xE0, 0x7B, 0x6C));
     colorCheck("Dark: Success", Theme::Success, QColor(0x4C, 0xAF, 0x7A));
     colorCheck("Dark: Hover", Theme::Hover, QColor(0x2B, 0x2F, 0x34));
@@ -116,20 +117,20 @@ int main(int argc, char** argv)
     colorCheck("Dark: Track", Theme::Track, QColor(0x3A, 0x40, 0x48));
     colorCheck("Dark: Border", Theme::Border, QColor(230, 232, 234, 36));
     colorCheck("Dark: BorderStrong", Theme::BorderStrong, QColor(230, 232, 234, 72));
-    colorCheck("Dark: SelectedRow", Theme::SelectedRow, QColor(0x2A, 0x39, 0x48));
+    colorCheck("Dark: SelectedRow", Theme::SelectedRow, QColor(0x2A, 0x3A, 0x31));
     colorCheck("Dark: Divider", Theme::Divider, QColor(230, 232, 234, 26));
     colorCheck("Dark: CaptionHover", Theme::CaptionHover, QColor(0x2B, 0x2F, 0x34));
     colorCheck("Dark: CaptionPressed", Theme::CaptionPressed, QColor(0x34, 0x39, 0x40));
     colorCheck("Dark: DangerPressed", Theme::DangerPressed, QColor(0xB8, 0x5A, 0x4C));
-    colorCheck("Dark: AccentHover", Theme::AccentHover, QColor(0x6B, 0xA9, 0xE6));
-    colorCheck("Dark: AccentPressed", Theme::AccentPressed, QColor(0x7B, 0xB5, 0xEC));
-    colorCheck("Dark: AccentDisabled", Theme::AccentDisabled, QColor(0x3A, 0x56, 0x78));
+    colorCheck("Dark: AccentHover", Theme::AccentHover, QColor(0x93, 0xD0, 0x96));
+    colorCheck("Dark: AccentPressed", Theme::AccentPressed, QColor(0xA8, 0xDD, 0xA9));
+    colorCheck("Dark: AccentDisabled", Theme::AccentDisabled, QColor(0x3E, 0x5A, 0x46));
     colorCheck("Dark: InkDisabled", Theme::InkDisabled, QColor(0x6E, 0x75, 0x7C));
 
     const QString darkQss = Theme::styleSheet();
     check("Dark QSS 含 #1B1D20", darkQss.contains(QStringLiteral("#1B1D20")));
     check("Dark QSS 含 #23262A", darkQss.contains(QStringLiteral("#23262A")));
-    check("Dark QSS 含 #5B9BDD", darkQss.contains(QStringLiteral("#5B9BDD")));
+    check("Dark QSS 含 #7BC47F", darkQss.contains(QStringLiteral("#7BC47F")));
     check("Dark QSS 不含 #F4F3EF", !darkQss.contains(QStringLiteral("#F4F3EF")));
     check("Dark QSS 不含 #FCFBF8", !darkQss.contains(QStringLiteral("#FCFBF8")));
     check("Dark QSS 使用深色 chevron-down_dark.svg",
@@ -142,12 +143,12 @@ int main(int argc, char** argv)
           !darkQss.contains(QStringLiteral(":/icons/chevron-up.svg")));
     check("Dark QSS 保留 check.svg",
           darkQss.contains(QStringLiteral(":/icons/check.svg")));
-    check("Dark QSS 主按钮悬停色为 #6BA9E6",
-          darkQss.contains(QStringLiteral("#6BA9E6")));
-    check("Dark QSS 主按钮按下色为 #7BB5EC",
-          darkQss.contains(QStringLiteral("#7BB5EC")));
-    check("Dark QSS 主按钮禁用色为 #3A5678",
-          darkQss.contains(QStringLiteral("#3A5678")));
+    check("Dark QSS 主按钮悬停色为 #93D096",
+          darkQss.contains(QStringLiteral("#93D096")));
+    check("Dark QSS 主按钮按下色为 #A8DDA9",
+          darkQss.contains(QStringLiteral("#A8DDA9")));
+    check("Dark QSS 主按钮禁用色为 #3E5A46",
+          darkQss.contains(QStringLiteral("#3E5A46")));
     check("Dark QSS 禁用文字色为 #6E757C",
           darkQss.contains(QStringLiteral("#6E757C")));
     check("QSS 无未替换占位符",
