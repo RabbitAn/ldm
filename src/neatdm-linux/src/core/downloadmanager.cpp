@@ -20,7 +20,22 @@
 
 namespace {
 constexpr int kMaxRetries = 5;
+constexpr int kMaxProbeRetries = 3;
 constexpr qint64 kMinSegmentSize = 256 * 1024; // 小于该值不再分段
+
+// 探测失败是否值得重试：网络层错误（连接被关闭、超时、握手失败等）以及 5xx 视为瞬时错误；
+// 4xx 和非法 URL 直接失败。
+bool isTransientProbeError(const QString& err)
+{
+    if (err == QLatin1String("无效的 URL"))
+        return false;
+    if (err.startsWith(QLatin1String("HTTP "))) {
+        bool ok = false;
+        const int code = err.mid(5, 3).toInt(&ok);
+        return ok && code >= 500 && code < 600;
+    }
+    return true;
+}
 } // namespace
 
 DownloadManager::DownloadManager(QObject* parent)
@@ -460,6 +475,7 @@ void DownloadManager::startProbe(const QString& id)
     t->status = TaskStatus::Probing;
     t->statusDetail = QStringLiteral("获取信息…");
     t->speed = 0;
+    r->probeToken = ++m_probeSeq;
     WorkerConfig cfg = baseConfig(*t);
     cfg.mode = WorkerConfig::Probe;
     launchWorker(id, r, cfg, -1, true, false);
@@ -615,11 +631,30 @@ void DownloadManager::onProbeDone(const QString& id, NetWorker* w, bool ok, qint
         return;
     }
     if (!ok) {
+        if (isTransientProbeError(err) && r->probeRetries < kMaxProbeRetries) {
+            // 瞬时网络错误（如连接被服务器关闭）自动重试，避免一次抖动就让任务直接失败
+            ++r->probeRetries;
+            const int attempt = r->probeRetries;
+            const quint64 token = r->probeToken;
+            t->statusDetail = QStringLiteral("连接失败，正在重试（%1/%2）…")
+                                  .arg(attempt)
+                                  .arg(kMaxProbeRetries);
+            emit tasksChanged();
+            QTimer::singleShot(1000 * attempt, this, [this, id, token]() {
+                DownloadTask* tt = findTask(id);
+                Runner* rr = m_runners.value(id);
+                if (!tt || tt->status != TaskStatus::Probing || !rr || rr->probeToken != token)
+                    return;
+                startProbe(id);
+            });
+            return;
+        }
         failTask(id, err.isEmpty() ? QStringLiteral("探测失败") : err);
         cleanupRunnerIfIdle(id);
         return;
     }
 
+    r->probeRetries = 0;
     t->probed = true;
     t->finalUrl = finalUrl.isEmpty() ? t->url : finalUrl;
     t->size = size;

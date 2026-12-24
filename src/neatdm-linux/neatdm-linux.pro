@@ -1,4 +1,4 @@
-QT += core gui widgets network
+QT += core gui widgets network dbus
 CONFIG += c++17
 TARGET = neatdm-linux
 TEMPLATE = app
@@ -16,11 +16,13 @@ SOURCES += \
     src/core/networker.cpp \
     src/core/downloadmanager.cpp \
     src/core/hlsrunner.cpp \
+    src/core/notifier.cpp \
     src/ext/websocketserver.cpp \
     src/ui/downloadmodel.cpp \
     src/ui/mainwindow.cpp \
     src/ui/adddialog.cpp \
-    src/ui/settingsdialog.cpp
+    src/ui/settingsdialog.cpp \
+    src/ui/theme.cpp
 
 HEADERS += \
     src/core/downloadrequest.h \
@@ -32,11 +34,15 @@ HEADERS += \
     src/core/networker.h \
     src/core/downloadmanager.h \
     src/core/hlsrunner.h \
+    src/core/notifier.h \
     src/ext/websocketserver.h \
     src/ui/downloadmodel.h \
     src/ui/mainwindow.h \
     src/ui/adddialog.h \
-    src/ui/settingsdialog.h
+    src/ui/settingsdialog.h \
+    src/ui/theme.h
+
+RESOURCES += resources/resources.qrc
 
 QMAKE_CXXFLAGS += -Wall -Wextra
 LIBS += -lcrypto

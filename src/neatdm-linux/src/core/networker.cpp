@@ -88,6 +88,8 @@ void NetWorker::start()
 
     if (m_cfg.mode == WorkerConfig::Probe) {
         req.setRawHeader("Range", "bytes=0-0");
+        // 探测阶段设置 30 秒无数据超时，避免 TLS 握手或响应卡死时任务一直停在“获取信息…”
+        req.setTransferTimeout(30000);
     } else if (m_cfg.mode == WorkerConfig::RangeGet) {
         QByteArray range = "bytes=" + QByteArray::number(m_cfg.rangeStart) + '-';
         if (m_cfg.rangeEnd >= 0)

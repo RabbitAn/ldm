@@ -67,6 +67,8 @@ private:
         bool pausing = false;
         bool failing = false;
         int retries = 0;
+        int probeRetries = 0;   // 探测阶段瞬时网络错误的重试次数
+        quint64 probeToken = 0; // 每次探测的唯一标识，避免旧重试定时器干扰新探测
     };
 
     void schedule();
@@ -102,4 +104,5 @@ private:
     QTimer* m_tick = nullptr;
     qint64 m_lastTickMs = 0;
     bool m_dirty = false;
+    quint64 m_probeSeq = 0;
 };

@@ -21,7 +21,15 @@ public:
     // 自定义角色
     enum Roles {
         PercentRole = Qt::UserRole + 1, // 0-100
-        TaskIdRole = Qt::UserRole + 2
+        TaskIdRole = Qt::UserRole + 2,
+        StatusRole = Qt::UserRole + 3,  // TaskStatus 枚举值
+        ErrorTextRole = Qt::UserRole + 4,
+        SpeedRole = Qt::UserRole + 5,   // 字节/秒
+        SizeRole = Qt::UserRole + 6,    // 总大小，未知为 -1
+        DownloadedRole = Qt::UserRole + 7,
+        HlsRole = Qt::UserRole + 8,
+        UrlRole = Qt::UserRole + 9,
+        StatusDetailRole = Qt::UserRole + 10
     };
 
     explicit DownloadTableModel(DownloadManager* mgr, QObject* parent = nullptr);

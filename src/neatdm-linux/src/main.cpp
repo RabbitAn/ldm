@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QGuiApplication>
 #include <QCommandLineParser>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
@@ -9,6 +10,7 @@
 #include "core/settings.h"
 #include "ext/websocketserver.h"
 #include "ui/mainwindow.h"
+#include "ui/theme.h"
 
 int main(int argc, char** argv)
 {
@@ -16,8 +18,10 @@ int main(int argc, char** argv)
     QCoreApplication::setOrganizationName(QStringLiteral("NeatDM"));
     QCoreApplication::setApplicationName(QStringLiteral("neatdm-linux"));
     QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("neatdm-linux"));
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
+    Theme::apply(app);
     app.setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;

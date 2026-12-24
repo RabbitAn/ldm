@@ -10,6 +10,7 @@
   /echo                        回显请求信息（method/headers/body）
   /headers/<name>?size=N       返回确定性内容，同时记录请求头到日志
   /big/<name>?size=N           支持 Range；同 /file
+  /flakyprobe/<name>?size=N&fails=K  前 K 次连接直接关闭（模拟 Connection closed），之后同 /file
   /hls/<name>                  HLS 测试播放列表与分片（plain/master/crlf/aes/byrange/fmp4/slow/flaky/badseg）
 日志：每个请求打印一行 "METHOD PATH RANGE HEADER..."
 """
@@ -18,6 +19,7 @@ import base64
 import hashlib
 import json
 import re
+import socket
 import sys
 import threading
 import time
@@ -49,6 +51,7 @@ HLS_KEY = bytes(range(16))
 HLS_KEY_HEX = HLS_KEY.hex()
 HLS_AES_IV1_HEX = "0f0e0d0c0b0a09080706050403020100"
 HLS_FLAKY_COUNTS = {}
+FLAKY_PROBE_COUNTS = {}
 
 # 分片前缀 -> (大小, 起始 seed)
 HLS_SEGMENT_SPECS = {
@@ -393,6 +396,22 @@ class Handler(BaseHTTPRequestHandler):
             rate = int(q.get("rate", ["262144"])[0])
             self._send_content(size, seed, rate=rate)
         elif p.startswith("/headers/"):
+            self._send_content(size, seed)
+        elif p.startswith("/flakyprobe/"):
+            name = p.split("/", 2)[2]
+            fails = int(q.get("fails", ["1"])[0])
+            key = (name, size, seed)
+            with LOCK:
+                n = FLAKY_PROBE_COUNTS.get(key, 0)
+                FLAKY_PROBE_COUNTS[key] = n + 1
+            if n < fails:
+                # 模拟服务器在返回响应前关闭连接（Qt 侧表现为 "Connection closed"）
+                self.close_connection = True
+                try:
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                return
             self._send_content(size, seed)
         elif p.startswith("/hls/"):
             self._hls(u, q)

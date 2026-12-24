@@ -1,27 +1,34 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QStringList>
 #include <QStyledItemDelegate>
 
+class CaptionButton;
 class DownloadManager;
 class DownloadTableModel;
 class ExtensionServer;
 class QAction;
 class QLabel;
+class QPushButton;
+class QStackedWidget;
 class QSystemTrayIcon;
 class QTableView;
+class QTimer;
+class TitleBar;
 
-// 进度列委托：绘制进度条 + 百分比
-class ProgressDelegate : public QStyledItemDelegate
+// 任务行委托：按真实列绘制每条任务（文件名、大小、分段进度、速度、状态、描述）
+class TaskRowDelegate : public QStyledItemDelegate
 {
     Q_OBJECT
 public:
-    explicit ProgressDelegate(QObject* parent = nullptr);
+    explicit TaskRowDelegate(QObject* parent = nullptr);
     void paint(QPainter* painter, const QStyleOptionViewItem& option,
                const QModelIndex& index) const override;
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 };
 
-// 主窗口
+// 主窗口（无系统外框，自绘标题栏与窗口按钮）
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -29,8 +36,16 @@ public:
     MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* parent = nullptr);
     ~MainWindow() override;
 
+    // 最大化 / 还原切换（标题栏双击与最大化按钮共用）
+    void toggleMaximize();
+
 protected:
     void closeEvent(QCloseEvent* event) override;
+    void paintEvent(QPaintEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void changeEvent(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
     void onAdd();
@@ -47,23 +62,46 @@ private slots:
 
 private:
     QString selectedTaskId() const;
+    QStringList selectedTaskIds() const;
     void updateStatusBar();
     void updateActions();
     void setupTray();
-    static QIcon makeAppIcon();
+    void updateTrayIcon();
+    Qt::Edges edgesAt(const QPoint& globalPos) const;
+    // phase < 0 为静态图标；phase 0..7 为下载中的动画帧
+    static QIcon makeAppIcon(int phase = -1);
 
     DownloadManager* m_mgr = nullptr;
     ExtensionServer* m_server = nullptr;
     DownloadTableModel* m_model = nullptr;
     QTableView* m_table = nullptr;
+    QStackedWidget* m_stack = nullptr;
+    QWidget* m_emptyPage = nullptr;
+    TitleBar* m_titleBar = nullptr;
+    CaptionButton* m_btnMin = nullptr;
+    CaptionButton* m_btnMax = nullptr;
+    CaptionButton* m_btnClose = nullptr;
     QAction* m_actAdd = nullptr;
+    QAction* m_actSelectAll = nullptr;
     QAction* m_actPause = nullptr;
     QAction* m_actResume = nullptr;
     QAction* m_actRemove = nullptr;
-    QAction* m_actSettings = nullptr;
-    QLabel* m_lblPort = nullptr;
-    QLabel* m_lblCount = nullptr;
+    QPushButton* m_btnAdd = nullptr;
+    QPushButton* m_btnPause = nullptr;
+    QPushButton* m_btnResume = nullptr;
+    QPushButton* m_btnRemove = nullptr;
+    QPushButton* m_btnSettings = nullptr;
+    QLabel* m_lblStatusLeft = nullptr;
     QLabel* m_lblSpeed = nullptr;
+    QLabel* m_lblPort = nullptr;
+    QLabel* m_dotPort = nullptr;
     QSystemTrayIcon* m_tray = nullptr;
+    QTimer* m_trayTimer = nullptr;
+    int m_trayFrame = 0;
     bool m_quitting = false;
+    // 无窗口管理器支持时的边缘缩放兜底状态
+    bool m_resizing = false;
+    Qt::Edges m_resizeEdges;
+    QRect m_resizeStartGeom;
+    QPoint m_resizeStartGlobal;
 };

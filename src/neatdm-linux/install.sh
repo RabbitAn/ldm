@@ -11,17 +11,27 @@ DESTDIR="${DESTDIR:-}"
 
 EXE_PATH="$PREFIX/bin/neatdm-linux"
 
-# 若尚未构建则先构建
-if [ ! -f "$SCRIPT_DIR/build/neatdm-linux" ]; then
+# 源码目录：若尚未构建则先构建；安装包目录：直接使用随包的可执行文件与图标
+if [ -f "$SCRIPT_DIR/build/neatdm-linux" ]; then
+    BIN="$SCRIPT_DIR/build/neatdm-linux"
+elif [ -f "$SCRIPT_DIR/neatdm-linux" ]; then
+    BIN="$SCRIPT_DIR/neatdm-linux"
+else
     mkdir -p "$SCRIPT_DIR/build"
     (cd "$SCRIPT_DIR/build" && { [ -f Makefile ] || qmake ..; } && make -j"$(nproc)")
+    BIN="$SCRIPT_DIR/build/neatdm-linux"
+fi
+if [ -f "$SCRIPT_DIR/resources/neatdm-linux.svg" ]; then
+    ICON="$SCRIPT_DIR/resources/neatdm-linux.svg"
+else
+    ICON="$SCRIPT_DIR/neatdm-linux.svg"
 fi
 
 # 安装可执行文件
-install -Dm755 "$SCRIPT_DIR/build/neatdm-linux" "$DESTDIR$EXE_PATH"
+install -Dm755 "$BIN" "$DESTDIR$EXE_PATH"
 
 # 安装图标
-install -Dm644 "$SCRIPT_DIR/resources/neatdm-linux.svg" \
+install -Dm644 "$ICON" \
     "$DESTDIR$DATA_DIR/icons/hicolor/scalable/apps/neatdm-linux.svg"
 
 # 写入应用菜单项
@@ -36,6 +46,7 @@ Icon=neatdm-linux
 Terminal=false
 Categories=Network;FileTransfer;
 StartupNotify=true
+StartupWMClass=neatdm-linux
 EOF
 
 # 写入开机自启项

@@ -298,6 +298,44 @@ def main():
         ws2.close()
         ws.close()
 
+        print("== 7. 探测阶段瞬时连接关闭自动重试 ==")
+        ws3 = WS()
+        for _ in range(4):
+            ws3.recv_text(3)
+        size3 = 120000
+        msg = ("1:GET\r\n"
+               f"2:http://127.0.0.1:18080/flakyprobe/flaky.bin?size={size3}&fails=2\r\n"
+               "6:normal\r\n"
+               "4:Flaky Probe\r\n")
+        ws3.send_text(msg)
+        got = ws3.recv_text(5)
+        check("重试用例收到 waiting", got == "waiting", got)
+        out5 = os.path.join(BASE, "out", "flaky.bin")
+        check("瞬时关闭后自动重试成功", wait_file(out5, timeout=20), out5)
+        if os.path.exists(out5):
+            hh = hashlib.sha256(open(out5, "rb").read()).hexdigest()
+            check("重试用例内容校验", hh == content_sha256(size3), hh)
+        got = ws3.recv_text(10)
+        check("重试用例 nowaiting", got == "nowaiting", got)
+
+        print("== 8. 持续连接关闭最终报错 ==")
+        ws4 = WS()
+        for _ in range(4):
+            ws4.recv_text(3)
+        msg = ("1:GET\r\n"
+               "2:http://127.0.0.1:18080/flakyprobe/flakyfail.bin?size=1000&fails=10\r\n"
+               "6:normal\r\n"
+               "4:Flaky Fail\r\n")
+        ws4.send_text(msg)
+        got = ws4.recv_text(5)
+        check("持续失败收到 waiting", got == "waiting", got)
+        got = ws4.recv_text(15)
+        check("持续失败后 nowaiting", got == "nowaiting", got)
+        time.sleep(0.2)
+        tasks = json.load(open(os.path.join(BASE, "data/NeatDM/neatdm-linux/tasks.json")))
+        bad = [t for t in tasks if "flakyfail" in t["url"]]
+        check("持续失败标记为错误", bool(bad) and bad[0]["status"] == "error", str(bad))
+
         print(f"\n结果: {passed} 通过, {failed} 失败")
     finally:
         app.terminate()

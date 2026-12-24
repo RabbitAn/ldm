@@ -53,6 +53,22 @@ QVariant DownloadTableModel::data(const QModelIndex& index, int role) const
     }
     if (role == TaskIdRole)
         return t.id;
+    if (role == StatusRole)
+        return static_cast<int>(t.status);
+    if (role == ErrorTextRole)
+        return t.errorText;
+    if (role == SpeedRole)
+        return t.speed;
+    if (role == SizeRole)
+        return t.size;
+    if (role == DownloadedRole)
+        return t.downloaded;
+    if (role == HlsRole)
+        return isHls;
+    if (role == UrlRole)
+        return t.url;
+    if (role == StatusDetailRole)
+        return t.statusDetail;
 
     if (role == Qt::DisplayRole) {
         switch (col) {
