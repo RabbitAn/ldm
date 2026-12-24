@@ -22,7 +22,7 @@
     document.title = t("extName");
     $("ext-name").textContent = t("extName");
     var manifest = chrome.runtime.getManifest ? chrome.runtime.getManifest() : null;
-    $("version").textContent = "v" + (manifest && manifest.version ? manifest.version : "1.0.0");
+    $("version").textContent = "v" + (manifest && manifest.version ? manifest.version : "2.0.0");
     $("toggle-label").textContent = t("popupToggleIntercept");
     $("waiting-row").textContent = t("popupWaiting");
     $("hint").textContent = t("popupHint");

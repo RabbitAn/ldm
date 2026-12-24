@@ -139,9 +139,10 @@ sudo apt install qtbase5-dev libqt5svg5-dev g++ make
 sudo pacman -S qt5-base qt5-svg gcc make
 
 cd src/loofah
-qmake loofah.pro
+mkdir -p build && cd build
+qmake ../loofah.pro
 make -j"$(nproc)"
-# produces build/loofah
+# produces src/loofah/build/loofah
 ```
 
 ### Windows (MSVC 2019 x64)
@@ -154,7 +155,9 @@ aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg 
 $env:PATH = "C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
 
 cd src\loofah
-qmake loofah.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
+mkdir build
+cd build
+qmake ..\loofah.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
 nmake
 ```
 
@@ -174,7 +177,8 @@ aqt install-qt mac desktop 5.15.2 clang_64 --archives qtbase qtsvg qttools -O "$
 export PATH="$HOME/Qt/5.15.2/clang_64/bin:$PATH"
 
 cd src/loofah
-qmake loofah.pro
+mkdir -p build && cd build
+qmake ../loofah.pro
 make -j"$(sysctl -n hw.ncpu)"
 ```
 

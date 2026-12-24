@@ -283,6 +283,36 @@ def main():
         })()""")
         check("媒体面板可见且含可点击条目", panel_visible is True, str(panel_visible))
 
+        # 面板品牌标识应为 Loofah 网格球（圆 + 弧线），且不再残留旧的 N/箭头图标与蓝色
+        logo_info = eval_js(pcdp, """(() => {
+          const h = document.getElementById('loofah-panel-host');
+          const svg = h && h.shadowRoot && h.shadowRoot.querySelector('.logo svg');
+          if (!svg) return null;
+          return {
+            circles: svg.querySelectorAll('circle').length,
+            arcs: svg.querySelectorAll('path').length,
+            polylines: svg.querySelectorAll('polyline, polygon, line').length,
+            text: svg.textContent || '',
+            color: getComputedStyle(h.shadowRoot.querySelector('.logo')).color,
+            typeColor: getComputedStyle(h.shadowRoot.querySelector('.item .type') || h.shadowRoot.querySelector('.logo')).color,
+          };
+        })()""")
+        check("面板 logo 为网格球（圆 + 弧线）",
+              isinstance(logo_info, dict) and logo_info["circles"] == 1 and logo_info["arcs"] == 3
+              and logo_info["polylines"] == 0 and logo_info["text"].strip() == "",
+              str(logo_info))
+        check("面板配色为品牌绿（无旧蓝色）",
+              isinstance(logo_info, dict)
+              and logo_info["color"] == "rgb(123, 196, 127)" and logo_info["typeColor"] == "rgb(123, 196, 127)",
+              str(logo_info))
+        panel_has_old_logo = eval_js(pcdp, """(() => {
+          const h = document.getElementById('loofah-panel-host');
+          if (!h || !h.shadowRoot) return true;
+          const html = h.shadowRoot.innerHTML;
+          return /M5 19V5|polyline|#5D9BDB|93, 155, 219/i.test(html);
+        })()""")
+        check("面板不残留旧 N/箭头图标与蓝色", panel_has_old_logo is False, str(panel_has_old_logo))
+
         clicked = eval_js(pcdp, """(() => {
           const h = document.getElementById('loofah-panel-host');
           const item = h && h.shadowRoot && h.shadowRoot.querySelector('.item');

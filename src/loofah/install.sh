@@ -41,7 +41,7 @@ cat > "$DESTDIR$DATA_DIR/applications/loofah.desktop" <<EOF
 Type=Application
 Name=Loofah
 Comment=兼容 NDM 浏览器扩展的下载器
-Exec=$EXE_PATH
+Exec="$EXE_PATH"
 Icon=loofah
 Terminal=false
 Categories=Network;FileTransfer;

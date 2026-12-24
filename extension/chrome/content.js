@@ -47,7 +47,7 @@
     "  touch-action: none;",
     "}",
     ".header.dragging { cursor: grabbing; }",
-    ".logo { display: inline-flex; width: 18px; height: 18px; color: #5D9BDB; flex: 0 0 auto; }",
+    ".logo { display: inline-flex; width: 18px; height: 18px; color: #7BC47F; flex: 0 0 auto; }",
     ".logo svg { width: 18px; height: 18px; display: block; }",
     ".title {",
     "  flex: 1 1 auto;",
@@ -82,8 +82,8 @@
     ".toast.ok {",
     "  display: block;",
     "  color: #E6E8EA;",
-    "  background: rgba(93, 155, 219, 0.22);",
-    "  border: 1px solid rgba(93, 155, 219, 0.5);",
+    "  background: rgba(123, 196, 127, 0.22);",
+    "  border: 1px solid rgba(123, 196, 127, 0.5);",
     "}",
     ".toast.fail {",
     "  display: block;",
@@ -111,8 +111,8 @@
     "  border: 1px solid rgba(255, 255, 255, 0.06);",
     "  cursor: pointer;",
     "}",
-    ".item:hover { background: rgba(93, 155, 219, 0.14); border-color: rgba(93, 155, 219, 0.45); }",
-    ".item.sent { border-color: rgba(93, 155, 219, 0.65); }",
+    ".item:hover { background: rgba(123, 196, 127, 0.14); border-color: rgba(123, 196, 127, 0.45); }",
+    ".item.sent { border-color: rgba(123, 196, 127, 0.65); }",
     ".item .name {",
     "  font-size: 12px;",
     "  font-weight: 600;",
@@ -128,13 +128,18 @@
     "  align-items: center;",
     "  gap: 6px;",
     "}",
-    ".item .type { color: #5D9BDB; font-weight: 600; }"
+    ".item .type { color: #7BC47F; font-weight: 600; }"
   ].join("\n");
 
+  // 品牌标识：丝瓜网格球（圆 + 两条经线弧 + 一条纬线弧），与新版图标一致
   var LOGO_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-    '<path d="M5 19V5l9 14V5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M19 5v9m0 0l-2.5-2.5M19 14l2.5-2.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" data-logo="loofah">' +
+    '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="12" r="8"/>' +
+    '<path d="M12 4 A4 8 0 0 0 12 20"/>' +
+    '<path d="M12 4 A4 8 0 0 1 12 20"/>' +
+    '<path d="M4 12 A8 4 0 0 0 20 12"/>' +
+    '</g>' +
     "</svg>";
 
   var isTopFrame = false;
