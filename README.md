@@ -142,7 +142,8 @@ cd src/loofah
 mkdir -p build && cd build
 qmake ../loofah.pro
 make -j"$(nproc)"
-# produces src/loofah/build/loofah
+cd ..
+# produces build/loofah
 ```
 
 ### Windows (MSVC 2019 x64)
@@ -155,10 +156,11 @@ aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg 
 $env:PATH = "C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
 
 cd src\loofah
-mkdir build
+if (-not (Test-Path build)) { mkdir build }
 cd build
 qmake ..\loofah.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
 nmake
+cd ..
 ```
 
 Deploy the runtime next to the executable for a portable folder or installer staging directory:
@@ -180,6 +182,7 @@ cd src/loofah
 mkdir -p build && cd build
 qmake ../loofah.pro
 make -j"$(sysctl -n hw.ncpu)"
+cd ..
 ```
 
 Bundle the runtime, ad-hoc sign and create the DMG (as in the release workflow):

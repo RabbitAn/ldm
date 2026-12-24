@@ -152,7 +152,8 @@ cd src/loofah
 mkdir -p build && cd build
 qmake ../loofah.pro
 make -j"$(nproc)"
-# 生成 src/loofah/build/loofah
+cd ..
+# 生成 build/loofah
 ```
 
 ### Windows（MSVC 2019 x64）
@@ -165,10 +166,11 @@ aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg 
 $env:PATH = "C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
 
 cd src\loofah
-mkdir build
+if (-not (Test-Path build)) { mkdir build }
 cd build
 qmake ..\loofah.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
 nmake
+cd ..
 ```
 
 部署运行时（绿色包或安装程序暂存目录）：
@@ -190,6 +192,7 @@ cd src/loofah
 mkdir -p build && cd build
 qmake ../loofah.pro
 make -j"$(sysctl -n hw.ncpu)"
+cd ..
 ```
 
 部署运行时、ad-hoc 签名并生成 DMG（与发布工作流一致）：

@@ -628,6 +628,43 @@ int main(int argc, char** argv)
         Migration::Result r3 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
         check("11 第三次无文件可回填", !r3.tempCopied);
         check("11 第三次无警告", r3.warnings.isEmpty(), r3.warnings.join(QStringLiteral("; ")));
+
+        // 新临时目录整体被清空/删除：回填时应自动补建父目录
+        QDir(p.newPaths.tempDir).removeRecursively();
+        Migration::Result r4 = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("11 新临时目录被删后仍能回填", r4.tempCopied);
+        check("11 回填自动创建父目录", QFileInfo::exists(p.newPaths.tempDir + QStringLiteral("/b.part")));
+        check("11 回填父目录无警告", r4.warnings.isEmpty(), r4.warnings.join(QStringLiteral("; ")));
+    }
+
+    // 场景 13：已完成任务不回填过期临时文件；无旧文件的新任务不产生警告
+    {
+        QTemporaryDir tmp;
+        PathSet p = makePathSet(tmp.path());
+        QJsonArray tasks;
+        QJsonObject done;
+        done[QStringLiteral("id")] = QStringLiteral("done");
+        done[QStringLiteral("status")] = QStringLiteral("completed");
+        done[QStringLiteral("tempPath")] = p.newPaths.tempDir + QStringLiteral("/done.part");
+        tasks.append(done);
+        // Loofah 中新建、尚未开始下载的任务：旧目录中没有对应文件
+        QJsonObject fresh;
+        fresh[QStringLiteral("id")] = QStringLiteral("fresh");
+        fresh[QStringLiteral("status")] = QStringLiteral("queued");
+        fresh[QStringLiteral("tempPath")] = p.newPaths.tempDir + QStringLiteral("/fresh.part");
+        tasks.append(fresh);
+        writeTasks(p.newPaths.tasksFile, tasks);
+        // 旧目录中残留已完成任务的过期数据（下载完成时临时文件已改名移走）
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/done.part"), "STALE");
+        writeTextFile(p.oldPaths.tempDir + QStringLiteral("/done.parts/seg0"), "STALE0");
+
+        Migration::Result r = Migration::migrateLegacyData(p.oldPaths, p.newPaths, exePath);
+        check("13 已完成任务不回填", !r.tempCopied);
+        check("13 过期主文件未被复制",
+              !QFileInfo::exists(p.newPaths.tempDir + QStringLiteral("/done.part")));
+        check("13 过期分片目录未被复制",
+              !QFileInfo::exists(p.newPaths.tempDir + QStringLiteral("/done.parts")));
+        check("13 无旧文件的新任务不产生警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
     }
 
     // 场景 12：新配置 AppAutoStart=false 时，旧自启入口残留也不写入新自启，仅删除旧入口

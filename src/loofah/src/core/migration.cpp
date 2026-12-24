@@ -108,6 +108,12 @@ bool copyTempFileIfMissing(const QString& src, const QString& dst, QStringList& 
 {
     if (QFileInfo::exists(dst))
         return false;
+    // 回填时新临时目录可能已被清空或删除，先补建父目录
+    const QString parent = QFileInfo(dst).absolutePath();
+    if (!QDir().mkpath(parent)) {
+        warnings << QStringLiteral("无法创建目录：%1").arg(parent);
+        return false;
+    }
     if (!copyFileSparse(src, dst)) {
         warnings << QStringLiteral("无法复制临时文件：%1 -> %2").arg(src, dst);
         return false;
@@ -316,6 +322,8 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
     //       只检查这些任务引用的文件（<tempPath> 及同目录的 <id>.parts/），
     //       新目录缺失而旧目录存在的一律补齐（已有文件不覆盖，未引用的文件不复制），
     //       保证首次复制失败或中途中断后，后续启动仍能回填临时文件。
+    //       已完成任务不再回填（其临时文件已改名移走，旧目录中的残留是过期数据）；
+    //       旧目录中没有对应文件的任务（Loofah 中新建的任务）直接跳过，不产生警告。
     if (configTempRewritten || rewrittenTasks > 0) {
         const int copied = copyTempFilesInDir(oldPaths.tempDir, newPaths.tempDir, result.warnings);
         result.tempCopied = copied > 0;
@@ -337,22 +345,27 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
                     if (!v.isObject())
                         continue;
                     const QJsonObject obj = v.toObject();
+                    // 已完成任务的临时文件已改名移走，不回填旧目录中的过期残留
+                    if (obj.value(QStringLiteral("status")).toString() == QLatin1String("completed"))
+                        continue;
                     const QString tempPath = obj.value(QStringLiteral("tempPath")).toString();
                     QString oldTempPath;
                     if (!rewritePathPrefix(tempPath, newPaths.tempDir, oldPaths.tempDir, &oldTempPath))
                         continue;
-                    // 任务主文件
-                    if (copyTempFileIfMissing(oldTempPath, tempPath, result.warnings))
+                    // 任务主文件：旧文件不存在时静默跳过
+                    if (QFile::exists(oldTempPath)
+                        && copyTempFileIfMissing(oldTempPath, tempPath, result.warnings)) {
                         ++copied;
+                    }
                     // 分片目录：<tempPath 同目录>/<id>.parts
                     const QString id = obj.value(QStringLiteral("id")).toString();
                     if (!id.isEmpty()) {
-                        copied += copyTempFilesInDir(
-                            QFileInfo(oldTempPath).absolutePath() + QLatin1Char('/') + id
-                                + QStringLiteral(".parts"),
-                            QFileInfo(tempPath).absolutePath() + QLatin1Char('/') + id
-                                + QStringLiteral(".parts"),
-                            result.warnings);
+                        const QString oldParts = QFileInfo(oldTempPath).absolutePath()
+                                                 + QLatin1Char('/') + id + QStringLiteral(".parts");
+                        const QString newParts = QFileInfo(tempPath).absolutePath()
+                                                 + QLatin1Char('/') + id + QStringLiteral(".parts");
+                        if (QDir(oldParts).exists())
+                            copied += copyTempFilesInDir(oldParts, newParts, result.warnings);
                     }
                 }
                 result.tempCopied = copied > 0;
