@@ -849,6 +849,8 @@ void DownloadManager::completeTask(const QString& id)
         failTask(id, QStringLiteral("无法将文件移动到目标位置：%1").arg(target));
         return;
     }
+    if (t->type == QLatin1String("hls"))
+        QDir(partsDirFor(*t)).removeRecursively();
 
     t->status = TaskStatus::Completed;
     t->speed = 0;
