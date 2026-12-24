@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NeatDM — 为 Linux 打造的开源下载器</title>
+<meta name="description" content="NeatDM 是兼容官方 NDM 浏览器扩展的 Linux 原生下载器：多连接分段加速、HLS 下载合并、断点续传、MD5/SHA-256 校验、浅色/深色主题与托盘动效。" />
+<meta name="theme-color" content="#0c0d0f" />
+<meta property="og:title" content="NeatDM — 为 Linux 打造的开源下载器" />
+<meta property="og:description" content="兼容官方 NDM 浏览器扩展的 Linux 原生下载器。多连接分段、HLS、断点续传、哈希校验，免费开源无广告。" />
+<meta property="og:image" content="assets/icon.svg" />
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #0c0d0f;
+    --panel: rgba(30, 33, 38, 0.62);
+    --panel-2: rgba(38, 42, 48, 0.72);
+    --panel-hover: rgba(46, 51, 58, 0.8);
+    --line: rgba(255, 255, 255, 0.08);
+    --line-2: rgba(255, 255, 255, 0.15);
+    --text: #eceef0;
+    --text-2: #a3a9b0;
+    --text-3: #6d747c;
+    --accent: #5b9bdd;
+    --accent-2: #1d5fa8;
+    --accent-soft: rgba(91, 155, 221, 0.14);
+    --green: #4caf7a;
+    --red: #e07b6c;
+    --amber: #d8a657;
+    --mono: "Noto Sans Mono CJK SC", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; overflow-x: clip; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  code {
+    font-family: var(--mono);
+    font-size: .88em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.07);
+    word-break: break-all;
+  }
+  ::selection { background: rgba(91, 155, 221, .35); }
+
+  /* 背景：冷灰蓝光斑 + 细颗粒 */
+  .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .bg i { position: absolute; border-radius: 50%; filter: blur(130px); }
+  .bg i:nth-child(1) { width: 720px; height: 720px; right: -220px; top: -280px; background: #1f3a5c; opacity: .75; }
+  .bg i:nth-child(2) { width: 560px; height: 560px; left: -240px; top: 36%; background: #1c2027; }
+  .bg i:nth-child(3) { width: 520px; height: 520px; right: 4%; bottom: -300px; background: #203a55; opacity: .6; }
+  .bg::after {
+    content: ""; position: absolute; inset: 0; opacity: .16; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .glass {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+  }
+
+  /* 顶部导航 */
+  .topnav {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(12, 13, 15, .66);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .topnav .wrap { display: flex; align-items: center; gap: 26px; height: 62px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .04em; font-size: 18px; }
+  .logo img { width: 30px; height: 30px; }
+  .links { display: flex; gap: 22px; margin-left: auto; font-size: 14px; color: var(--text-2); }
+  .links a { transition: color .15s; }
+  .links a:hover { color: var(--text); }
+  .nav-actions { display: flex; align-items: center; gap: 8px; }
+  .gh { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; padding: 7px 11px; border-radius: 9px; color: var(--text-2); }
+  .gh:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
+  .gh svg { width: 18px; height: 18px; fill: currentColor; }
+  .nav-dl { font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 9px; background: var(--accent); color: #0b1118; }
+  .nav-dl:hover { background: #79b0e8; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    height: 48px; padding: 0 22px; border-radius: 12px;
+    font-size: 15px; font-weight: 700; border: 0; cursor: pointer;
+    transition: background .18s, transform .18s, border-color .18s;
+  }
+  .btn svg { width: 17px; height: 17px; }
+  .btn.primary { background: var(--accent); color: #0b1118; }
+  .btn.primary:hover { background: #79b0e8; }
+  .btn.ghost { border: 1px solid var(--line-2); background: rgba(255, 255, 255, .04); }
+  .btn.ghost:hover { background: rgba(255, 255, 255, .09); }
+  .btn.small { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 9px; }
+
+  /* 首屏 */
+  .hero { padding: 88px 0 36px; text-align: center; }
+  .badge {
+    display: inline-flex; gap: 8px; align-items: center;
+    font-size: 13px; color: var(--text-2);
+    padding: 5px 14px; border-radius: 99px; margin-bottom: 26px;
+  }
+  .badge b { color: var(--text); font-weight: 600; }
+  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(76, 175, 122, .16); }
+  h1 { font-size: clamp(40px, 6.6vw, 74px); line-height: 1.14; margin: 0; font-weight: 800; letter-spacing: .005em; }
+  h1 em { font-style: normal; color: #8a9199; }
+  h1 .hl { color: var(--accent); }
+  .lead { margin: 22px auto 0; max-width: 700px; font-size: 17px; color: var(--text-2); }
+  .cta { margin-top: 36px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .meta { margin-top: 15px; font-size: 13px; color: var(--text-3); }
+
+  /* 应用窗口模型 */
+  .stage { margin: 58px auto 0; max-width: 980px; position: relative; }
+  .stage::before {
+    content: ""; position: absolute; inset: 8% 6% -6%; border-radius: 28px;
+    background: radial-gradient(closest-side, rgba(91, 155, 221, .22), transparent 72%);
+    filter: blur(24px); z-index: -1;
+  }
+  .app {
+    border-radius: 12px; overflow: hidden;
+    background: #f4f3ef;
+    color: #1e2226;
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 34px 90px rgba(0, 0, 0, .55), 0 2px 0 rgba(255, 255, 255, .06) inset;
+    text-align: left;
+    font-size: 12px;
+  }
+  .app * { box-sizing: border-box; }
+  .titlebar {
+    height: 34px; display: flex; align-items: center; padding-left: 10px;
+    background: #f4f3ef; border-bottom: 1px solid rgba(30, 34, 38, .14);
+    gap: 0;
+  }
+  .titlebar img { width: 16px; height: 16px; }
+  .tb-title { font-weight: 600; font-size: 12px; margin-left: 6px; }
+  .tb-menu { display: flex; margin-left: 10px; gap: 0; color: #1e2226; }
+  .tb-menu span { padding: 2px 8px; border-radius: 2px; }
+  .tb-menu span.on { background: #1d5fa8; color: #fcfbf8; }
+  .tb-btns { margin-left: auto; display: flex; height: 34px; }
+  .tb-btns i { width: 44px; display: grid; place-items: center; color: #1e2226; font-style: normal; }
+  .tb-btns i.close { color: #1e2226; }
+  .toolbar {
+    display: flex; align-items: center; gap: 6px; padding: 7px 12px;
+    background: #f4f3ef; border-bottom: 1px solid rgba(30, 34, 38, .14);
+  }
+  .tbtn {
+    font-size: 12px; padding: 4px 11px; border-radius: 2px;
+    border: 1px solid rgba(30, 34, 38, .25); background: #fcfbf8; color: #1e2226;
+  }
+  .tbtn.primary { background: #1d5fa8; border-color: #1d5fa8; color: #fcfbf8; font-weight: 600; }
+  .tbtn.off { color: #9aa0a4; background: #f4f3ef; border-color: rgba(30, 34, 38, .1); }
+  .tsep { width: 1px; height: 18px; background: rgba(30, 34, 38, .16); margin: 0 4px; }
+  .theader, .trow {
+    display: grid;
+    grid-template-columns: 1.55fr .72fr 1.05fr .78fr .78fr 1.15fr;
+    gap: 10px; align-items: center; padding: 0 12px;
+  }
+  .theader { height: 26px; color: #5c6268; font-size: 11px; font-weight: 500; border-bottom: 1px solid rgba(30, 34, 38, .14); }
+  .theader span:nth-child(2), .theader span:nth-child(3), .theader span:nth-child(4) { text-align: right; }
+  .trow { height: 30px; border-bottom: 1px solid rgba(30, 34, 38, .11); background: #fcfbf8; }
+  .trow.sel { background: #e1e8ee; box-shadow: inset 2px 0 0 #1d5fa8; }
+  .trow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .tag { font-family: var(--mono); font-size: 10px; color: #5c6268; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .right { text-align: right; }
+  .segs { display: flex; gap: 2px; justify-content: flex-end; align-items: center; }
+  .segs i { width: 7px; height: 6px; border-radius: 1px; background: #e3e0d8; }
+  .segs i.f { background: #1d5fa8; }
+  .segs i.done { background: #1e2226; }
+  .segs i.err { background: #a23a2c; }
+  .pct { width: 36px; text-align: right; }
+  .speed { color: #1d5fa8; }
+  .st { font-size: 11px; font-weight: 500; }
+  .st .sym { display: inline-block; width: 12px; color: #1d5fa8; }
+  .st.muted { color: #5c6268; }
+  .st.ok .sym { color: #1e2226; }
+  .st.err { color: #a23a2c; }
+  .st.err .sym { color: #a23a2c; }
+  .desc { color: #5c6268; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar {
+    display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 12px;
+    background: #f4f3ef; border-top: 1px solid rgba(30, 34, 38, .14); color: #5c6268; font-size: 12px;
+  }
+  .statusbar .sp { margin-left: auto; color: #1e2226; font-family: var(--mono); }
+  .statusbar .dot { width: 6px; height: 6px; border-radius: 1px; background: #1d5fa8; }
+  .float-card {
+    position: absolute; right: -18px; bottom: -26px; width: 250px;
+    border-radius: 12px; padding: 12px 14px; text-align: left;
+    background: rgba(22, 25, 29, .82); border: 1px solid var(--line-2);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+    display: flex; align-items: center; gap: 11px; font-size: 12px;
+  }
+  .float-card img { width: 34px; height: 34px; border-radius: 9px; }
+  .float-card b { display: block; font-size: 12px; }
+  .float-card span { color: var(--text-2); font-size: 11px; }
+  .float-card .ok { margin-left: auto; color: var(--green); font-weight: 700; }
+
+  /* 数据条 */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 56px; }
+  .stat { padding: 20px 18px; border-radius: 14px; text-align: center; }
+  .stat b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+  .stat b small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
+  .stat span { font-size: 13px; color: var(--text-2); }
+
+  /* 区块标题 */
+  section { padding: 92px 0 0; }
+  .sec-head { text-align: center; max-width: 640px; margin: 0 auto 42px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 12px;
+  }
+  .eyebrow::before { content: ""; width: 18px; height: 1px; background: var(--accent); opacity: .7; }
+  h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.2; margin: 0; font-weight: 800; letter-spacing: -.005em; }
+  .sec-head p { margin: 14px 0 0; color: var(--text-2); font-size: 15px; }
+
+  /* 速度演示 */
+  .race { padding: 24px; border-radius: 18px; }
+  .race-row { display: grid; grid-template-columns: 130px 1fr 92px; align-items: center; gap: 16px; padding: 12px 0; }
+  .race-row + .race-row { border-top: 1px solid var(--line); }
+  .race-label { font-size: 14px; font-weight: 600; }
+  .race-label small { display: block; font-size: 12px; font-weight: 400; color: var(--text-3); }
+  .track { height: 16px; border-radius: 5px; background: rgba(255, 255, 255, .06); overflow: hidden; display: flex; gap: 2px; padding: 2px; }
+  .track .fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2c6eb8, #5b9bdd); width: 0; transition: width .08s linear; }
+  .track.single .fill { background: #565d66; }
+  .race-time { font-family: var(--mono); font-size: 14px; text-align: right; color: var(--text-2); }
+  .race-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; }
+  .race-foot button {
+    background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--text-2);
+    padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 12px;
+  }
+  .race-foot button:hover { color: var(--text); border-color: var(--line-2); }
+  .race-note { font-size: 13px; color: var(--text-3); text-align: center; margin-top: 14px; }
+
+  .why-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+  .why { padding: 20px; border-radius: 14px; }
+  .why .num { font-family: var(--mono); font-size: 12px; color: var(--accent); margin-bottom: 10px; }
+  .why h3 { margin: 0 0 6px; font-size: 15px; }
+  .why p { margin: 0; font-size: 13px; color: var(--text-2); }
+
+  /* 特性网格 */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .card { padding: 22px; border-radius: 16px; transition: background .2s, border-color .2s, transform .2s; }
+  .card:hover { background: var(--panel-hover); border-color: var(--line-2); transform: translateY(-2px); }
+  .card .ic {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--accent-soft); border: 1px solid rgba(91, 155, 221, .22); margin-bottom: 14px;
+  }
+  .card .ic svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { margin: 0 0 7px; font-size: 16px; font-weight: 700; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+  .chips span {
+    font-size: 11px; padding: 2px 8px; border-radius: 99px;
+    background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: var(--text-2);
+  }
+  .span-2 { grid-column: span 2; }
+  .span-3 { grid-column: span 3; }
+  .span-4 { grid-column: span 4; }
+  .span-6 { grid-column: span 6; }
+  .wide { display: flex; gap: 22px; align-items: center; }
+  .wide > div:first-child { flex: 1; }
+  .mini-window {
+    width: 250px; flex: none; border-radius: 10px; overflow: hidden;
+    background: #f4f3ef; color: #1e2226; border: 1px solid rgba(255, 255, 255, .12);
+    font-size: 11px; box-shadow: 0 14px 34px rgba(0, 0, 0, .35);
+  }
+  .mini-window .mb { height: 22px; display: flex; align-items: center; gap: 5px; padding: 0 8px; background: #f4f3ef; border-bottom: 1px solid rgba(30, 34, 38, .14); font-weight: 600; }
+  .mini-window .mb img { width: 12px; height: 12px; }
+  .mini-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid rgba(30, 34, 38, .1); background: #fcfbf8; }
+  .mini-row:last-child { border-bottom: 0; }
+  .mini-row .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-row .pct { width: 34px; font-family: var(--mono); text-align: right; color: #5c6268; }
+  .mini-segs { display: flex; gap: 2px; }
+  .mini-segs i { width: 5px; height: 5px; border-radius: 1px; background: #e3e0d8; }
+  .mini-segs i.f { background: #1d5fa8; }
+
+  /* 浏览器扩展 */
+  .ext-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; align-items: stretch; }
+  .steps { display: grid; gap: 12px; }
+  .step { display: flex; gap: 14px; padding: 18px; border-radius: 14px; }
+  .step .n {
+    flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); border: 1px solid rgba(91, 155, 221, .22);
+  }
+  .step h3 { margin: 2px 0 4px; font-size: 15px; }
+  .step p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .ext-note { padding: 18px 20px; border-radius: 14px; font-size: 13.5px; color: var(--text-2); }
+  .ext-note b { color: var(--text); }
+  .ext-note ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+  .ext-note code { background: rgba(91, 155, 221, .14); color: #a9cdf5; }
+  .pipe { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-radius: 14px; flex-wrap: wrap; }
+  .pipe .node { padding: 7px 12px; border-radius: 9px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); font-size: 13px; }
+  .pipe .node b { color: var(--text); }
+  .pipe .arrow { color: var(--text-3); font-family: var(--mono); }
+
+  /* 安装 */
+  .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .term { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: rgba(10, 11, 13, .72); }
+  .term-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text-3); }
+  .term-bar i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+  .term-bar span { margin-left: 6px; font-family: var(--mono); }
+  .term pre { margin: 0; padding: 16px 16px 18px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.8; color: #cdd3d9; }
+  .term pre .c { color: #6d747c; }
+  .term pre .k { color: #7fb4ea; }
+  .install-card { padding: 22px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .install-card h3 { margin: 0; font-size: 16px; }
+  .install-card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .install-card .btn { align-self: flex-start; margin-top: 6px; }
+
+  /* 更新日志 */
+  .log { padding: 24px; border-radius: 16px; }
+  .log-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .log-head .ver { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--accent); }
+  .log-head .latest { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(76, 175, 122, .14); color: #86cfa4; border: 1px solid rgba(76, 175, 122, .25); }
+  .log-head .date { margin-left: auto; font-size: 12px; color: var(--text-3); font-family: var(--mono); }
+  .log ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; color: var(--text-2); }
+  .log li::marker { color: var(--accent); }
+
+  /* FAQ */
+  .faq { display: grid; gap: 10px; max-width: 860px; margin: 0 auto; }
+  details { border-radius: 12px; padding: 0 18px; }
+  details summary {
+    cursor: pointer; list-style: none; padding: 16px 0; font-size: 15px; font-weight: 600;
+    display: flex; align-items: center; gap: 10px;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "+"; font-family: var(--mono); color: var(--accent); font-weight: 700; width: 14px; }
+  details[open] summary::before { content: "−"; }
+  details p { margin: 0 0 16px 24px; color: var(--text-2); font-size: 14px; }
+  details p code { color: #a9cdf5; }
+
+  /* 底部 CTA */
+  .final { padding: 96px 0 48px; text-align: center; }
+  .final h2 { font-size: clamp(30px, 4.6vw, 48px); }
+  .final p { color: var(--text-2); margin: 14px auto 0; max-width: 520px; font-size: 15px; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0 36px; margin-top: 64px; }
+  footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--text-3); }
+  footer .fl { display: flex; align-items: center; gap: 9px; color: var(--text-2); }
+  footer .fl img { width: 20px; height: 20px; }
+  footer a:hover { color: var(--text); }
+  footer .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+
+  /* 入场动画：内容始终可见，滚动到视口时播放一次轻微上浮 */
+  @keyframes rise { from { transform: translateY(14px); } to { transform: none; } }
+  .reveal.in { animation: rise .55s ease both; }
+
+  @media (max-width: 900px) {
+    .links { display: none; }
+    .why-grid { grid-template-columns: 1fr; }
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .span-2, .span-3, .span-4, .span-6 { grid-column: span 2; }
+    .wide { flex-direction: column; align-items: flex-start; }
+    .ext-grid, .install-grid { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .float-card { display: none; }
+    .theader, .trow { grid-template-columns: 1.4fr .7fr 1fr .8fr .8fr; }
+    .theader span:nth-child(6), .trow .desc { display: none; }
+  }
+  @media (max-width: 620px) {
+    .hero { padding-top: 56px; }
+    .app { font-size: 11px; }
+    .theader, .trow { grid-template-columns: 1.4fr .7fr 1fr .8fr; gap: 6px; padding: 0 8px; }
+    .theader span:nth-child(5), .trow .st { display: none; }
+    .toolbar .hide-sm { display: none; }
+    .bento { grid-template-columns: 1fr; }
+    .span-2, .span-3, .span-4, .span-6 { grid-column: span 1; }
+    .race-row { grid-template-columns: 96px 1fr 66px; gap: 10px; }
+    .race { padding: 16px; }
+    .statusbar .sp { display: none; }
+    .statusbar .dot, .statusbar span:last-child { display: none; }
+    .statusbar span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .reveal { opacity: 1 !important; transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<nav class="topnav">
+  <div class="wrap">
+    <a class="logo" href="#top"><img src="assets/icon.svg" alt="" />NeatDM</a>
+    <div class="links">
+      <a href="#speed">速度</a>
+      <a href="#features">功能</a>
+      <a href="#extension">浏览器扩展</a>
+      <a href="#install">安装</a>
+      <a href="#faq">常见问题</a>
+    </div>
+    <div class="nav-actions">
+      <a class="gh" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        GitHub
+      </a>
+      <a class="nav-dl" href="#install">下载</a>
+    </div>
+  </div>
+</nav>
+
+<main id="top">
+  <!-- 首屏 -->
+  <header class="hero wrap">
+    <a class="badge glass" href="https://github.com/RabbitAn/neatdm-linux/releases" target="_blank" rel="noopener">
+      <span class="dot"></span><b>v1.0.0</b> 已发布 · 支持深色主题与 MD5 / SHA-256 校验
+    </a>
+    <h1>为 Linux 打造的<br><em>原生</em> <span class="hl">Neat</span> 下载器</h1>
+    <p class="lead">
+      兼容官方 NeatDownloadManager 浏览器扩展，多连接分段并发、HLS 流媒体合并、断点续传与崩溃恢复。
+      界面克制、通知及时、哈希校验默认开启 —— 免费、开源、无广告。
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+        下载 Linux 版
+      </a>
+      <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">查看源码</a>
+    </div>
+    <div class="meta">v1.0.0 · Linux x86_64 · 约 208 KB · GPL-3.0</div>
+
+    <div class="stage" aria-label="NeatDM 界面示意">
+      <div class="app">
+        <div class="titlebar">
+          <img src="assets/icon.svg" alt="" />
+          <span class="tb-title">NeatDM</span>
+          <div class="tb-menu"><span class="on">文件</span><span>任务</span><span>帮助</span></div>
+          <div class="tb-btns"><i>—</i><i>▢</i><i class="close">✕</i></div>
+        </div>
+        <div class="toolbar">
+          <span class="tbtn primary">新建下载</span>
+          <span class="tsep"></span>
+          <span class="tbtn">继续</span>
+          <span class="tbtn">暂停</span>
+          <span class="tbtn">删除</span>
+          <span class="tbtn hide-sm" style="margin-left:auto">设置</span>
+        </div>
+        <div class="theader">
+          <span>文件名</span><span>大小</span><span>进度</span><span>速度</span><span>状态</span><span>描述 / 地址</span>
+        </div>
+        <div class="trow sel">
+          <span class="name">ubuntu-24.04.3-desktop-amd64.iso</span>
+          <span class="mono right">6.0 GB</span>
+          <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><span class="pct mono">74%</span></span>
+          <span class="mono right speed">42.6 MB/s</span>
+          <span class="st"><span class="sym">↓</span>下载中</span>
+          <span class="desc">releases.ubuntu.com</span>
+        </div>
+        <div class="trow">
+          <span class="name">Blender-4.5.2-linux-x64.tar.xz</span>
+          <span class="mono right">380 MB</span>
+          <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">31%</span></span>
+          <span class="mono right speed">11.8 MB/s</span>
+          <span class="st"><span class="sym">↓</span>下载中</span>
+          <span class="desc">download.blender.org</span>
+        </div>
+        <div class="trow">
+          <span class="name">documentary-4k <span class="tag">[HLS]</span></span>
+          <span class="mono right">12 / 24 段</span>
+          <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">50%</span></span>
+          <span class="mono right speed">3.2 MB/s</span>
+          <span class="st"><span class="sym">↓</span>下载中</span>
+          <span class="desc">cdn.example.com/master.m3u8</span>
+        </div>
+        <div class="trow">
+          <span class="name">archlinux-2026.12.01-x86_64.iso</span>
+          <span class="mono right">1.4 GB</span>
+          <span class="segs"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><span class="pct mono">100%</span></span>
+          <span class="mono right" style="color:#5c6268">—</span>
+          <span class="st ok"><span class="sym">✓</span>已完成</span>
+          <span class="desc">SHA-256 校验通过</span>
+        </div>
+        <div class="trow">
+          <span class="name">backup-2026-12.tar.zst</span>
+          <span class="mono right">860 MB</span>
+          <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">40%</span></span>
+          <span class="mono right" style="color:#5c6268">—</span>
+          <span class="st muted"><span class="sym">‖</span>已暂停</span>
+          <span class="desc">nas.local/backup</span>
+        </div>
+        <div class="statusbar">
+          <span>2 个活动 · 共 5 个任务</span>
+          <span class="sp">总速度 57.6 MB/s</span>
+          <span class="dot"></span>
+          <span>扩展服务 127.0.0.1:10007 · 1 个浏览器</span>
+        </div>
+      </div>
+      <div class="float-card" aria-hidden="true">
+        <img src="assets/icon.svg" alt="" />
+        <div><b>archlinux-2026.12.01.iso</b><span>下载完成 · SHA-256 校验通过</span></div>
+        <span class="ok">✓</span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat glass"><b>32<small>连接</small></b><span>单任务最大连接数</span></div>
+      <div class="stat glass"><b>HLS<small> / fMP4</small></b><span>m3u8 分片下载与合并</span></div>
+      <div class="stat glass"><b>3<small>种模式</small></b><span>浅色 / 深色 / 跟随系统</span></div>
+      <div class="stat glass"><b>0<small>广告</small></b><span>GPL-3.0 开源</span></div>
+    </div>
+  </header>
+
+  <!-- 速度 -->
+  <section id="speed" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Speed</div>
+      <h2>为什么更快</h2>
+      <p>很多服务器会限制单个连接的速度。NeatDM 先探测文件大小与是否支持分段，再把文件切成多段同时下载。</p>
+    </div>
+    <div class="race glass reveal">
+      <div class="race-row">
+        <div class="race-label">浏览器<small>单连接</small></div>
+        <div class="track single"><div class="fill" id="fillSingle"></div></div>
+        <div class="race-time" id="timeSingle">0.0 秒</div>
+      </div>
+      <div class="race-row">
+        <div class="race-label">NeatDM<small>8 连接 · 分段并发</small></div>
+        <div class="track" id="trackMulti"></div>
+        <div class="race-time" id="timeMulti">0.0 秒</div>
+      </div>
+      <div class="race-foot">
+        <span>示意演示（4 倍速播放）：假设服务器限制每个连接的速度，且各连接快慢不一。实际速度取决于服务器与网络。</span>
+        <button type="button" id="raceBtn">重新演示</button>
+      </div>
+    </div>
+    <p class="race-note">服务器不支持 Range 时自动回退单连接；探测阶段遇到瞬时断连或 5xx 会自动重试（最多 3 次，1 / 2 / 3 秒退避）。</p>
+    <div class="why-grid">
+      <div class="why glass reveal">
+        <div class="num">01 · 探测</div>
+        <h3>先问清楚，再开始</h3>
+        <p>先发 <code>Range: bytes=0-0</code> 获取大小、文件名与分段能力，并读取 <code>Content-MD5</code> / <code>Digest</code> 摘要。</p>
+      </div>
+      <div class="why glass reveal">
+        <div class="num">02 · 分段</div>
+        <h3>多连接并行</h3>
+        <p>按连接数均分分段并写入预分配的临时文件，每个分段独立请求、独立记录进度。</p>
+      </div>
+      <div class="why glass reveal">
+        <div class="num">03 · 续传</div>
+        <h3>从断点接着下</h3>
+        <p>暂停、异常退出或重启后自动恢复，每个分段从各自已完成的偏移继续请求。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 功能 -->
+  <section id="features" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Features</div>
+      <h2>下载器该有的，一样不少</h2>
+      <p>速度之外，把校验、主题、通知和桌面细节也认真做完。</p>
+    </div>
+    <div class="bento">
+      <article class="card glass span-3 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/><circle cx="7" cy="7" r=".6"/></svg></div>
+        <h3>兼容官方 NDM 浏览器扩展</h3>
+        <p>在 <code>127.0.0.1:10007</code> 承接官方扩展的 WebSocket 请求，透传 Cookie / Referer / Origin / X-* 请求头，支持 POST 表单、重定向与 chunked 响应。设置里可分别开关 Chrome / Firefox / Edge 面板。</p>
+        <div class="chips"><span>neatextension.v1</span><span>Cookie 透传</span><span>仅监听本机</span></div>
+      </article>
+      <article class="card glass span-3 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></div>
+        <h3>HLS（m3u8）下载与合并</h3>
+        <p>支持 master 播放列表选码率、<code>EXT-X-BYTERANGE</code>、<code>EXT-X-MAP</code> fMP4 分片与 AES-128-CBC 解密，分片并发下载后合并输出 <code>.ts</code> / <code>.mp4</code>，支持暂停续传并自动清理临时分片。</p>
+        <div class="chips"><span>m3u8</span><span>fMP4</span><span>AES-128</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-2.9 8.2-7 9.5C7.9 19.2 5 15.4 5 11V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>MD5 / SHA-256 校验</h3>
+        <p>完成后后台单遍计算两种哈希。可手填期望值，也会读取服务器的 <code>Digest</code> / <code>Content-MD5</code>；不匹配会标记错误并通知，结果可悬浮查看、右键复制。默认开启，可在设置关闭。</p>
+        <div class="chips"><span>默认开启</span><span>后台线程</span><span>右键复制</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8a4 4 0 1 0 4 4"/></svg></div>
+        <h3>浅色 / 深色 / 跟随系统</h3>
+        <p>原生桌面工具风格：真实列头、10 格分段进度条与等宽数字。深色主题通过桌面门户实时跟随系统切换，也可在设置里手动三选。</p>
+        <div class="chips"><span>跟随系统</span><span>无边框窗口</span><span>自绘标题栏</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M6 16V8a6 6 0 0 1 12 0v8"/><path d="M4 16h4v4H4zM16 16h4v4h-4z"/></svg></div>
+        <h3>系统通知与托盘动效</h3>
+        <p>收到下载请求与下载完成都会弹出系统通知。托盘图标是 N + 箭头新造型：下载中箭头跳动，完成闪现绿色，暂停灰色、错误红色，一眼可辨。</p>
+        <div class="chips"><span>桌面通知</span><span>托盘菜单标题</span><span>完成闪现</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 16l3 3-3 3" transform="translate(0 -3)"/></svg></div>
+        <h3>多选批量管理</h3>
+        <p>Ctrl / Shift 多选、Ctrl+A 全选、Delete 键删除，批量继续 / 暂停 / 删除；删除含已完成任务时统一确认是否同时删除文件。</p>
+        <div class="chips"><span>批量操作</span><span>右键菜单</span><span>空列表引导</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 17V7l8 5 8-5v10"/><circle cx="12" cy="17" r="1.5"/></svg></div>
+        <h3>代理与限速</h3>
+        <p>支持 HTTP / SOCKS5 代理（可带认证）与令牌桶全局限速，可设置单任务连接数和同时下载任务数，配置键名与官方 NDM 保持一致。</p>
+        <div class="chips"><span>HTTP / SOCKS5</span><span>全局限速</span><span>并发队列</span></div>
+      </article>
+      <article class="card glass span-2 reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3>单实例保护与自启</h3>
+        <p>同一用户只运行一个实例，重复启动会唤醒已有窗口并退出，避免端口冲突与重复托盘图标；支持关闭窗口最小化到托盘、开机自启。</p>
+        <div class="chips"><span>本地套接字唤醒</span><span>XDG autostart</span><span>托盘驻留</span></div>
+      </article>
+      <article class="card glass span-6 wide reveal">
+        <div>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></div>
+          <h3>安静、克制的原生界面</h3>
+          <p>去掉系统外框，自绘标题栏、窗口按钮与四边缩放；单窗口、单一蓝色强调色、2px 圆角、无阴影无渐变。新建下载与设置都是扁平对话框，设置按常规 / 下载 / 代理 / 浏览器集成分类。</p>
+          <div class="chips"><span>10 格分段进度</span><span>状态栏实时速度</span><span>空状态引导</span></div>
+        </div>
+        <div class="mini-window" aria-hidden="true">
+          <div class="mb"><img src="assets/icon.svg" alt="" />NeatDM</div>
+          <div class="mini-row"><span class="nm">ubuntu-24.04.iso</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span><span class="pct">74%</span></div>
+          <div class="mini-row"><span class="nm">Blender-4.5.2.tar.xz</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pct">31%</span></div>
+          <div class="mini-row"><span class="nm">archlinux.iso</span><span class="mini-segs"><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i><i class="f" style="background:#1e2226"></i></span><span class="pct">100%</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 浏览器扩展 -->
+  <section id="extension" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Browser</div>
+      <h2>接管浏览器下载</h2>
+      <p>浏览器继续使用官方 NeatDownloadManager 扩展，NeatDM 在本机承接下载请求。</p>
+    </div>
+    <div class="ext-grid">
+      <div class="steps">
+        <div class="step glass reveal">
+          <div class="n">01</div>
+          <div><h3>安装官方扩展</h3><p>在 Chrome / Edge / Firefox 安装官方 NeatDownloadManager 扩展，并在扩展设置中启用对应的页面媒体面板。</p></div>
+        </div>
+        <div class="step glass reveal">
+          <div class="n">02</div>
+          <div><h3>启动 NeatDM</h3><p>启动后自动监听 <code>127.0.0.1:10007</code>，状态栏会显示扩展服务状态与已连接的浏览器数量。</p></div>
+        </div>
+        <div class="step glass reveal">
+          <div class="n">03</div>
+          <div><h3>照常下载</h3><p>点击下载链接，任务进入 NeatDM 并弹出系统通知；播放视频后也可从扩展面板把媒体 / m3u8 资源交给 NeatDM。</p></div>
+        </div>
+      </div>
+      <div style="display:grid; gap:12px; align-content:start;">
+        <div class="pipe glass reveal">
+          <span class="node"><b>浏览器</b> 扩展</span><span class="arrow">→</span>
+          <span class="node"><b>WebSocket</b> 127.0.0.1:10007</span><span class="arrow">→</span>
+          <span class="node"><b>NeatDM</b> 下载队列</span>
+        </div>
+        <div class="ext-note glass reveal">
+          <b>只监听本机。</b>扩展接口绑定在回环地址，不对外网开放；请求头（Cookie、Referer、Origin、自定义头）按需透传给下载引擎。
+          <ul>
+            <li>协议：WebSocket 路径 <code>/download</code>，子协议 <code>neatextension.v1</code></li>
+            <li>支持普通下载、POST 表单与 <code>6:hls</code> / <code>6:media</code> 请求</li>
+            <li>支持 Chrome / Firefox / Edge 面板开关</li>
+            <li>本项目是第三方兼容实现，与 Neat Download Manager 官方无关</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 安装 -->
+  <section id="install" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Install</div>
+      <h2>三步安装</h2>
+      <p>下载发布包解压后运行安装脚本，或直接从源码构建。</p>
+    </div>
+    <div class="install-grid">
+      <div class="term reveal">
+        <div class="term-bar"><i></i><i></i><i></i><span>安装发布包</span></div>
+        <pre><span class="c"># 解压发布包</span>
+tar xzf neatdm-linux-1.0.0-linux-x86_64.tar.gz
+cd neatdm-linux-1.0.0-linux-x86_64
+
+<span class="c"># 安装到 ~/.local（程序、图标、桌面入口、自启项）</span>
+./install.sh
+
+<span class="c"># 启动</span>
+neatdm-linux</pre>
+      </div>
+      <div class="term reveal">
+        <div class="term-bar"><i></i><i></i><i></i><span>从源码构建</span></div>
+        <pre><span class="c"># 依赖：Qt 5.15（Widgets / Network / DBus）、g++、qmake、OpenSSL</span>
+git clone https://github.com/RabbitAn/neatdm-linux.git
+cd neatdm-linux/src/neatdm-linux
+mkdir -p build && cd build
+qmake ../neatdm-linux.pro && make -j4
+
+<span class="c"># 打包或直接安装</span>
+../package.sh
+../install.sh</pre>
+      </div>
+      <div class="install-card glass reveal">
+        <h3>直接下载</h3>
+        <p>发布包约 208 KB，包含可执行文件、图标、安装 / 卸载脚本与桌面入口。</p>
+        <a class="btn primary small" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">前往 GitHub Releases</a>
+      </div>
+      <div class="install-card glass reveal">
+        <h3>卸载</h3>
+        <p>只删除程序、图标、桌面入口与自启项，不删除下载文件、配置与任务状态。</p>
+        <code>./uninstall.sh</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- 更新日志 -->
+  <section id="changelog" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">Changelog</div>
+      <h2>更新日志</h2>
+      <p>完整记录见 GitHub 提交历史与 Releases。</p>
+    </div>
+    <div class="log glass reveal">
+      <div class="log-head">
+        <span class="ver">v1.0.0</span><span class="latest">最新</span><span class="date">2026-12-24</span>
+      </div>
+      <ul>
+        <li>全新 N + 箭头托盘图标：下载中箭头跳动，完成闪现绿色 3 秒，暂停 / 错误状态分色；托盘右键菜单顶部显示应用图标与名称</li>
+        <li>新增深色主题：主题色令牌化，支持跟随系统（桌面门户 D-Bus 实时切换）/ 浅色 / 深色三选，默认跟随系统</li>
+        <li>下载完成后 MD5 / SHA-256 校验（默认开启）：支持手填期望值、自动读取服务器 Digest / Content-MD5，后台单遍计算，失败标记并通知，结果可查看复制</li>
+        <li>单实例保护：重复启动唤醒已有窗口并退出，避免端口冲突与重复托盘图标</li>
+        <li>系统通知：收到下载请求与下载完成弹出桌面通知；托盘驻留与下载动效</li>
+        <li>原生桌面界面：无边框窗口、自绘标题栏与四向缩放、真实列头、10 格分段进度条、状态栏</li>
+        <li>多选批量操作：Ctrl / Shift 多选、Ctrl+A 全选、Delete 删除，批量继续 / 暂停 / 删除</li>
+        <li>探测失败自动重试（最多 3 次，1 / 2 / 3 秒退避）与 30 秒传输超时</li>
+        <li>HLS（m3u8）下载与合并、断点续传、代理与限速、安装 / 卸载 / 打包脚本，GPL-3.0 开源</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 常见问题 -->
+  <section id="faq" class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">FAQ</div>
+      <h2>常见问题</h2>
+    </div>
+    <div class="faq">
+      <details class="glass reveal">
+        <summary>需要安装官方浏览器扩展吗？</summary>
+        <p>浏览器接管下载依赖官方 NeatDownloadManager 扩展（Chrome / Edge / Firefox 均可）。不装扩展也可以直接用 NeatDM 的新建下载、命令行或拖入链接下载。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>提示端口 10007 被占用怎么办？</summary>
+        <p>状态栏会显示「扩展服务未监听 · 端口 10007 被占用」。请检查是否已有另一个 NeatDM 实例在运行（单实例保护会阻止重复启动），或关闭占用 <code>127.0.0.1:10007</code> 的程序后重启 NeatDM。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>下载校验失败会怎样？</summary>
+        <p>任务会标记为错误并保留已下载文件，同时弹出「校验失败」系统通知。右键任务可重新校验现有文件、重新下载、打开文件或复制 MD5 / SHA-256。如果服务器在分段响应（206）中返回摘要，NeatDM 不会把它当作整文件校验值。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>关闭「下载完成后校验」开关后还会计算哈希吗？</summary>
+        <p>不会读取服务器摘要，也不会自动计算。但如果你在新建下载里手动填写了期望校验值，仍会按你的要求完成校验。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>任务和设置保存在哪里？</summary>
+        <p>任务状态保存在 <code>~/.local/share/NeatDM/neatdm-linux/tasks.json</code>，配置保存在 <code>~/.config/NeatDM/neatdm-linux/config.ini</code>，临时文件位于缓存目录下。卸载程序不会删除这些数据与已下载文件。</p>
+      </details>
+      <details class="glass reveal">
+        <summary>支持哪些 Linux 发行版？</summary>
+        <p>目前提供 Linux x86_64 发布包，在 Arch Linux 上验证。需要 Qt 5.15（Widgets / Network / DBus，含 Qt SVG 图片插件）与 OpenSSL libcrypto，主流发行版均可从源码构建。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 底部 CTA -->
+  <section class="final wrap">
+    <div class="reveal">
+      <h2>现在就试试 NeatDM</h2>
+      <p>免费、开源、无广告。一个安静好用的 Linux 下载器，接管浏览器的每一次下载。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/RabbitAn/neatdm-linux/releases/latest" target="_blank" rel="noopener">下载 Linux 版</a>
+        <a class="btn ghost" href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">在 GitHub 查看源码</a>
+      </div>
+      <div class="meta">v1.0.0 · GPL-3.0 · 第三方兼容实现，与 Neat Download Manager 官方无关</div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <div class="fl"><img src="assets/icon.svg" alt="" />NeatDM · Neat Download Manager for Linux</div>
+      <div class="foot-links">
+        <a href="https://github.com/RabbitAn/neatdm-linux" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/RabbitAn/neatdm-linux/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        <a href="https://github.com/RabbitAn/neatdm-linux/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/RabbitAn/neatdm-linux/issues" target="_blank" rel="noopener">反馈问题</a>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 滚动入场
+  var items = document.querySelectorAll('.reveal');
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // 速度演示：单连接 vs 8 连接分段
+  var trackMulti = document.getElementById('trackMulti');
+  var fillSingle = document.getElementById('fillSingle');
+  var timeSingle = document.getElementById('timeSingle');
+  var timeMulti = document.getElementById('timeMulti');
+  var raceBtn = document.getElementById('raceBtn');
+  var segs = [];
+  for (var i = 0; i < 8; i++) {
+    var s = document.createElement('div');
+    s.className = 'fill';
+    s.style.flex = '1';
+    trackMulti.appendChild(s);
+    segs.push(s);
+  }
+  var raf = 0, running = false;
+  var rates = [0.42, 0.55, 0.38, 0.6, 0.48, 0.33, 0.52, 0.45]; // 每秒完成的进度比例
+  var singleRate = 0.085;
+
+  function runRace() {
+    if (running) return;
+    running = true;
+    var start = performance.now();
+    var doneAt = { single: 0, multi: 0 };
+    var elapsed = 0;
+    var speed = reduce ? 4 : 4; // 4 倍速播放
+    fillSingle.style.width = '0%';
+    segs.forEach(function (s) { s.style.width = '0%'; });
+    timeSingle.textContent = '0.0 秒';
+    timeMulti.textContent = '0.0 秒';
+
+    function frame(now) {
+      elapsed = ((now - start) / 1000) * speed;
+      var sp = Math.min(1, elapsed * singleRate);
+      fillSingle.style.width = (sp * 100).toFixed(1) + '%';
+      if (sp >= 1 && !doneAt.single) doneAt.single = elapsed;
+      timeSingle.textContent = (doneAt.single || elapsed).toFixed(1) + ' 秒';
+
+      var all = true;
+      var maxT = 0;
+      for (var i = 0; i < segs.length; i++) {
+        var p = Math.min(1, elapsed * rates[i]);
+        segs[i].style.width = (p * 100).toFixed(1) + '%';
+        if (p >= 1) maxT = Math.max(maxT, 1 / rates[i]);
+        else all = false;
+      }
+      if (all && !doneAt.multi) doneAt.multi = maxT;
+      timeMulti.textContent = (doneAt.multi || elapsed).toFixed(1) + ' 秒';
+
+      if (doneAt.single && doneAt.multi) {
+        running = false;
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+
+  if (raceBtn) raceBtn.addEventListener('click', runRace);
+  var raceEl = document.querySelector('.race');
+  var raced = false;
+  if (reduce) {
+    fillSingle.style.width = '100%';
+    segs.forEach(function (s) { s.style.width = '100%'; });
+    timeSingle.textContent = '11.8 秒';
+    timeMulti.textContent = '3.0 秒';
+  } else if ('IntersectionObserver' in window && raceEl) {
+    var io2 = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting && !raced) { raced = true; setTimeout(runRace, 350); io2.disconnect(); }
+      });
+    }, { threshold: 0.35 });
+    io2.observe(raceEl);
+  } else {
+    runRace();
+  }
+})();
+</script>
+</body>
+</html>
