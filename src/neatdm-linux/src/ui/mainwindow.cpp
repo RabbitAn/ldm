@@ -773,7 +773,11 @@ MainWindow::MainWindow(DownloadManager* mgr, ExtensionServer* server, QWidget* p
     m_trayFlashTimer = new QTimer(this);
     m_trayFlashTimer->setSingleShot(true);
     m_trayFlashTimer->setInterval(3000);
-    connect(m_trayFlashTimer, &QTimer::timeout, this, &MainWindow::updateTrayIcon);
+    connect(m_trayFlashTimer, &QTimer::timeout, this, [this]() {
+        // 粗精度定时器可能提前触发：到期时直接清除截止时间，避免闪现状态卡住
+        m_trayFlashUntil = 0;
+        updateTrayIcon();
+    });
 
     setupTray();
     updateActions();
@@ -1004,7 +1008,11 @@ void MainWindow::updateTrayIcon()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const bool flash = m_trayFlashUntil > now;
     const TrayState state = trayStateFor(active > 0, flash, hasError, hasPaused);
-    m_tray->setToolTip(trayTooltip(active > 0, active));
+    const QString tip = trayTooltip(active > 0, active);
+    if (tip != m_trayTooltip) {
+        m_trayTooltip = tip;
+        m_tray->setToolTip(tip);
+    }
 
     if (state == TrayState::Active) {
         if (!m_trayTimer->isActive()) {

@@ -101,6 +101,7 @@ private:
     qint64 m_trayFlashUntil = 0;
     int m_trayFrame = 0;
     int m_trayIconKey = -1;
+    QString m_trayTooltip;
     bool m_quitting = false;
     // 无窗口管理器支持时的边缘缩放兜底状态
     bool m_resizing = false;
