@@ -1,6 +1,7 @@
 #include "hlsrunner.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
@@ -169,23 +170,22 @@ void HlsRunner::setupNam()
 void HlsRunner::applyHeaders(QNetworkRequest& req) const
 {
     bool hasAccept = false;
-    bool hasEncoding = false;
     for (const auto& h : m_cfg.headers) {
         const QString name = h.first;
         if (name.compare(QLatin1String("Content-Length"), Qt::CaseInsensitive) == 0)
             continue;
         if (name.compare(QLatin1String("Range"), Qt::CaseInsensitive) == 0)
             continue;
+        // QNetworkAccessManager 不会自动解压，浏览器扩展转发的压缩编码会使播放列表/分片损坏
+        if (name.compare(QLatin1String("Accept-Encoding"), Qt::CaseInsensitive) == 0)
+            continue;
         if (name.compare(QLatin1String("Accept"), Qt::CaseInsensitive) == 0)
             hasAccept = true;
-        if (name.compare(QLatin1String("Accept-Encoding"), Qt::CaseInsensitive) == 0)
-            hasEncoding = true;
         req.setRawHeader(name.toUtf8(), h.second.toUtf8());
     }
     if (!hasAccept)
         req.setRawHeader("Accept", "*/*");
-    if (!hasEncoding)
-        req.setRawHeader("Accept-Encoding", "identity");
+    req.setRawHeader("Accept-Encoding", "identity");
 }
 
 void HlsRunner::finishOnce(bool ok, const QString& err)
@@ -580,6 +580,7 @@ void HlsRunner::onPartFinished(int index, QNetworkReply* reply)
     const QString reason = reply->attribute(QNetworkRequest::HttpReasonPhraseAttribute).toString();
     const QNetworkReply::NetworkError netErr = reply->error();
     const QString netErrStr = reply->errorString();
+    const QByteArray contentRange = reply->rawHeader("Content-Range");
     reply->disconnect(this);
     reply->deleteLater();
 
@@ -610,11 +611,21 @@ void HlsRunner::onPartFinished(int index, QNetworkReply* reply)
         } else if (status < 200 || status >= 300) {
             err = QStringLiteral("HTTP %1 %2").arg(status).arg(reason).trimmed();
         } else if (m_parts.at(index).rangeStart >= 0 && m_parts.at(index).rangeEnd >= m_parts.at(index).rangeStart) {
-            const qint64 expected =
-                m_parts.at(index).rangeEnd - m_parts.at(index).rangeStart + 1;
-            if (ap.written != expected) {
-                err = QStringLiteral("分片长度不符（收到 %1 / %2 字节）")
-                          .arg(ap.written).arg(expected);
+            const HlsPart& part = m_parts.at(index);
+            const qint64 expected = part.rangeEnd - part.rangeStart + 1;
+            // 按 Range 请求的分片必须是 206，且 Content-Range 起始偏移与请求一致，否则数据属于错误区间
+            bool rangeOk = status == 206 && ap.written == expected;
+            if (rangeOk && !contentRange.isEmpty()) {
+                const int dash = contentRange.indexOf('-');
+                rangeOk = dash > 6 && contentRange.mid(6, dash - 6).trimmed() == QByteArray::number(part.rangeStart);
+            }
+            if (!rangeOk) {
+                if (ap.written != expected)
+                    err = QStringLiteral("分片长度不符（收到 %1 / %2 字节）")
+                              .arg(ap.written).arg(expected);
+                else
+                    err = QStringLiteral("分片 Range 响应无效（HTTP %1，Content-Range: %2）")
+                              .arg(status).arg(QString::fromLatin1(contentRange), QStringLiteral("无"));
             }
         }
     }
@@ -701,13 +712,19 @@ bool HlsRunner::fetchKey(const QString& keyUri, QByteArray& keyOut)
         if (m_abort.load() || m_finished)
             return false;
         if (attempt > 0) {
-            // 重试前短暂等待
-            QEventLoop wait;
-            QTimer timer;
-            timer.setSingleShot(true);
-            connect(&timer, &QTimer::timeout, &wait, &QEventLoop::quit);
-            timer.start(kRetryDelayMs);
-            wait.exec();
+            // 重试前短暂等待；每 100ms 检查一次中止标志，保证 abort() 能及时打断
+            QElapsedTimer waited;
+            waited.start();
+            while (waited.elapsed() < kRetryDelayMs) {
+                if (m_abort.load() || m_finished)
+                    return false;
+                QEventLoop wait;
+                QTimer timer;
+                timer.setSingleShot(true);
+                connect(&timer, &QTimer::timeout, &wait, &QEventLoop::quit);
+                timer.start(qMin<qint64>(100, kRetryDelayMs - waited.elapsed()));
+                wait.exec();
+            }
             if (m_abort.load() || m_finished)
                 return false;
         }
@@ -803,6 +820,12 @@ bool HlsRunner::decryptFile(QFile& in, QFile& out, const QByteArray& key, const 
     return ok;
 }
 
+void HlsRunner::discardDonePart(int index)
+{
+    QFile::remove(segPath(index) + QStringLiteral(".done"));
+    QFile::remove(segPath(index));
+}
+
 void HlsRunner::merge()
 {
     if (m_finished)
@@ -821,6 +844,11 @@ void HlsRunner::merge()
             if (m_abort.load() || m_finished) {
                 finishOnce(false, QStringLiteral("aborted"));
                 return;
+            }
+            // 密钥不可用（常见于令牌过期）：丢弃引用该密钥的分片，使重试时重新下载
+            for (int i = 0; i < m_parts.size(); ++i) {
+                if (m_parts.at(i).keyUri == part.keyUri)
+                    discardDonePart(i);
             }
             finishOnce(false, QStringLiteral("AES 解密失败"));
             return;
@@ -854,6 +882,8 @@ void HlsRunner::merge()
                 if (m_abort.load()) {
                     finishOnce(false, QStringLiteral("aborted"));
                 } else {
+                    // 分片内容与密钥不匹配：丢弃该分片，使重试时重新下载
+                    discardDonePart(i);
                     finishOnce(false, QStringLiteral("AES 解密失败"));
                 }
                 return;

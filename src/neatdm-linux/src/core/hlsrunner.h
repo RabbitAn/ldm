@@ -84,6 +84,7 @@ private:
     void failAll(const QString& err);
     bool fetchKey(const QString& keyUri, QByteArray& keyOut);
     bool decryptFile(QFile& in, QFile& out, const QByteArray& key, const QByteArray& iv);
+    void discardDonePart(int index);
     void merge();
     void finishOnce(bool ok, const QString& err);
     void abortInternal();

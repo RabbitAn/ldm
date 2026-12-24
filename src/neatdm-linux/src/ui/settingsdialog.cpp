@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -158,6 +159,11 @@ void SettingsDialog::apply()
     st.edgePanel = m_edge->isChecked();
     st.minimizeToTray = m_tray->isChecked();
     st.autoStart = m_autoStart->isChecked();
-    setAutostartEnabled(st.autoStart, QCoreApplication::applicationFilePath());
+    if (!setAutostartEnabled(st.autoStart, QCoreApplication::applicationFilePath())) {
+        // 自启动文件写入失败：回退到实际状态，避免设置与真实状态不一致
+        st.autoStart = isAutostartEnabled();
+        QMessageBox::warning(this, QStringLiteral("设置"),
+                             QStringLiteral("无法更新开机自启动设置，请检查自启动目录的写入权限。"));
+    }
     st.save();
 }
