@@ -99,10 +99,17 @@ static PathSet makePathSet(const QString& root)
 
 int main(int argc, char** argv)
 {
-    // 防止未设置 XDG_CONFIG_HOME 时写入真实用户的自启目录
-    QTemporaryDir fallbackConfigHome;
-    if (qEnvironmentVariableIsEmpty("XDG_CONFIG_HOME"))
-        qputenv("XDG_CONFIG_HOME", fallbackConfigHome.path().toUtf8());
+    // 无条件把 XDG 配置/数据/缓存目录指向临时目录，避免测试触碰真实用户目录或自启入口
+    QTemporaryDir xdgRoot;
+    const QString xdgConfigHome = xdgRoot.path() + QStringLiteral("/config");
+    const QString xdgDataHome = xdgRoot.path() + QStringLiteral("/data");
+    const QString xdgCacheHome = xdgRoot.path() + QStringLiteral("/cache");
+    QDir().mkpath(xdgConfigHome);
+    QDir().mkpath(xdgDataHome);
+    QDir().mkpath(xdgCacheHome);
+    qputenv("XDG_CONFIG_HOME", xdgConfigHome.toUtf8());
+    qputenv("XDG_DATA_HOME", xdgDataHome.toUtf8());
+    qputenv("XDG_CACHE_HOME", xdgCacheHome.toUtf8());
 
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
@@ -441,6 +448,79 @@ int main(int argc, char** argv)
         check("8 不重复启用自启", !r.autostartMigrated);
         check("8 不创建新自启",
               !QFileInfo::exists(autostartFilePath()) && !isAutostartEnabled());
+    }
+
+    // 场景 9：migrateIfNeeded() 按平台真实路径（NeatDM/neatdm-linux -> Loofah/loofah）迁移
+    {
+        setAutostartEnabled(false, exePath);
+        const QString oldConfig = xdgConfigHome + QStringLiteral("/NeatDM/neatdm-linux/config.ini");
+        const QString oldTasks = xdgDataHome + QStringLiteral("/NeatDM/neatdm-linux/tasks.json");
+        const QString oldTemp = xdgCacheHome + QStringLiteral("/NeatDM/neatdm-linux/temp");
+        const QString oldAuto = xdgConfigHome + QStringLiteral("/autostart/neatdm-linux.desktop");
+        const QString newConfig = xdgConfigHome + QStringLiteral("/Loofah/loofah/config.ini");
+        const QString newTasks = xdgDataHome + QStringLiteral("/Loofah/loofah/tasks.json");
+        const QString newTemp = xdgCacheHome + QStringLiteral("/Loofah/loofah/temp");
+
+        // 清理可能存在的目标，保证测试从干净状态开始
+        QFile::remove(newConfig);
+        QFile::remove(newTasks);
+        QDir(newTemp).removeRecursively();
+
+        writeConfig(oldConfig, oldTemp, true);
+        QJsonArray tasks;
+        QJsonObject a;
+        a[QStringLiteral("id")] = QStringLiteral("a");
+        a[QStringLiteral("tempPath")] = oldTemp + QStringLiteral("/a.part");
+        a[QStringLiteral("status")] = QStringLiteral("Downloading");
+        tasks.append(a);
+        writeTasks(oldTasks, tasks);
+        writeTextFile(oldTemp + QStringLiteral("/a.part"), "AAA");
+        writeTextFile(oldTemp + QStringLiteral("/a.parts/seg0"), "SEG");
+        writeTextFile(oldAuto,
+                      "[Desktop Entry]\nType=Application\nExec=/old/neatdm-linux --minimized\n");
+
+        Migration::Result r = Migration::migrateIfNeeded();
+        check("9 配置迁移", r.configMigrated);
+        check("9 任务迁移", r.tasksMigrated);
+        check("9 临时文件复制", r.tempCopied);
+        check("9 自启迁移", r.autostartMigrated);
+        check("9 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("9 org/app 恢复",
+              QCoreApplication::organizationName() == QStringLiteral("Loofah")
+                  && QCoreApplication::applicationName() == QStringLiteral("loofah"));
+        check("9 新配置 TempDirectory 改写",
+              configValue(newConfig, QStringLiteral("TempDirectory")) == newTemp,
+              configValue(newConfig, QStringLiteral("TempDirectory")));
+        const QJsonArray nt = readTasks(newTasks);
+        check("9 新任务数量", nt.size() == 1, QString::number(nt.size()));
+        if (nt.size() == 1) {
+            check("9 新任务 tempPath 改写",
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString()
+                      == newTemp + QStringLiteral("/a.part"),
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString());
+        }
+        check("9 临时文件已复制",
+              readAll(newTemp + QStringLiteral("/a.part")) == QByteArray("AAA")
+                  && readAll(newTemp + QStringLiteral("/a.parts/seg0")) == QByteArray("SEG"));
+        check("9 旧数据保留",
+              QFileInfo::exists(oldConfig) && QFileInfo::exists(oldTasks)
+                  && QFileInfo::exists(oldTemp + QStringLiteral("/a.part")));
+        check("9 旧自启已删除", !QFileInfo::exists(oldAuto));
+        check("9 新自启存在", QFileInfo::exists(autostartFilePath()), autostartFilePath());
+        const QString autoContent = QString::fromUtf8(readAll(autostartFilePath()));
+        check("9 新自启含当前程序路径与 --minimized",
+              autoContent.contains(QCoreApplication::applicationFilePath())
+                  && autoContent.contains(QStringLiteral("--minimized")),
+              autoContent);
+
+        Migration::Result r2 = Migration::migrateIfNeeded();
+        check("9 第二次全部不重复",
+              !r2.configMigrated && !r2.tasksMigrated && !r2.tempCopied && !r2.autostartMigrated);
+        check("9 第二次无警告", r2.warnings.isEmpty(), r2.warnings.join(QStringLiteral("; ")));
+        check("9 org/app 第二次恢复",
+              QCoreApplication::organizationName() == QStringLiteral("Loofah")
+                  && QCoreApplication::applicationName() == QStringLiteral("loofah"));
+        setAutostartEnabled(false, exePath);
     }
 
     printf("结果: %s\n", fails ? "FAIL" : "PASS");
