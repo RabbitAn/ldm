@@ -1,4 +1,4 @@
-QT += core gui widgets network dbus
+QT += core gui widgets network dbus concurrent
 CONFIG += c++17
 TARGET = neatdm-linux
 TEMPLATE = app

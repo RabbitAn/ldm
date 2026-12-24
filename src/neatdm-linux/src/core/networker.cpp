@@ -49,7 +49,8 @@ void NetWorker::start()
     if (!url.isValid() || url.scheme().isEmpty()) {
         const QString err = QStringLiteral("无效的 URL");
         if (m_cfg.mode == WorkerConfig::Probe)
-            emit probeDone(false, -1, false, QString(), QString(), QString(), err);
+            emit probeDone(false, -1, false, QString(), QString(), QString(), err,
+                           QByteArray(), QByteArray(), QByteArray());
         else
             emit done(false, false, err);
         return;
@@ -144,21 +145,27 @@ void NetWorker::handleProbeHeaders()
         if (size < 0)
             size = m_reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
         const bool resumable = size > 0;
-        emit probeDone(true, size, resumable, ct, cd, finalUrl, QString());
+        // 206 响应不提供摘要
+        emit probeDone(true, size, resumable, ct, cd, finalUrl, QString(),
+                       QByteArray(), QByteArray(), QByteArray());
     } else if (status == 200) {
         qint64 size = m_reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
         if (size < 0)
             size = -1;
-        // 服务器忽略 Range，回退为单连接下载
-        emit probeDone(true, size, false, ct, cd, finalUrl, QString());
+        // 服务器忽略 Range，回退为单连接下载；200 响应可携带摘要头
+        emit probeDone(true, size, false, ct, cd, finalUrl, QString(),
+                       m_reply->rawHeader("Content-MD5"), m_reply->rawHeader("Digest"),
+                       m_reply->rawHeader("Repr-Digest"));
     } else if (status == 416) {
         // Range Not Satisfiable：可能是 0 字节文件，或不支持 Range
-        emit probeDone(true, 0, false, ct, cd, finalUrl, QString());
+        emit probeDone(true, 0, false, ct, cd, finalUrl, QString(),
+                       QByteArray(), QByteArray(), QByteArray());
     } else {
         const QString reason =
             m_reply->attribute(QNetworkRequest::HttpReasonPhraseAttribute).toString();
         emit probeDone(false, -1, false, ct, cd, finalUrl,
-                       QStringLiteral("HTTP %1 %2").arg(status).arg(reason));
+                       QStringLiteral("HTTP %1 %2").arg(status).arg(reason),
+                       QByteArray(), QByteArray(), QByteArray());
     }
     // 只需要响应头
     QTimer::singleShot(0, m_reply, &QNetworkReply::abort);
@@ -196,6 +203,11 @@ void NetWorker::onMetaDataChanged()
         emit done(false, false, QStringLiteral("意外的 HTTP 状态码 %1").arg(status));
         m_reply->abort();
         return;
+    }
+    // 仅 200 全量响应提供摘要头（RangeGet 返回 200 已在上方按错误处理）
+    if (status == 200) {
+        emit digestHeaders(m_reply->rawHeader("Content-MD5"), m_reply->rawHeader("Digest"),
+                           m_reply->rawHeader("Repr-Digest"));
     }
     // 实际响应头优先：探测阶段的 size 提示可能与真实响应长度不一致
     const qint64 cl = m_reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
@@ -261,7 +273,8 @@ void NetWorker::onFinished()
             else
                 err = QStringLiteral("未收到响应");
             m_probeEmitted = true;
-            emit probeDone(false, -1, false, QString(), QString(), QString(), err);
+            emit probeDone(false, -1, false, QString(), QString(), QString(), err,
+                           QByteArray(), QByteArray(), QByteArray());
         }
         cleanup();
         return;

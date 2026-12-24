@@ -8,6 +8,7 @@
 
 #include "downloadrequest.h"
 #include "downloadtask.h"
+#include "hashutils.h"
 #include "networker.h"
 #include "ratelimiter.h"
 
@@ -30,6 +31,9 @@ public:
     void resumeTask(const QString& id);
     void removeTask(const QString& id, bool deleteFile);
     void restartTask(const QString& id); // 出错后重试
+    void redownloadTask(const QString& id);
+    void startVerify(const QString& id); // 启动后台哈希计算
+    void onVerifyDone(const QString& id, const FileHashes& hashes); // 校验完成回调
 
     const QList<DownloadTask>& tasks() const { return m_tasks; }
     DownloadTask* findTask(const QString& id);
@@ -87,11 +91,16 @@ private:
                       int segIndex, bool isProbe, bool isSingle);
     void onProbeDone(const QString& id, NetWorker* w, bool ok, qint64 size, bool resumable,
                      const QString& ct, const QString& cd, const QString& finalUrl,
-                     const QString& err);
+                     const QString& err, const QByteArray& contentMd5, const QByteArray& digest,
+                     const QByteArray& reprDigest);
     void onWorkerProgress(const QString& id, int segIndex, bool single, qint64 bytes);
     void onWorkerDone(const QString& id, NetWorker* w, int segIndex, bool single,
                       bool ok, bool aborted, const QString& err);
     void completeTask(const QString& id);
+    void finishOrVerify(const QString& id); // 落盘完成：需要时进入校验，否则直接完成
+    void resetForRedownload(DownloadTask* t);
+    bool captureDigest(DownloadTask* t, const QByteArray& contentMd5, const QByteArray& digest,
+                       const QByteArray& reprDigest);
     void failTask(const QString& id, const QString& err);
     void cleanupRunnerIfIdle(const QString& id);
     void retryLater(const QString& id, int segIndex, bool single);

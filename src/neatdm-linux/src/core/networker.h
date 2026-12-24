@@ -50,9 +50,14 @@ public slots:
     void abort();
 
 signals:
-    // Probe 模式结果
+    // Probe 模式结果（contentMd5/digest/reprDigest 仅 200 响应携带原始摘要头）
     void probeDone(bool ok, qint64 size, bool resumable, const QString& contentType,
-                   const QString& contentDisposition, const QString& finalUrl, const QString& error);
+                   const QString& contentDisposition, const QString& finalUrl, const QString& error,
+                   const QByteArray& contentMd5, const QByteArray& digest,
+                   const QByteArray& reprDigest);
+    // 非探测 200 响应头中的摘要原始值（206/416 不发出）
+    void digestHeaders(const QByteArray& contentMd5, const QByteArray& digest,
+                       const QByteArray& reprDigest);
     // 每写入一段数据
     void progress(qint64 bytes);
     // 结束（RangeGet/FullGet/Post 模式）

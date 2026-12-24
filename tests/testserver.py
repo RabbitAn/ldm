@@ -2,8 +2,11 @@
 """NDM 测试用 HTTP 服务器。
 
 端点：
-  /file/<name>?size=N[&cd=1]   支持 Range（206），返回确定性内容，可选 Content-Disposition
-  /norange/<name>?size=N       忽略 Range，总是 200 全量
+  /file/<name>?size=N[&cd=1][&digest=sha256|md5|bad-sha256|bad-md5][&digest_206=...]
+                               支持 Range（206），返回确定性内容，可选 Content-Disposition；
+                               digest 仅在 200 响应附加摘要头，digest_206 额外附加到 206 响应（用于验证客户端忽略）
+  /norange/<name>?size=N[&digest=...]
+                               忽略 Range，总是 200 全量，digest 在 200 响应附加摘要头
   /chunked/<name>?size=N       分块传输（无 Content-Length）
   /redirect/<name>?size=N      302 -> /file/<name>?size=N
   /slow/<name>?size=N&rate=B   慢速（每 64KB sleep，模拟限速）
@@ -248,7 +251,21 @@ class Handler(BaseHTTPRequestHandler):
         seed = int(q.get("seed", ["0"])[0])
         return u, q, size, seed
 
-    def _send_content(self, size, seed, cd=None, allow_range=True, chunked=False, rate=0, head=False, data=None):
+    def _send_digest_header(self, data, mode):
+        # 按 digest 参数附加摘要响应头：sha256/md5 为正确摘要，bad-* 为错误摘要
+        if mode == "sha256":
+            self.send_header("Digest", "sha-256=" + base64.b64encode(hashlib.sha256(data).digest()).decode())
+        elif mode == "bad-sha256":
+            wrong = hashlib.sha256(data + b"bad").digest()
+            self.send_header("Digest", "sha-256=" + base64.b64encode(wrong).decode())
+        elif mode == "md5":
+            self.send_header("Content-MD5", base64.b64encode(hashlib.md5(data).digest()).decode())
+        elif mode == "bad-md5":
+            wrong = hashlib.md5(data + b"bad").digest()
+            self.send_header("Content-MD5", base64.b64encode(wrong).decode())
+
+    def _send_content(self, size, seed, cd=None, allow_range=True, chunked=False, rate=0, head=False,
+                      data=None, digest=None, digest_206=None):
         if data is None:
             data = make_content(size, seed)
         size = len(data)
@@ -276,6 +293,11 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         body = data[start:end + 1]
         self.send_response(206 if partial else 200)
+        # 摘要头仅附加到 200 全量响应；206 仅在显式指定 digest_206 时附加（测试忽略逻辑）
+        if not partial and digest:
+            self._send_digest_header(body, digest)
+        if partial and digest_206:
+            self._send_digest_header(body, digest_206)
         self.send_header("Content-Type", "application/octet-stream")
         if allow_range:
             self.send_header("Accept-Ranges", "bytes")
@@ -374,16 +396,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self._log("HEAD")
         u, q, size, seed = self._parse()
-        self._send_content(size, seed, cd=q.get("cd", [None])[0], head=True)
+        self._send_content(size, seed, cd=q.get("cd", [None])[0], head=True,
+                           digest=q.get("digest", [None])[0])
 
     def do_GET(self):
         u, q, size, seed = self._parse()
         self._log()
         p = u.path
+        digest = q.get("digest", [None])[0]
+        digest_206 = q.get("digest_206", [None])[0]
         if p.startswith("/file/") or p.startswith("/big/"):
-            self._send_content(size, seed, cd=q.get("cd", [None])[0])
+            self._send_content(size, seed, cd=q.get("cd", [None])[0],
+                               digest=digest, digest_206=digest_206)
         elif p.startswith("/norange/"):
-            self._send_content(size, seed, allow_range=False)
+            self._send_content(size, seed, allow_range=False,
+                               digest=digest, digest_206=digest_206)
         elif p.startswith("/chunked/"):
             self._send_content(size, seed, chunked=True)
         elif p.startswith("/redirect/"):
@@ -454,7 +481,8 @@ class Handler(BaseHTTPRequestHandler):
         u, q, size, seed = self._parse()
         if u.path.startswith("/file/"):
             # 下载响应：返回确定性内容
-            self._send_content(size, seed, cd=q.get("cd", [None])[0])
+            self._send_content(size, seed, cd=q.get("cd", [None])[0],
+                               digest=q.get("digest", [None])[0])
         else:
             resp = json.dumps({
                 "method": self.command,

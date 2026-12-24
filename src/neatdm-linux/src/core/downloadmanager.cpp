@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,7 +14,9 @@
 #include <QTimer>
 #include <QUuid>
 #include <QUrl>
+#include <QtConcurrent>
 
+#include "hashutils.h"
 #include "hlsrunner.h"
 #include "settings.h"
 #include "urlutils.h"
@@ -120,8 +123,21 @@ void DownloadManager::loadState()
         t.lastTickBytes = t.downloaded;
         m_tasks.append(t);
     }
+    // 恢复上次未完成的校验；非完成任务的陈旧 computing 状态清除
+    QList<QString> verifyIds;
+    for (DownloadTask& t : m_tasks) {
+        if (t.status == TaskStatus::Completed && t.hashState == QLatin1String("computing")) {
+            t.statusDetail = QStringLiteral("正在校验 MD5 / SHA-256…");
+            verifyIds.append(t.id);
+        } else if (t.status != TaskStatus::Completed
+                   && t.hashState == QLatin1String("computing")) {
+            t.hashState.clear();
+        }
+    }
     emit tasksChanged();
     schedule();
+    for (const QString& id : verifyIds)
+        startVerify(id);
 }
 
 void DownloadManager::saveState()
@@ -157,6 +173,13 @@ QString DownloadManager::addRequest(const DownloadRequest& req)
     t.contentDisposition = req.contentDispositionHint;
     t.size = req.sizeHint > 0 ? req.sizeHint : -1;
     t.addedTime = QDateTime::currentSecsSinceEpoch();
+
+    // 解析用户填写的期望校验值（32 位 MD5 / 64 位 SHA-256）
+    const ParsedHash expected = parseExpectedHash(req.expectedHash);
+    if (!expected.value.isEmpty()) {
+        t.expectedHash = expected.value;
+        t.hashAlgorithm = expected.algorithm;
+    }
 
     // 文件名：用户指定 > Content-Disposition > URL 路径；无扩展名时按 Content-Type 补
     QString fileName;
@@ -596,14 +619,26 @@ void DownloadManager::launchWorker(const QString& id, Runner* r, const WorkerCon
     if (isProbe) {
         connect(w, &NetWorker::probeDone, this,
                 [this, id, w](bool ok, qint64 size, bool resumable, const QString& ct,
-                              const QString& cd, const QString& finalUrl, const QString& err) {
-                    onProbeDone(id, w, ok, size, resumable, ct, cd, finalUrl, err);
+                              const QString& cd, const QString& finalUrl, const QString& err,
+                              const QByteArray& contentMd5, const QByteArray& digest,
+                              const QByteArray& reprDigest) {
+                    onProbeDone(id, w, ok, size, resumable, ct, cd, finalUrl, err,
+                                contentMd5, digest, reprDigest);
                 });
         connect(w, &NetWorker::probeDone, th, &QThread::quit);
     } else {
         connect(w, &NetWorker::progress, this,
                 [this, id, segIndex, isSingle](qint64 n) {
                     onWorkerProgress(id, segIndex, isSingle, n);
+                });
+        connect(w, &NetWorker::digestHeaders, this,
+                [this, id](const QByteArray& contentMd5, const QByteArray& digest,
+                           const QByteArray& reprDigest) {
+                    DownloadTask* t = findTask(id);
+                    if (captureDigest(t, contentMd5, digest, reprDigest)) {
+                        saveState();
+                        emit tasksChanged();
+                    }
                 });
         connect(w, &NetWorker::done, this,
                 [this, id, w, segIndex, isSingle](bool ok, bool aborted, const QString& err) {
@@ -618,7 +653,9 @@ void DownloadManager::launchWorker(const QString& id, Runner* r, const WorkerCon
 
 void DownloadManager::onProbeDone(const QString& id, NetWorker* w, bool ok, qint64 size,
                                   bool resumable, const QString& ct, const QString& cd,
-                                  const QString& finalUrl, const QString& err)
+                                  const QString& finalUrl, const QString& err,
+                                  const QByteArray& contentMd5, const QByteArray& digest,
+                                  const QByteArray& reprDigest)
 {
     Runner* r = m_runners.value(id);
     if (r) {
@@ -664,6 +701,10 @@ void DownloadManager::onProbeDone(const QString& id, NetWorker* w, bool ok, qint
     if (!cd.isEmpty())
         t->contentDisposition = cd;
 
+    // 探测 200 响应携带的摘要写入期望值（仅开启校验且无用户期望值时）
+    if (captureDigest(t, contentMd5, digest, reprDigest))
+        saveState();
+
     // 用探测结果修正文件名（用户指定的不改）
     if (!t->fileNameLocked) {
         const QString dir = QFileInfo(t->targetPath).absolutePath();
@@ -682,12 +723,10 @@ void DownloadManager::onProbeDone(const QString& id, NetWorker* w, bool ok, qint
             f.close();
         t->status = TaskStatus::Completed;
         t->downloaded = 0;
+        t->speed = 0;
+        t->errorText.clear();
         t->statusDetail = QStringLiteral("已完成");
-        saveState();
-        emit tasksChanged();
-        emit taskFinished(id, true);
-        cleanupRunnerIfIdle(id);
-        schedule();
+        finishOrVerify(id);
         return;
     }
 
@@ -893,11 +932,142 @@ void DownloadManager::completeTask(const QString& id)
     t->statusDetail = QStringLiteral("已完成");
     if (t->size >= 0)
         t->downloaded = t->size;
-    saveState();
-    emit tasksChanged();
-    emit taskFinished(id, true);
+    finishOrVerify(id);
+}
+
+void DownloadManager::finishOrVerify(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    // 关闭校验开关时，用户填写的期望值仍然需要校验
+    const Settings& st = Settings::instance();
+    if (!st.verifyHash && t->expectedHash.isEmpty()) {
+        t->hashState.clear();
+        t->statusDetail = QStringLiteral("已完成");
+        saveState();
+        emit tasksChanged();
+        emit taskFinished(id, true);
+        cleanupRunnerIfIdle(id);
+        schedule();
+        return;
+    }
+    // 校验在后台线程进行，不阻塞队列调度
     cleanupRunnerIfIdle(id);
     schedule();
+    startVerify(id);
+}
+
+void DownloadManager::startVerify(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->targetPath.isEmpty())
+        return;
+    t->hashState = QStringLiteral("computing");
+    t->statusDetail = QStringLiteral("正在校验 MD5 / SHA-256…");
+    saveState();
+    emit tasksChanged();
+
+    const QString path = t->targetPath;
+    auto* watcher = new QFutureWatcher<FileHashes>(this);
+    connect(watcher, &QFutureWatcher<FileHashes>::finished, this, [this, id, watcher]() {
+        const FileHashes hashes = watcher->result();
+        watcher->deleteLater();
+        onVerifyDone(id, hashes);
+    });
+    watcher->setFuture(QtConcurrent::run(computeFileHashes, path));
+}
+
+void DownloadManager::onVerifyDone(const QString& id, const FileHashes& hashes)
+{
+    DownloadTask* t = findTask(id);
+    if (!t || t->status != TaskStatus::Completed
+        || t->hashState != QLatin1String("computing"))
+        return;
+
+    if (!hashes.ok) {
+        t->status = TaskStatus::Error;
+        t->hashState = QStringLiteral("mismatch");
+        t->speed = 0;
+        t->errorText = QStringLiteral("校验失败：无法读取文件进行校验");
+        t->statusDetail = t->errorText;
+        saveState();
+        emit tasksChanged();
+        emit taskFinished(id, false);
+        schedule();
+        return;
+    }
+
+    t->md5 = hashes.md5;
+    t->sha256 = hashes.sha256;
+    if (!t->expectedHash.isEmpty()) {
+        const bool isMd5 = (t->hashAlgorithm == QLatin1String("MD5"));
+        const QString actual = isMd5 ? t->md5 : t->sha256;
+        const QString algo = isMd5 ? QStringLiteral("MD5") : QStringLiteral("SHA-256");
+        if (actual.compare(t->expectedHash, Qt::CaseInsensitive) == 0) {
+            t->hashState = QStringLiteral("verified");
+            t->statusDetail = QStringLiteral("已完成 · %1 校验通过").arg(algo);
+            saveState();
+            emit tasksChanged();
+            emit taskFinished(id, true);
+        } else {
+            t->hashState = QStringLiteral("mismatch");
+            t->status = TaskStatus::Error;
+            t->speed = 0;
+            t->errorText = QStringLiteral("校验失败：%1 不匹配（期望 %2，实际 %3）")
+                               .arg(algo, t->expectedHash, actual);
+            t->statusDetail = t->errorText;
+            saveState();
+            emit tasksChanged();
+            emit taskFinished(id, false);
+        }
+    } else {
+        t->hashState = QStringLiteral("computed");
+        t->statusDetail = QStringLiteral("已完成 · MD5 / SHA-256 已计算");
+        saveState();
+        emit tasksChanged();
+        emit taskFinished(id, true);
+    }
+    schedule();
+}
+
+void DownloadManager::resetForRedownload(DownloadTask* t)
+{
+    if (!t)
+        return;
+    t->md5.clear();
+    t->sha256.clear();
+    t->hashState.clear();
+    t->errorText.clear();
+    t->statusDetail.clear();
+    t->downloaded = 0;
+    t->lastTickBytes = 0;
+    t->speed = 0;
+    t->segments.clear();
+    t->probed = false;
+    if (t->type == QLatin1String("hls")) {
+        t->hlsParsed = false;
+        t->hlsParts.clear();
+        t->hlsPartsDone = 0;
+        t->hlsFmp4 = false;
+        if (!t->tempPath.isEmpty())
+            QDir(partsDirFor(*t)).removeRecursively();
+    }
+}
+
+bool DownloadManager::captureDigest(DownloadTask* t, const QByteArray& contentMd5,
+                                    const QByteArray& digest, const QByteArray& reprDigest)
+{
+    if (!t || !Settings::instance().verifyHash || !t->expectedHash.isEmpty())
+        return false;
+    ParsedHash h = parseDigestHeader(digest, reprDigest);
+    if (h.value.isEmpty())
+        h = parseContentMd5(contentMd5);
+    if (h.value.isEmpty())
+        return false;
+    t->expectedHash = h.value;
+    t->hashAlgorithm = h.algorithm;
+    return true;
 }
 
 void DownloadManager::failTask(const QString& id, const QString& err)
@@ -976,6 +1146,26 @@ void DownloadManager::resumeTask(const QString& id)
         return;
     if (t->status != TaskStatus::Paused && t->status != TaskStatus::Error)
         return;
+    // 校验失败：文件仍在则重新校验，文件缺失则完整重新下载
+    if (t->status == TaskStatus::Error && t->hashState == QLatin1String("mismatch")) {
+        if (!t->targetPath.isEmpty() && QFileInfo::exists(t->targetPath)) {
+            t->errorText.clear();
+            t->speed = 0;
+            t->status = TaskStatus::Completed;
+            t->hashState = QLatin1String("computing");
+            t->statusDetail = QStringLiteral("正在校验 MD5 / SHA-256…");
+            saveState();
+            emit tasksChanged();
+            startVerify(id);
+            return;
+        }
+        resetForRedownload(t);
+        t->status = TaskStatus::Queued;
+        saveState();
+        emit tasksChanged();
+        schedule();
+        return;
+    }
     t->errorText.clear();
     t->statusDetail.clear();
     t->status = TaskStatus::Queued;
@@ -1004,6 +1194,21 @@ void DownloadManager::restartTask(const QString& id)
     }
 }
 
+void DownloadManager::redownloadTask(const QString& id)
+{
+    DownloadTask* t = findTask(id);
+    if (!t)
+        return;
+    // 仅已完成/校验失败/出错任务可重新下载，下载与探测中不可打断
+    if (t->status != TaskStatus::Completed && t->status != TaskStatus::Error)
+        return;
+    resetForRedownload(t);
+    t->status = TaskStatus::Queued;
+    saveState();
+    emit tasksChanged();
+    schedule();
+}
+
 void DownloadManager::removeTask(const QString& id, bool deleteFile)
 {
     const int idx = indexOf(id);
@@ -1026,7 +1231,9 @@ void DownloadManager::removeTask(const QString& id, bool deleteFile)
         QFile::remove(t.tempPath);
     if (t.type == QLatin1String("hls"))
         QDir(partsDirFor(t)).removeRecursively();
-    if (deleteFile && t.status == TaskStatus::Completed && !t.targetPath.isEmpty())
+    if (deleteFile
+        && (t.status == TaskStatus::Completed || t.hashState == QLatin1String("mismatch"))
+        && !t.targetPath.isEmpty())
         QFile::remove(t.targetPath);
     m_tasks.removeAt(idx);
     saveState();
@@ -1069,6 +1276,8 @@ bool DownloadManager::hasPendingWork() const
     for (const DownloadTask& t : m_tasks) {
         if (t.status == TaskStatus::Queued || t.status == TaskStatus::Probing
             || t.status == TaskStatus::Downloading)
+            return true;
+        if (t.status == TaskStatus::Completed && t.hashState == QLatin1String("computing"))
             return true;
     }
     return false;
