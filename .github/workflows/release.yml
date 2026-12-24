@@ -266,7 +266,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
         run: |
-          git fetch --tags
+          # actions/checkout 在 tag 触发时会把本地 tag 改写为轻量 tag，需强制刷新回远端注解 tag
+          git fetch --tags --force
           test "$(git rev-list -n1 "$TAG")" = "$(git rev-parse HEAD)" || { echo "tag 不指向当前提交"; exit 1; }
           ls -la dist
           gh release view "$TAG" || gh release create "$TAG" --title "Loofah $TAG" --notes "Loofah $TAG"
