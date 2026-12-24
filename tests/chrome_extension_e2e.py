@@ -6,21 +6,18 @@
 （哈希、元数据、Cookie/Referer 透传）-> 页面 fetch m3u8 触发媒体面板并点击
 下载 HLS -> 终止桌面端后验证浏览器原生下载回退 -> 打开弹窗验证未连接文案。
 """
-import base64
 import hashlib
 import json
 import os
 import shutil
-import socket
-import struct
 import subprocess
 import sys
 import time
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import testserver  # noqa: E402
+from chrome_e2e import CDP, http_json, port_http_ok, socket_port_open, wait_for  # noqa: E402
 
 APP = os.path.join(HERE, "..", "src", "neatdm-linux", "build", "neatdm-linux")
 EXT = os.path.join(HERE, "..", "extension", "chrome")
@@ -36,113 +33,6 @@ TASKS = os.path.join(BASE, "data", "NeatDM", "neatdm-linux", "tasks.json")
 
 DISCONNECTED_TEXTS = ["NeatDM not running", "未连接 NeatDM 桌面程序"]
 CONNECTED_TEXTS = ["Connected to NeatDM", "已连接 NeatDM"]
-
-
-class CDP:
-    def __init__(self, url):
-        assert url.startswith("ws://")
-        rest = url[5:]
-        hostport, _, path = rest.partition("/")
-        host, _, port = hostport.partition(":")
-        self.s = socket.create_connection((host, int(port)), timeout=15)
-        key = base64.b64encode(os.urandom(16)).decode()
-        req = (
-            f"GET /{path} HTTP/1.1\r\nHost: {hostport}\r\nUpgrade: websocket\r\n"
-            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
-        )
-        self.s.sendall(req.encode())
-        self.buf = b""
-        while b"\r\n\r\n" not in self.buf:
-            self.buf += self.s.recv(4096)
-        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
-        assert b"101" in head.split(b"\r\n")[0], head
-        self.next_id = 0
-
-    def _send(self, text):
-        payload = text.encode()
-        mask = os.urandom(4)
-        n = len(payload)
-        hdr = bytearray([0x81])
-        if n < 126:
-            hdr.append(0x80 | n)
-        elif n < 65536:
-            hdr.append(0x80 | 126)
-            hdr += struct.pack(">H", n)
-        else:
-            hdr.append(0x80 | 127)
-            hdr += struct.pack(">Q", n)
-        hdr += mask
-        self.s.sendall(bytes(hdr) + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
-
-    def _need(self, n):
-        while len(self.buf) < n:
-            d = self.s.recv(65536)
-            if not d:
-                raise RuntimeError("CDP 连接关闭")
-            self.buf += d
-
-    def _recv(self, timeout=15):
-        self.s.settimeout(timeout)
-        self._need(2)
-        b0, b1 = self.buf[0], self.buf[1]
-        ln = b1 & 0x7F
-        pos = 2
-        if ln == 126:
-            self._need(4)
-            ln = struct.unpack(">H", self.buf[2:4])[0]
-            pos = 4
-        elif ln == 127:
-            self._need(10)
-            ln = struct.unpack(">Q", self.buf[2:10])[0]
-            pos = 10
-        self._need(pos + ln)
-        payload = self.buf[pos:pos + ln]
-        self.buf = self.buf[pos + ln:]
-        return json.loads(payload.decode())
-
-    def call(self, method, params=None):
-        self.next_id += 1
-        mid = self.next_id
-        self._send(json.dumps({"id": mid, "method": method, "params": params or {}}))
-        deadline = time.time() + 15
-        while time.time() < deadline:
-            msg = self._recv(15)
-            if msg.get("id") == mid:
-                if "error" in msg:
-                    raise RuntimeError(f"{method} 失败: {msg['error']}")
-                return msg.get("result", {})
-        raise TimeoutError(method)
-
-
-def http_json(url):
-    with urllib.request.urlopen(url, timeout=5) as r:
-        return json.loads(r.read().decode())
-
-
-def wait_for(cond, timeout=20, interval=0.2):
-    t0 = time.time()
-    while time.time() - t0 < timeout:
-        v = cond()
-        if v:
-            return v
-        time.sleep(interval)
-    return None
-
-
-def socket_port_open(host, port):
-    try:
-        socket.create_connection((host, port), timeout=0.3).close()
-        return True
-    except OSError:
-        return False
-
-
-def port_http_ok(url):
-    try:
-        with urllib.request.urlopen(url, timeout=0.5) as r:
-            return r.status == 200
-    except Exception:
-        return False
 
 
 def eval_js(cdp, expr, await_promise=False):
