@@ -63,6 +63,7 @@
     word-break: break-all;
   }
   ::selection { background: #b49cff; color: var(--bg); }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
 
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
   .lead { color: var(--soft); max-width: 58ch; margin-top: 18px; font-size: 1.05rem; }
@@ -340,13 +341,72 @@
   footer .links a { text-decoration: none; }
   footer .links a:hover { color: var(--ink); }
 
-  /* 入场动画 */
-  @keyframes rise { from { transform: translateY(14px); } to { transform: none; } }
-  .reveal.in { animation: rise .55s ease both; }
+  /* 动效：渐进式入场、滚动进度与交互反馈 */
+  .nav { transition: background .3s ease, border-color .3s ease; }
+  .nav.scrolled { background: rgba(10, 9, 8, .78); border-color: rgba(239, 233, 221, .18); }
+  .nav a.l { transition: color .15s, background .2s; }
+  .nav a.l.active { color: var(--ink); background: rgba(239, 233, 221, .08); }
+  .nav-progress {
+    position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1px;
+    background: var(--holo); transform: scaleX(0); transform-origin: 0 50%;
+    pointer-events: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    .nav-progress { animation: scroll-progress linear both; animation-timeline: scroll(root block); }
+  }
+  @keyframes scroll-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  .kicker, .hero h1, .hero p, .hero .cta { animation: hero-rise .7s cubic-bezier(.16, 1, .3, 1) both; }
+  .hero h1 { animation-delay: .06s; }
+  .hero p { animation-delay: .14s; }
+  .hero .cta { animation-delay: .22s; }
+  @keyframes hero-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+  @keyframes rise { from { transform: translateY(16px); } to { transform: none; } }
+  @keyframes wipe { from { clip-path: inset(0 0 100% 0); transform: translateY(8px); } to { clip-path: inset(0); transform: none; } }
+  .reveal.in { animation: rise .65s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+  .card.reveal.in, .install-card.reveal.in { animation-name: wipe; }
+
+  .textlink { position: relative; display: inline-block; }
+  .textlink::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 1px;
+    background: var(--ink); transform: scaleX(0); transform-origin: 0 50%;
+    transition: transform .3s cubic-bezier(.16, 1, .3, 1);
+  }
+  .textlink:hover::after, .textlink:focus-visible::after { transform: scaleX(1); }
+
+  .showcase.in .segs i, .card.in .mini-segs i {
+    animation: seg-fill .45s cubic-bezier(.16, 1, .3, 1) both;
+    transform-origin: 0 50%;
+  }
+  .showcase.in .segs i:nth-child(2), .card.in .mini-segs i:nth-child(2) { animation-delay: .04s; }
+  .showcase.in .segs i:nth-child(3), .card.in .mini-segs i:nth-child(3) { animation-delay: .08s; }
+  .showcase.in .segs i:nth-child(4), .card.in .mini-segs i:nth-child(4) { animation-delay: .12s; }
+  .showcase.in .segs i:nth-child(5), .card.in .mini-segs i:nth-child(5) { animation-delay: .16s; }
+  .showcase.in .segs i:nth-child(6), .card.in .mini-segs i:nth-child(6) { animation-delay: .20s; }
+  .showcase.in .segs i:nth-child(7), .card.in .mini-segs i:nth-child(7) { animation-delay: .24s; }
+  .showcase.in .segs i:nth-child(8), .card.in .mini-segs i:nth-child(8) { animation-delay: .28s; }
+  .showcase.in .segs i:nth-child(9), .card.in .mini-segs i:nth-child(9) { animation-delay: .32s; }
+  .showcase.in .segs i:nth-child(10), .card.in .mini-segs i:nth-child(10) { animation-delay: .36s; }
+  @keyframes seg-fill { from { opacity: .35; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
+
+  details[open] p { animation: unfold .28s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+  @media (hover: hover) and (pointer: fine) {
+    .card .ic { transition: border-color .25s ease, transform .35s cubic-bezier(.16, 1, .3, 1); }
+    .card:hover .ic { border-color: var(--line-2); transform: translateY(-2px); }
+    .install-card { transition: border-color .25s ease, background .25s ease, transform .35s cubic-bezier(.16, 1, .3, 1); }
+    .install-card:hover { border-color: var(--line-2); background: rgba(239, 233, 221, .03); transform: translateY(-2px); }
+    .step .n { transition: transform .35s cubic-bezier(.16, 1, .3, 1); }
+    .step:hover .n { transform: translateX(3px); }
+  }
 
   @media (max-width: 900px) {
     .sec { padding-top: 100px; }
-    .sec > .wrap > .in, .final > .wrap > .in { grid-template-columns: 1fr; }
+    .sec > .wrap > .in, .final > .wrap > .in { grid-template-columns: minmax(0, 1fr); }
+    .sec > .wrap > .in > * { min-width: 0; }
+    .showcase, .stage, .app { min-width: 0; }
     .sh { position: static; display: flex; gap: 14px; align-items: baseline; margin-bottom: 22px; }
     .sh .no { margin: 0; }
     .hero { height: auto; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 84px; }
@@ -402,6 +462,7 @@
     <a class="l gh" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
     <a class="l lang" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
   </div>
+  <span class="nav-progress" aria-hidden="true"></span>
 </nav>
 
 <main id="top">
@@ -428,8 +489,8 @@
   <section id="speed" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">01</span>Speed</div>
     <div>
-      <h2>Most servers,<br><em>only give you one connection.</em></h2>
-      <p class="lead">LDM first checks the file size and whether range requests are supported, then splits the file into segments and downloads them in parallel. After a pause, crash or restart, every segment resumes from its own offset.</p>
+      <h2 class="reveal">Most servers,<br><em>only give you one connection.</em></h2>
+      <p class="lead reveal">LDM first checks the file size and whether range requests are supported, then splits the file into segments and downloads them in parallel. After a pause, crash or restart, every segment resumes from its own offset.</p>
       <div class="metrics">
         <div class="metric"><b>32<small>connections</small></b><span>Max connections per task</span></div>
         <div class="metric"><b>HLS<small> / fMP4</small></b><span>m3u8 segment download and merge</span></div>
@@ -477,8 +538,8 @@
   <section id="features" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">02</span>Features</div>
     <div>
-      <h2>A downloader,<br><em>nothing missing.</em></h2>
-      <p class="lead">Beyond speed, the details are finished too: verification, themes, notifications and native desktop behavior.</p>
+      <h2 class="reveal">A downloader,<br><em>nothing missing.</em></h2>
+      <p class="lead reveal">Beyond speed, the details are finished too: verification, themes, notifications and native desktop behavior.</p>
 
       <div class="showcase reveal" aria-label="LDM interface preview">
         <div class="stage">
@@ -621,8 +682,8 @@
   <section id="extension" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">03</span>Browser</div>
     <div>
-      <h2>Take over browser downloads,<br><em>listen on localhost only.</em></h2>
-      <p class="lead">Use the bundled LDM Chrome extension or the official NeatDownloadManager extension; LDM accepts download requests on the loopback address.</p>
+      <h2 class="reveal">Take over browser downloads,<br><em>listen on localhost only.</em></h2>
+      <p class="lead reveal">Use the bundled LDM Chrome extension or the official NeatDownloadManager extension; LDM accepts download requests on the loopback address.</p>
       <div class="ext-grid">
         <div class="steps">
           <div class="step reveal">
@@ -663,8 +724,8 @@
   <section id="install" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">04</span>Install</div>
     <div>
-      <h2>Pick a platform.<br><em>Then start downloading.</em></h2>
-      <p class="lead">Release artifacts for Windows, macOS, Linux and the Chrome extension are on GitHub Releases, with .sha256 checksum files.</p>
+      <h2 class="reveal">Pick a platform.<br><em>Then start downloading.</em></h2>
+      <p class="lead reveal">Release artifacts for Windows, macOS, Linux and the Chrome extension are on GitHub Releases, with .sha256 checksum files.</p>
       <div class="install-grid">
         <div class="install-card reveal">
           <h3>Linux</h3>
@@ -702,8 +763,8 @@
   <section id="changelog" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">05</span>Changelog</div>
     <div>
-      <h2>Always shipping,<br><em>rarely making noise.</em></h2>
-      <p class="lead">Full history is in the GitHub commit log and Releases.</p>
+      <h2 class="reveal">Always shipping,<br><em>rarely making noise.</em></h2>
+      <p class="lead reveal">Full history is in the GitHub commit log and Releases.</p>
       <div style="margin-top:42px;">
         <div class="log reveal">
           <div class="log-head">
@@ -765,7 +826,7 @@
   <section id="faq" class="sec"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">06</span>FAQ</div>
     <div>
-      <h2>What you might<br><em>want to know.</em></h2>
+      <h2 class="reveal">What you might<br><em>want to know.</em></h2>
       <div class="faq">
         <details class="reveal">
           <summary>Do I need to install a browser extension?</summary>
@@ -803,7 +864,7 @@
   <section class="final"><div class="wrap"><div class="in">
     <div class="sh"><span class="no holo">07</span>Get started</div>
     <div class="reveal">
-      <h2>Try LDM now.</h2>
+      <h2 class="reveal">Try LDM now.</h2>
       <p>Free, open source, no ads. A quiet, capable cross-platform downloader that takes over every browser download.</p>
       <div class="cta">
         <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download LDM 3.0.0</a>
@@ -815,9 +876,9 @@
 
   <footer>
     <div class="wrap">
-      <div class="mark" aria-hidden="true">ldm<span class="cur"></span></div>
-      <p class="q">Downloads should be quiet, reliable and out of the way.</p>
-      <div class="links">
+      <div class="mark reveal" aria-hidden="true">ldm<span class="cur"></span></div>
+      <p class="q reveal">Downloads should be quiet, reliable and out of the way.</p>
+      <div class="links reveal">
         <a href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/RabbitAn/ldm/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
         <a href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Releases</a>
@@ -943,8 +1004,17 @@
     }
   }
 
-  // 滚动入场
+  // 滚动入场：同组元素依次进场
   var items = document.querySelectorAll('.reveal');
+  items.forEach(function (el) {
+    var i = 0;
+    var prev = el.previousElementSibling;
+    while (prev) {
+      if (prev.classList && prev.classList.contains('reveal')) i++;
+      prev = prev.previousElementSibling;
+    }
+    el.style.setProperty('--i', Math.min(i, 5));
+  });
   if (!reduce && 'IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
@@ -954,6 +1024,33 @@
     items.forEach(function (el) { io.observe(el); });
   } else {
     items.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // 导航：滚动状态与当前章节高亮
+  var nav = document.querySelector('.nav');
+  if (nav) {
+    var updateNav = function () {
+      nav.classList.toggle('scrolled', window.scrollY > 40);
+    };
+    updateNav();
+    window.addEventListener('scroll', updateNav, { passive: true });
+  }
+  var navLinks = document.querySelectorAll('.nav .links a.l[href^="#"]');
+  if (navLinks.length && 'IntersectionObserver' in window) {
+    var linkFor = {};
+    navLinks.forEach(function (a) { linkFor[a.getAttribute('href').slice(1)] = a; });
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        navLinks.forEach(function (a) { a.classList.remove('active'); a.removeAttribute('aria-current'); });
+        var a = linkFor[e.target.id];
+        if (a) { a.classList.add('active'); a.setAttribute('aria-current', 'location'); }
+      });
+    }, { rootMargin: '-25% 0px -65% 0px', threshold: 0 });
+    Object.keys(linkFor).forEach(function (id) {
+      var sec = document.getElementById(id);
+      if (sec) spy.observe(sec);
+    });
   }
 
   // 速度演示：单连接 vs 8 连接分段
