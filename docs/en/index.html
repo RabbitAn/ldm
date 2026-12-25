@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LDM — Cross-platform open-source downloader (Windows / macOS / Linux)</title>
+<meta name="description" content="LDM is a cross-platform desktop downloader (Windows / macOS / Linux) compatible with the official NeatDownloadManager browser extension: multi-connection segmented downloads, HLS download and merge, resume, MD5/SHA-256 verification, light/dark themes and a Chrome extension." />
+<meta name="theme-color" content="#070606" />
+<meta property="og:title" content="LDM — Cross-platform open-source downloader" />
+<meta property="og:description" content="A cross-platform desktop downloader compatible with the official NeatDownloadManager browser extension, for Windows, macOS and Linux. Multi-connection segments, HLS, resume, hash verification — free, open source, no ads." />
+<meta property="og:image" content="https://rabbitan.github.io/ldm/assets/icon.svg" />
+<meta property="og:url" content="https://rabbitan.github.io/ldm/en/" />
+<link rel="canonical" href="https://rabbitan.github.io/ldm/en/" />
+<link rel="alternate" hreflang="zh-CN" href="https://rabbitan.github.io/ldm/" />
+<link rel="alternate" hreflang="en" href="https://rabbitan.github.io/ldm/en/" />
+<link rel="alternate" hreflang="x-default" href="https://rabbitan.github.io/ldm/" />
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
+<style>
+  :root {
+    --bg: #070606;
+    --ink: #efe9dd;
+    --soft: #cfc8ba;
+    --muted: #9a9284;
+    --faint: #6a6358;
+    --line: rgba(239, 233, 221, .1);
+    --line-2: rgba(239, 233, 221, .2);
+    --holo: linear-gradient(120deg, #7fe3f5 0%, #b49cff 50%, #ff9fd8 100%);
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --mono: "JetBrains Mono", "Noto Sans Mono CJK SC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 96px; overflow-x: clip; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  h1, h2, h3, p { margin: 0; }
+  h2 {
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: clamp(1.8rem, 3.6vw, 2.9rem);
+    line-height: 1.1;
+    letter-spacing: -.04em;
+  }
+  h1 em, h2 em { font-style: italic; font-weight: 400; color: var(--muted); letter-spacing: -.03em; }
+  .holo { background: var(--holo); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  code {
+    font-family: var(--mono);
+    font-size: .86em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(239, 233, 221, .07);
+    color: var(--soft);
+    word-break: break-all;
+  }
+  ::selection { background: #b49cff; color: var(--bg); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+  .lead { color: var(--soft); max-width: 58ch; margin-top: 18px; font-size: 1.05rem; }
+  .fine { font-family: var(--mono); font-size: 13px; color: var(--faint); line-height: 1.8; margin-top: 28px; }
+  .fine a { color: var(--muted); }
+
+  /* 顶部悬浮胶囊导航 */
+  .nav {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 2px;
+    padding: 6px 6px 6px 14px;
+    border: 1px solid rgba(239, 233, 221, .12); border-radius: 999px;
+    background: rgba(10, 9, 8, .55);
+    backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+    white-space: nowrap;
+  }
+  .nav .brand {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-weight: 800; font-size: 15px; letter-spacing: -.03em;
+    text-decoration: none; margin: 0 10px 0 4px;
+  }
+  .cur { display: inline-block; width: .6em; height: 1.1em; vertical-align: -.15em; background: var(--holo); animation: blink 1s steps(1) 5; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .nav a.l { font-size: 14px; color: var(--muted); text-decoration: none; padding: 7px 12px; border-radius: 999px; transition: color .15s; }
+  .nav a.l:hover { color: var(--ink); }
+  .nav a.gh { color: var(--ink); background: rgba(239, 233, 221, .08); }
+  .nav a.lang { color: var(--ink); border: 1px solid rgba(239, 233, 221, .18); }
+  .nav .links { display: contents; }
+  .nav .menu { display: none; position: relative; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: rgba(239, 233, 221, .08); cursor: pointer; }
+  .nav .menu span { position: absolute; left: 11px; width: 16px; height: 2px; border-radius: 1px; background: var(--ink); transition: transform .2s, opacity .2s; }
+  .nav .menu span:nth-child(1) { top: 13px; } .nav .menu span:nth-child(2) { top: 18px; } .nav .menu span:nth-child(3) { top: 23px; }
+  .nav:has(.links:popover-open) .menu span:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+  .nav:has(.links:popover-open) .menu span:nth-child(2) { opacity: 0; }
+  .nav:has(.links:popover-open) .menu span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+  @media (max-width: 820px) {
+    .nav { padding: 6px 16px 6px 6px; }
+    .nav .menu { display: block; }
+    .nav .links { display: none; }
+    .nav .links:popover-open {
+      display: flex; flex-direction: column; position: fixed; inset: 76px auto auto 50%;
+      transform: translateX(-50%); width: min(300px, calc(100vw - 24px)); margin: 0; padding: 8px;
+      color: var(--ink); border: 1px solid rgba(239, 233, 221, .12); border-radius: 20px;
+      background: rgba(14, 13, 12, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .nav .links:popover-open a.l { padding: 13px 16px; font-size: 16px; border-radius: 12px; }
+    .nav .links:popover-open a.gh { margin-top: 4px; }
+  }
+  @supports not selector(:popover-open) {
+    @media (max-width: 820px) {
+      .nav .menu { display: none; }
+      .nav .links { display: contents; }
+      .nav { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); border-radius: 22px; }
+    }
+  }
+
+  /* 首屏：满屏代码/下载日志背景 */
+  .hero { position: relative; height: min(100svh, 880px); min-height: 640px; overflow: hidden; }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(120% 90% at 0% 100%, rgba(7, 6, 6, .95) 0%, rgba(7, 6, 6, .62) 38%, rgba(7, 6, 6, 0) 68%),
+      linear-gradient(transparent 68%, var(--bg));
+  }
+  .hero .intro {
+    position: absolute; z-index: 2;
+    left: max(28px, calc((100vw - 1180px) / 2 + 28px));
+    bottom: clamp(56px, 11vh, 120px); right: 28px; max-width: 860px;
+  }
+  .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+  .kicker a { color: var(--muted); text-decoration: none; }
+  .kicker a:hover { color: var(--ink); }
+  .hero h1 {
+    font-family: var(--mono); font-weight: 800;
+    font-size: clamp(2.2rem, 4.6vw, 4rem);
+    line-height: 1.06; letter-spacing: -.05em; margin-top: 18px;
+  }
+  .hero h1 em { font-size: .86em; }
+  .hero p { color: var(--soft); max-width: 54ch; margin-top: 22px; font-size: 1.08rem; }
+  .cta { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-top: 30px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 15px; font-weight: 500; text-decoration: none;
+    padding: 13px 22px; border-radius: 999px; color: var(--ink); border: 1px solid transparent;
+    background-image: linear-gradient(rgba(14, 13, 12, .88), rgba(14, 13, 12, .88)), var(--holo);
+    background-origin: border-box; background-clip: padding-box, border-box;
+    transition: transform .15s, box-shadow .2s;
+  }
+  .pill:hover { transform: translateY(-1px); box-shadow: 0 0 28px rgba(180, 156, 255, .25); }
+  .pill.small { padding: 9px 16px; font-size: 13px; }
+  .textlink { font-size: 15px; color: var(--muted); text-decoration: none; }
+  .textlink:hover { color: var(--ink); }
+  #motion {
+    position: absolute; z-index: 3; right: 24px; bottom: 24px;
+    display: flex; align-items: center; gap: 9px;
+    font: 500 13px var(--sans); color: var(--ink);
+    padding: 9px 15px; border-radius: 999px;
+    border: 1px solid rgba(239, 233, 221, .14); background: rgba(10, 9, 8, .55);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
+  }
+  #motion i { font-style: normal; font-size: 10px; letter-spacing: -1px; }
+
+  /* 区块：左侧编号 + 右侧内容 */
+  .sec { padding-top: 130px; }
+  .sec > .wrap > .in {
+    display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 0 56px;
+    border-top: 1px solid var(--line); padding-top: 30px;
+  }
+  .sh {
+    position: sticky; top: 96px; align-self: start;
+    font-family: var(--mono); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted);
+  }
+  .sh .no { display: block; font-weight: 800; font-size: 14px; letter-spacing: .05em; margin-bottom: 4px; }
+
+  /* 指标条 */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 42px; }
+  .metric { padding: 20px 18px 18px 0; }
+  .metric + .metric { padding-left: 18px; border-left: 1px solid var(--line); }
+  .metric b { display: block; font-family: var(--mono); font-size: 2rem; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+  .metric b small { font-size: .55em; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+  .metric span { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
+
+  /* 速度演示 */
+  .race { margin-top: 42px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0 18px; }
+  .race-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) 90px; align-items: center; gap: 24px; padding: 20px 0; }
+  .race-row + .race-row { border-top: 1px solid var(--line); }
+  .race-label { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+  .race-label small { display: block; font-family: var(--sans); font-size: 12px; font-weight: 400; color: var(--faint); margin-top: 3px; }
+  .track { height: 18px; border-radius: 2px; background: rgba(239, 233, 221, .05); overflow: hidden; display: flex; gap: 2px; padding: 2px; }
+  .track .fill { height: 100%; border-radius: 1px; background: var(--holo); width: 0; transition: width .08s linear; }
+  .track.single .fill { background: #4d463d; }
+  .race-time { font-family: var(--mono); font-size: 14px; text-align: right; color: var(--muted); }
+  .race-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--faint); flex-wrap: wrap; }
+  .race-foot button {
+    background: transparent; border: 1px solid var(--line-2); color: var(--muted);
+    padding: 7px 14px; border-radius: 999px; cursor: pointer; font-size: 12px;
+  }
+  .race-foot button:hover { color: var(--ink); border-color: var(--ink); }
+  .race-note { font-family: var(--mono); font-size: 12.5px; color: var(--faint); margin-top: 16px; line-height: 1.8; }
+  .why-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 46px; }
+  .why .num { font-family: var(--mono); font-size: 12px; margin-bottom: 12px; }
+  .why h3 { font-family: var(--mono); font-size: 1rem; letter-spacing: -.02em; margin-bottom: 8px; }
+  .why p { font-size: 14px; color: var(--muted); }
+
+  /* 应用窗口模型（LDM 深色主题） */
+  .showcase { margin-top: 42px; }
+  .stage { position: relative; }
+  .app {
+    border-radius: 8px; overflow: hidden;
+    background: #171a20; color: #e8ebef;
+    border: 1px solid rgba(232, 235, 239, .16);
+    box-shadow: 0 34px 90px rgba(0, 0, 0, .55), 0 2px 0 rgba(255, 255, 255, .04) inset;
+    text-align: left; font-size: 12px;
+  }
+  .app * { box-sizing: border-box; }
+  .titlebar { height: 34px; display: flex; align-items: center; padding-left: 10px; background: #171a20; border-bottom: 1px solid rgba(232, 235, 239, .14); }
+  .titlebar img { width: 16px; height: 16px; }
+  .tb-title { font-weight: 600; font-size: 12px; margin-left: 6px; }
+  .tb-menu { display: flex; margin-left: 10px; }
+  .tb-menu span { padding: 2px 8px; border-radius: 2px; }
+  .tb-menu span.on { background: #3ec6a8; color: #0f1b2d; }
+  .tb-btns { margin-left: auto; display: flex; height: 34px; }
+  .tb-btns i { width: 44px; display: grid; place-items: center; font-style: normal; }
+  .toolbar { display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: #171a20; border-bottom: 1px solid rgba(232, 235, 239, .14); }
+  .tbtn { font-size: 12px; padding: 4px 11px; border-radius: 2px; border: 1px solid rgba(232, 235, 239, .22); background: #1f242c; color: #e8ebef; }
+  .tbtn.primary { background: #3ec6a8; border-color: #3ec6a8; color: #0f1b2d; font-weight: 600; }
+  .tbtn.off { color: #9aa3b0; background: #171a20; border-color: rgba(232, 235, 239, .1); }
+  .tsep { width: 1px; height: 18px; background: rgba(232, 235, 239, .16); margin: 0 4px; }
+  .theader, .trow { display: grid; grid-template-columns: 1.55fr .72fr 1.05fr .78fr .78fr 1.15fr; gap: 10px; align-items: center; padding: 0 12px; }
+  .theader { height: 26px; color: #9aa3b0; font-size: 11px; font-weight: 500; border-bottom: 1px solid rgba(232, 235, 239, .14); }
+  .theader span:nth-child(2), .theader span:nth-child(3), .theader span:nth-child(4) { text-align: right; }
+  .trow { height: 30px; border-bottom: 1px solid rgba(232, 235, 239, .1); background: #1f242c; }
+  .trow.sel { background: #243447; box-shadow: inset 2px 0 0 #3ec6a8; }
+  .trow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+  .tag { font-family: var(--mono); font-size: 10px; color: #9aa3b0; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .right { text-align: right; }
+  .segs { display: flex; gap: 2px; justify-content: flex-end; align-items: center; }
+  .segs i { width: 7px; height: 6px; border-radius: 1px; background: rgba(232, 235, 239, .14); }
+  .segs i.f { background: #3ec6a8; }
+  .segs i.done { background: #4cc08a; }
+  .segs i.err { background: #e07b6c; }
+  .pct { width: 36px; text-align: right; }
+  .speed { color: #4cc08a; }
+  .st { font-size: 11px; font-weight: 500; }
+  .st .sym { display: inline-block; width: 12px; color: #3ec6a8; }
+  .st.muted { color: #9aa3b0; }
+  .st.ok .sym { color: #4cc08a; }
+  .st.err { color: #e07b6c; }
+  .st.err .sym { color: #e07b6c; }
+  .desc { color: #9aa3b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar { display: flex; align-items: center; gap: 12px; height: 28px; padding: 0 12px; background: #171a20; border-top: 1px solid rgba(232, 235, 239, .14); color: #9aa3b0; font-size: 12px; }
+  .statusbar .sp { margin-left: auto; color: #e8ebef; font-family: var(--mono); }
+  .statusbar .dot { width: 6px; height: 6px; border-radius: 1px; background: #3ec6a8; }
+
+  /* 特性网格 */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 42px; }
+  .card { padding: 24px; border: 1px solid var(--line); border-radius: 2px; background: rgba(239, 233, 221, .015); transition: border-color .2s, background .2s; }
+  .card:hover { border-color: var(--line-2); background: rgba(239, 233, 221, .035); }
+  .card .ic { width: 34px; height: 34px; border: 1px solid var(--line-2); border-radius: 50%; display: grid; place-items: center; margin-bottom: 16px; }
+  .card .ic svg { width: 16px; height: 16px; stroke: var(--ink); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { font-family: var(--mono); margin-bottom: 9px; font-size: 1rem; font-weight: 700; letter-spacing: -.02em; }
+  .card p { font-size: 14px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .chips span { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--faint); }
+  .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-6 { grid-column: span 6; }
+  .wide { display: flex; gap: 32px; align-items: center; }
+  .wide > div:first-child { flex: 1; }
+  .mini-window { width: 280px; flex: none; border-radius: 4px; overflow: hidden; background: #171a20; color: #e8ebef; border: 1px solid rgba(232, 235, 239, .16); font-size: 11px; box-shadow: 0 14px 34px rgba(0, 0, 0, .35); }
+  .mini-window .mb { height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 8px; background: #171a20; border-bottom: 1px solid rgba(232, 235, 239, .14); font-weight: 600; }
+  .mini-window .mb img { width: 12px; height: 12px; }
+  .mini-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid rgba(232, 235, 239, .1); background: #1f242c; }
+  .mini-row:last-child { border-bottom: 0; }
+  .mini-row .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-row .pct { width: 34px; font-family: var(--mono); text-align: right; color: #9aa3b0; }
+  .mini-segs { display: flex; gap: 2px; }
+  .mini-segs i { width: 5px; height: 5px; border-radius: 1px; background: rgba(232, 235, 239, .14); }
+  .mini-segs i.f { background: #3ec6a8; }
+
+  /* 浏览器扩展 */
+  .ext-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: start; margin-top: 42px; }
+  .steps { display: grid; }
+  .step { display: flex; gap: 18px; padding: 20px 0; border-top: 1px solid var(--line); }
+  .step:last-child { border-bottom: 1px solid var(--line); }
+  .step .n { flex: none; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .step h3 { font-family: var(--mono); margin: 0 0 5px; font-size: .98rem; letter-spacing: -.02em; }
+  .step p { font-size: 14px; color: var(--muted); }
+  .ext-note { border: 1px solid var(--line); padding: 20px 22px; border-radius: 2px; font-size: 14px; color: var(--muted); }
+  .ext-note + .ext-note { margin-top: 14px; }
+  .ext-note b { color: var(--ink); font-weight: 600; }
+  .ext-note ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 7px; }
+  .pipe { display: flex; align-items: center; gap: 10px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 2px; flex-wrap: wrap; }
+  .pipe .node { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .pipe .node b { color: var(--ink); font-weight: 700; }
+  .pipe .arrow { color: var(--faint); font-family: var(--mono); }
+
+  /* 安装 */
+  .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 42px; }
+  .install-card { padding: 24px; border: 1px solid var(--line); border-radius: 2px; display: flex; flex-direction: column; gap: 12px; background: rgba(239, 233, 221, .015); }
+  .install-card h3 { font-family: var(--mono); font-size: 1rem; letter-spacing: -.02em; }
+  .install-card p { font-size: 14px; color: var(--muted); }
+  .install-card .pill { align-self: flex-start; margin-top: 6px; }
+  .install-card .chips { margin-top: auto; padding-top: 8px; }
+  .upgrade { margin-top: 16px; }
+
+  /* 更新日志 */
+  .log { padding: 22px 0; border-top: 1px solid var(--line); }
+  .log:last-child { border-bottom: 1px solid var(--line); }
+  .log-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .log-head .ver { font-family: var(--mono); font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
+  .log-head .latest { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink); }
+  .log-head .date { margin-left: auto; font-size: 12px; color: var(--faint); font-family: var(--mono); }
+  .log ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; color: var(--muted); }
+  .log li::marker { color: var(--faint); }
+  .log b { color: var(--soft); font-weight: 600; }
+
+  /* FAQ */
+  .faq { margin-top: 42px; border-top: 1px solid var(--line); }
+  details { border-bottom: 1px solid var(--line); }
+  details summary { cursor: pointer; list-style: none; padding: 18px 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "+"; font-family: var(--mono); color: var(--muted); font-weight: 700; width: 14px; }
+  details[open] summary::before { content: "−"; }
+  details p { margin: 0 0 18px 26px; color: var(--muted); font-size: 14px; }
+
+  /* 底部 */
+  .final { padding: 150px 0 0; }
+  .final > .wrap > .in { border-top: 1px solid var(--line); padding-top: 30px; display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 0 56px; }
+  .final p { color: var(--soft); margin-top: 18px; max-width: 52ch; font-size: 1.05rem; }
+  footer { padding: 150px 0 70px; }
+  footer .mark { font-family: var(--mono); font-weight: 800; font-size: clamp(2rem, 3.4vw, 2.8rem); letter-spacing: -.045em; line-height: 1; }
+  footer .mark .cur { margin-left: .04em; }
+  footer .q { margin: 22px 0 0; font-family: var(--mono); font-style: italic; font-size: clamp(1.1rem, 2.2vw, 1.6rem); color: var(--muted); }
+  footer .links { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 40px; font-size: 14px; color: var(--faint); }
+  footer .links a { text-decoration: none; }
+  footer .links a:hover { color: var(--ink); }
+
+  /* 入场动画 */
+  @keyframes rise { from { transform: translateY(14px); } to { transform: none; } }
+  .reveal.in { animation: rise .55s ease both; }
+
+  @media (max-width: 900px) {
+    .sec { padding-top: 100px; }
+    .sec > .wrap > .in, .final > .wrap > .in { grid-template-columns: 1fr; }
+    .sh { position: static; display: flex; gap: 14px; align-items: baseline; margin-bottom: 22px; }
+    .sh .no { margin: 0; }
+    .hero { height: auto; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 84px; }
+    .hero .intro { position: relative; left: auto; right: auto; bottom: auto; margin: 0 28px; padding-bottom: clamp(76px, 11vh, 120px); }
+    #motion { display: none; }
+    .hero::after { background: linear-gradient(180deg, rgba(7, 6, 6, .5) 0%, rgba(7, 6, 6, .86) 58%, var(--bg) 100%); }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .metric:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .metric:nth-child(4) { border-top: 1px solid var(--line); }
+    .why-grid { grid-template-columns: 1fr; gap: 24px; }
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .span-2, .span-3, .span-4, .span-6 { grid-column: span 2; }
+    .wide { flex-direction: column; align-items: flex-start; }
+    .ext-grid, .install-grid { grid-template-columns: 1fr; }
+    .theader, .trow { grid-template-columns: 1.4fr .7fr 1fr .8fr .8fr; }
+    .theader span:nth-child(6), .trow .desc { display: none; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 0 20px; }
+    .hero .intro { margin: 0 20px; }
+    .app { font-size: 11px; }
+    .theader, .trow { grid-template-columns: 1.4fr .7fr 1fr .8fr; gap: 6px; padding: 0 8px; }
+    .theader span:nth-child(5), .trow .st { display: none; }
+    .toolbar .hide-sm { display: none; }
+    .bento { grid-template-columns: 1fr; }
+    .span-2, .span-3, .span-4, .span-6 { grid-column: span 1; }
+    .race-row { grid-template-columns: 96px 1fr 66px; gap: 10px; }
+    .statusbar .sp { display: none; }
+    .statusbar .dot, .statusbar span:last-child { display: none; }
+    .statusbar span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-window { width: 100%; }
+    footer { padding-top: 110px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .reveal { opacity: 1 !important; transform: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Main navigation">
+  <button class="menu" type="button" popovertarget="navlinks" aria-label="Menu"><span></span><span></span><span></span></button>
+  <a class="brand" href="#top">ldm<span class="cur" aria-hidden="true"></span></a>
+  <div class="links" id="navlinks" popover>
+    <a class="l" href="#speed">Speed</a>
+    <a class="l" href="#features">Features</a>
+    <a class="l" href="#extension">Extension</a>
+    <a class="l" href="#install">Install</a>
+    <a class="l" href="#changelog">Changelog</a>
+    <a class="l" href="#faq">FAQ</a>
+    <a class="l gh" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
+    <a class="l lang" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
+  </div>
+</nav>
+
+<main id="top">
+  <!-- 首屏 -->
+  <header class="hero">
+    <canvas id="hero-canvas" aria-hidden="true"></canvas>
+    <div class="intro">
+      <div class="kicker">LDM <span class="holo">3.0.0</span> · <a href="#install">Windows / macOS / Linux →</a></div>
+      <h1>Downloads,<br><em>reduced to the least code.</em></h1>
+      <p>
+        A cross-platform desktop downloader compatible with the official NeatDownloadManager browser extension,
+        with our own Chrome extension. Multi-connection segments, HLS stream merging, resume and hash verification — free, open source, no ads.
+      </p>
+      <div class="cta">
+        <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download LDM 3.0.0</a>
+        <a class="textlink" href="#speed">See the features ↓</a>
+        <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">View source →</a>
+      </div>
+    </div>
+    <button id="motion" type="button" aria-pressed="false"><i>❚❚</i><span>Pause motion</span></button>
+  </header>
+
+  <!-- 01 速度 -->
+  <section id="speed" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">01</span>Speed</div>
+    <div>
+      <h2>Most servers,<br><em>only give you one connection.</em></h2>
+      <p class="lead">LDM first checks the file size and whether range requests are supported, then splits the file into segments and downloads them in parallel. After a pause, crash or restart, every segment resumes from its own offset.</p>
+      <div class="metrics">
+        <div class="metric"><b>32<small>connections</small></b><span>Max connections per task</span></div>
+        <div class="metric"><b>HLS<small> / fMP4</small></b><span>m3u8 segment download and merge</span></div>
+        <div class="metric"><b>3<small>modes</small></b><span>Light / dark / follow system</span></div>
+        <div class="metric"><b>0<small>ads</small></b><span>GPL-3.0 open source</span></div>
+      </div>
+      <div class="race reveal">
+        <div class="race-row">
+          <div class="race-label">Browser<small>single connection</small></div>
+          <div class="track single"><div class="fill" id="fillSingle"></div></div>
+          <div class="race-time" id="timeSingle">0.0 s</div>
+        </div>
+        <div class="race-row">
+          <div class="race-label">LDM<small>8 connections · parallel segments</small></div>
+          <div class="track" id="trackMulti"></div>
+          <div class="race-time" id="timeMulti">0.0 s</div>
+        </div>
+        <div class="race-foot">
+          <span>Illustrative demo (4× speed): assumes the server caps each connection and that connections run at different speeds. Real speed depends on the server and network.</span>
+          <button type="button" id="raceBtn">Replay</button>
+        </div>
+      </div>
+      <p class="race-note">Falls back to a single connection when the server does not support Range. Transient disconnects or 5xx responses during probing are retried automatically (up to 3 times, 1 / 2 / 3 s backoff).</p>
+      <div class="why-grid">
+        <div class="why reveal">
+          <div class="num holo">01 · Probe</div>
+          <h3>Ask first, then start</h3>
+          <p>Sends <code>Range: bytes=0-0</code> first to learn the size, filename and range support, and reads <code>Content-MD5</code> / <code>Digest</code>.</p>
+        </div>
+        <div class="why reveal">
+          <div class="num holo">02 · Split</div>
+          <h3>Parallel connections</h3>
+          <p>Splits the file evenly by connection count into a preallocated temp file. Each segment makes its own requests and tracks its own progress.</p>
+        </div>
+        <div class="why reveal">
+          <div class="num holo">03 · Resume</div>
+          <h3>Pick up where it stopped</h3>
+          <p>Resumes automatically after a pause, crash or restart; every segment continues from its own completed offset.</p>
+        </div>
+      </div>
+    </div>
+  </div></div></section>
+
+  <!-- 02 功能 -->
+  <section id="features" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">02</span>Features</div>
+    <div>
+      <h2>A downloader,<br><em>nothing missing.</em></h2>
+      <p class="lead">Beyond speed, the details are finished too: verification, themes, notifications and native desktop behavior.</p>
+
+      <div class="showcase reveal" aria-label="LDM interface preview">
+        <div class="stage">
+          <div class="app">
+            <div class="titlebar">
+              <img src="../assets/icon.svg" alt="" />
+              <span class="tb-title">LDM</span>
+              <div class="tb-menu"><span class="on">File</span><span>Tasks</span><span>Help</span></div>
+              <div class="tb-btns"><i>—</i><i>▢</i><i class="close">✕</i></div>
+            </div>
+            <div class="toolbar">
+              <span class="tbtn primary">New download</span>
+              <span class="tsep"></span>
+              <span class="tbtn">Resume</span>
+              <span class="tbtn">Pause</span>
+              <span class="tbtn">Delete</span>
+              <span class="tbtn hide-sm" style="margin-left:auto">Settings</span>
+            </div>
+            <div class="theader">
+              <span>File name</span><span>Size</span><span>Progress</span><span>Speed</span><span>Status</span><span>Description / URL</span>
+            </div>
+            <div class="trow sel">
+              <span class="name">ubuntu-24.04.3-desktop-amd64.iso</span>
+              <span class="mono right">6.0 GB</span>
+              <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><span class="pct mono">74%</span></span>
+              <span class="mono right speed">42.6 MB/s</span>
+              <span class="st"><span class="sym">↓</span>Downloading</span>
+              <span class="desc">releases.ubuntu.com</span>
+            </div>
+            <div class="trow">
+              <span class="name">Blender-4.5.2-linux-x64.tar.xz</span>
+              <span class="mono right">380 MB</span>
+              <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">31%</span></span>
+              <span class="mono right speed">11.8 MB/s</span>
+              <span class="st"><span class="sym">↓</span>Downloading</span>
+              <span class="desc">download.blender.org</span>
+            </div>
+            <div class="trow">
+              <span class="name">documentary-4k <span class="tag">[HLS]</span></span>
+              <span class="mono right">12 / 24 segments</span>
+              <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">50%</span></span>
+              <span class="mono right speed">3.2 MB/s</span>
+              <span class="st"><span class="sym">↓</span>Downloading</span>
+              <span class="desc">cdn.example.com/master.m3u8</span>
+            </div>
+            <div class="trow">
+              <span class="name">archlinux-2026.12.01-x86_64.iso</span>
+              <span class="mono right">1.4 GB</span>
+              <span class="segs"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><span class="pct mono">100%</span></span>
+              <span class="mono right" style="color:#9aa3b0">—</span>
+              <span class="st ok"><span class="sym">✓</span>Completed</span>
+              <span class="desc">SHA-256 verified</span>
+            </div>
+            <div class="trow">
+              <span class="name">backup-2026-12.tar.zst</span>
+              <span class="mono right">860 MB</span>
+              <span class="segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><span class="pct mono">40%</span></span>
+              <span class="mono right" style="color:#9aa3b0">—</span>
+              <span class="st muted"><span class="sym">‖</span>Paused</span>
+              <span class="desc">nas.local/backup</span>
+            </div>
+            <div class="statusbar">
+              <span>2 active · 5 tasks total</span>
+              <span class="sp">Total 57.6 MB/s</span>
+              <span class="dot"></span>
+              <span>Extension service 127.0.0.1:10007 · 1 browser</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento">
+        <article class="card span-3 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16"/><circle cx="7" cy="7" r=".6"/></svg></div>
+          <h3>Works with the official NeatDownloadManager extension</h3>
+          <p>Accepts WebSocket requests from the official extension on <code>127.0.0.1:10007</code>, forwarding Cookie / Referer / Origin / X-* headers, and supports POST forms, redirects and chunked responses. Chrome / Firefox / Edge panels can be toggled separately in settings.</p>
+          <div class="chips"><span>neatextension.v1</span><span>Cookie forwarding</span><span>Loopback only</span></div>
+        </article>
+        <article class="card span-3 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></div>
+          <h3>HLS (m3u8) download and merge</h3>
+          <p>Supports master playlist bitrate selection, <code>EXT-X-BYTERANGE</code>, <code>EXT-X-MAP</code> fMP4 segments and AES-128-CBC decryption. Segments download in parallel and merge to <code>.ts</code> / <code>.mp4</code>; pause/resume works and temporary segments are cleaned up automatically.</p>
+          <div class="chips"><span>m3u8</span><span>fMP4</span><span>AES-128</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-2.9 8.2-7 9.5C7.9 19.2 5 15.4 5 11V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>MD5 / SHA-256 verification</h3>
+          <p>Both hashes are computed in a single background pass after completion. You can enter an expected value manually, or LDM reads the server's <code>Digest</code> / <code>Content-MD5</code>. A mismatch flags the task as an error and notifies you; results are available on hover and via right-click copy. On by default; disable it in settings.</p>
+          <div class="chips"><span>On by default</span><span>Background thread</span><span>Right-click copy</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8a4 4 0 1 0 4 4"/></svg></div>
+          <h3>Light / dark / follow system</h3>
+          <p>Native desktop tool style: real column headers, 10-cell segmented progress bars and monospaced numbers. Dark mode follows the system live via the desktop portal, or you can pick one of the three modes manually.</p>
+          <div class="chips"><span>Follow system</span><span>Frameless window</span><span>Custom title bar</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M6 16V8a6 6 0 0 1 12 0v8"/><path d="M4 16h4v4H4zM16 16h4v4h-4z"/></svg></div>
+          <h3>System notifications and tray motion</h3>
+          <p>System notifications appear when a download request arrives and when a download completes. The tray icon is the LDM letter mark: the M pulses while downloading, flashes green on completion, and shows grey for paused and red for errors — recognizable at a glance.</p>
+          <div class="chips"><span>Desktop notifications</span><span>Tray menu title</span><span>Completion flash</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 16l3 3-3 3" transform="translate(0 -3)"/></svg></div>
+          <h3>Multi-select batch management</h3>
+          <p>Ctrl / Shift multi-select, Ctrl+A select all, Delete to remove, and batch resume / pause / delete. When deleting completed tasks, you confirm once whether to remove the files as well.</p>
+          <div class="chips"><span>Batch actions</span><span>Context menu</span><span>Empty-state guide</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 17V7l8 5 8-5v10"/><circle cx="12" cy="17" r="1.5"/></svg></div>
+          <h3>Proxy and speed limits</h3>
+          <p>HTTP / SOCKS5 proxy support (with authentication) and a token-bucket global speed limit. Per-task connection count and simultaneous download count are configurable; config keys match official NDM.</p>
+          <div class="chips"><span>HTTP / SOCKS5</span><span>Global speed limit</span><span>Concurrent queue</span></div>
+        </article>
+        <article class="card span-2 reveal">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>Single-instance guard and autostart</h3>
+          <p>One instance per user. Launching it again wakes the existing window and exits, avoiding port conflicts and duplicate tray icons. Closing the window can minimize to the tray, and autostart is supported.</p>
+          <div class="chips"><span>Local socket wake-up</span><span>XDG autostart</span><span>Tray resident</span></div>
+        </article>
+        <article class="card span-6 wide reveal">
+          <div>
+            <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></div>
+            <h3>A quiet, restrained native interface</h3>
+            <p>No system window frame: custom title bar, window buttons and four-edge resizing. One window, restrained accent color, 2px corners, no shadows or gradients. New Download and Settings are flat dialogs; settings are grouped into General / Downloads / Proxy / Browser integration.</p>
+            <div class="chips"><span>10-cell segmented progress</span><span>Live speed in status bar</span><span>Empty-state guide</span></div>
+          </div>
+          <div class="mini-window" aria-hidden="true">
+            <div class="mb"><img src="../assets/icon.svg" alt="" />LDM</div>
+            <div class="mini-row"><span class="nm">ubuntu-24.04.iso</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span><span class="pct">74%</span></div>
+            <div class="mini-row"><span class="nm">Blender-4.5.2.tar.xz</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pct">31%</span></div>
+            <div class="mini-row"><span class="nm">archlinux.iso</span><span class="mini-segs"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></span><span class="pct">100%</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div></div></section>
+
+  <!-- 03 浏览器扩展 -->
+  <section id="extension" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">03</span>Browser</div>
+    <div>
+      <h2>Take over browser downloads,<br><em>listen on localhost only.</em></h2>
+      <p class="lead">Use the bundled LDM Chrome extension or the official NeatDownloadManager extension; LDM accepts download requests on the loopback address.</p>
+      <div class="ext-grid">
+        <div class="steps">
+          <div class="step reveal">
+            <div class="n holo">01</div>
+            <div><h3>Install a browser extension</h3><p>Load the bundled LDM extension in Chrome / Edge (see Install), or install the official NeatDownloadManager extension (Chrome / Edge / Firefox).</p></div>
+          </div>
+          <div class="step reveal">
+            <div class="n holo">02</div>
+            <div><h3>Start LDM</h3><p>On launch it listens on <code>127.0.0.1:10007</code>; the status bar shows the extension service state and the number of connected browsers.</p></div>
+          </div>
+          <div class="step reveal">
+            <div class="n holo">03</div>
+            <div><h3>Download as usual</h3><p>Click a download link and the task lands in LDM with a system notification. After playing a video, you can also send media / m3u8 resources to LDM from the page media panel (bundled extension) or the official extension panel.</p></div>
+          </div>
+        </div>
+        <div style="display:grid; gap:14px; align-content:start;">
+          <div class="pipe reveal">
+            <span class="node"><b>Browser</b> extension</span><span class="arrow">→</span>
+            <span class="node"><b>WebSocket</b> 127.0.0.1:10007</span><span class="arrow">→</span>
+            <span class="node"><b>LDM</b> download queue</span>
+          </div>
+          <div class="ext-note reveal">
+            <b>Loopback only.</b> The extension interface binds to the loopback address and is not exposed to the network; request headers (Cookie, Referer, Origin, custom headers) are forwarded to the download engine as needed.
+            <ul>
+              <li>Protocol: WebSocket path <code>/download</code>, subprotocol <code>neatextension.v1</code></li>
+              <li>Supports regular downloads, POST forms and <code>6:hls</code> / <code>6:media</code> requests</li>
+              <li>The bundled Chrome extension supports download takeover, context menu, a page media sniffing panel and popup status; falls back to native browser downloads when disconnected</li>
+              <li>Chrome / Firefox / Edge panel toggles</li>
+              <li>This is a third-party compatible implementation, not affiliated with Neat Download Manager</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div></section>
+
+  <!-- 04 安装 -->
+  <section id="install" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">04</span>Install</div>
+    <div>
+      <h2>Pick a platform.<br><em>Then start downloading.</em></h2>
+      <p class="lead">Release artifacts for Windows, macOS, Linux and the Chrome extension are on GitHub Releases, with .sha256 checksum files.</p>
+      <div class="install-grid">
+        <div class="install-card reveal">
+          <h3>Linux</h3>
+          <p>On Debian 12+ / Ubuntu 22.04+ install the <code>.deb</code> directly, or download the portable tar.gz, unpack it and run <code>./install.sh</code> to install into <code>~/.local</code>. Uninstall with <code>sudo apt remove ldm</code> or <code>./uninstall.sh</code>; settings and downloads are kept.</p>
+          <div class="chips"><span>ldm_3.0.0_amd64.deb</span><span>ldm-3.0.0-linux-x86_64.tar.gz</span></div>
+          <a class="pill small" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download for Linux</a>
+        </div>
+        <div class="install-card reveal">
+          <h3>Windows x64</h3>
+          <p>Unzip the portable zip and run it, or run the NSIS installer (installs to <code>%LOCALAPPDATA%\Programs\LDM</code>, no admin rights needed). It is unsigned, so choose "Run anyway" on the SmartScreen prompt the first time. Uninstall removes the autostart entry and keeps <code>%APPDATA%\LDM</code>.</p>
+          <div class="chips"><span>ldm-3.0.0-windows-x64.zip</span><span>ldm-3.0.0-windows-x64-setup.exe</span></div>
+          <a class="pill small" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download for Windows</a>
+        </div>
+        <div class="install-card reveal">
+          <h3>macOS x86_64</h3>
+          <p>Open the dmg and drag the app into Applications. It is not notarized, so right-click → Open on first launch, or run <code>xattr -dr com.apple.quarantine /Applications/ldm.app</code>; Apple Silicon needs Rosetta 2. To uninstall, delete the app and <code>~/Library/LaunchAgents/com.ldm.ldm.plist</code>.</p>
+          <div class="chips"><span>ldm-3.0.0-macos-x86_64.dmg</span></div>
+          <a class="pill small" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download for macOS</a>
+        </div>
+        <div class="install-card reveal">
+          <h3>Chrome extension</h3>
+          <p>Download and unzip the zip. Open <code>chrome://extensions</code>, enable "Developer mode" in the top-right, click "Load unpacked" and pick the unzipped directory (or the source <code>extension/chrome</code>).</p>
+          <div class="chips"><span>ldm-chrome-extension-3.0.0.zip</span></div>
+          <a class="pill small" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download Chrome extension</a>
+        </div>
+      </div>
+      <div class="ext-note upgrade reveal">
+        <b>Upgrading from Loofah / NeatDM:</b> LDM 3.0.0 is the official name of Loofah Download Manager; the executable name, package name and config/data directories have changed. Quit the old version first, and upgrade in this order: <b>install and launch LDM once to run automatic migration, then uninstall the old Loofah / NeatDM</b>. On first launch LDM migrates config, tasks, unfinished temp files and autostart automatically, preferring Loofah and falling back to NeatDM (existing new files are not overwritten; old data is kept as a fallback backup and can be removed manually once verified). The Chrome extension name and manifest changed; reload it from the new <code>ldm-chrome-extension-3.0.0.zip</code> (or <code>extension/chrome</code>). If you uninstalled the old version first and its config is already gone, autostart cannot be inferred — re-enable it manually in LDM Settings.
+      </div>
+      <p class="fine">All artifacts and .sha256 files are on <a href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>.<br>Windows and macOS packages are unsigned; first launch shows a SmartScreen / Gatekeeper prompt.</p>
+    </div>
+  </div></div></section>
+
+  <!-- 05 更新日志 -->
+  <section id="changelog" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">05</span>Changelog</div>
+    <div>
+      <h2>Always shipping,<br><em>rarely making noise.</em></h2>
+      <p class="lead">Full history is in the GitHub commit log and Releases.</p>
+      <div style="margin-top:42px;">
+        <div class="log reveal">
+          <div class="log-head">
+            <span class="ver holo">v3.0.0</span><span class="latest">Latest</span><span class="date">2026-12-25</span>
+          </div>
+          <ul>
+            <li>Renamed to <b>LDM</b> (Loofah Download Manager): app name, executable, package name, config/data directories, repository and site are all LDM</li>
+            <li>New LDM letter mark with deep ink blue / off-white / teal palette; tray icon, window icon, Chrome extension icon and theme colors updated to match</li>
+            <li>Automatic migration from Loofah 2.x on first launch, plus legacy NeatDM / neatdm-linux data; old data is kept as a fallback backup</li>
+            <li>Release artifacts unified as <code>ldm-3.0.0-*</code> and <code>ldm-chrome-extension-3.0.0.zip</code>; the Chrome extension must be reloaded</li>
+            <li>Protocol stays compatible: port 10007, <code>neatextension.v1</code> subprotocol and the official NeatDownloadManager browser extension still work</li>
+          </ul>
+        </div>
+        <div class="log reveal">
+          <div class="log-head">
+            <span class="ver">v2.0.1</span><span class="date">2026-12-25</span>
+          </div>
+          <ul>
+            <li>Multi-connection task progress bars now show a thin per-connection row, up to 8 rows, with row height increased to 48px and the overall percentage kept; HLS and single-connection tasks keep the single bar</li>
+            <li>Fixed the blank first item in the Linux tray menu</li>
+            <li>Fixed Release upload failures caused by lightweight tags in the release workflow</li>
+          </ul>
+        </div>
+        <div class="log reveal">
+          <div class="log-head">
+            <span class="ver">v2.0.0</span><span class="date">2026-12-24</span>
+          </div>
+          <ul>
+            <li>Renamed to <b>Loofah</b>: new loofah-mesh ball icon with ink green / lime palette; app name, package name, executable, config/data directories and repository all became Loofah</li>
+            <li>Automatic migration of legacy NeatDM / neatdm-linux config, task list, unfinished temp files and autostart on first launch; old data is kept as a fallback backup</li>
+            <li>Release artifacts unified as <code>loofah-2.0.0-*</code> and <code>loofah-chrome-extension-2.0.0.zip</code>; reload the Chrome extension after the rename</li>
+            <li>Protocol stays compatible: port 10007, <code>neatextension.v1</code> subprotocol and the official NeatDownloadManager browser extension still work</li>
+          </ul>
+        </div>
+        <div class="log reveal">
+          <div class="log-head">
+            <span class="ver">v1.0.0</span><span class="date">2026-12-24</span>
+          </div>
+          <ul>
+            <li>Cross-platform support: Windows x64 portable package / NSIS installer, macOS x86_64 dmg (ad-hoc signed) and Linux .deb; GitHub Actions builds and publishes automatically</li>
+            <li>New in-house Chrome extension (Manifest V3, English and Chinese): download takeover, context menu, page media sniffing panel and popup status; falls back to native browser downloads when disconnected</li>
+            <li>README internationalization: English main document and Simplified Chinese document; the landing page gained cross-platform and Chrome extension download links</li>
+            <li>New N + arrow tray icon: the arrow bounces while downloading, flashes green for 3 s on completion, and is color-coded for paused / error states; the tray context menu shows the app icon and name at the top</li>
+            <li>New dark theme: theme colors tokenized, with follow-system (live via desktop portal D-Bus) / light / dark modes, defaulting to follow system</li>
+            <li>MD5 / SHA-256 verification after download (on by default): manual expected value, automatic reading of server Digest / Content-MD5, single background pass, failure flag and notification, results viewable and copyable</li>
+            <li>Single-instance guard: a second launch wakes the existing window and exits, avoiding port conflicts and duplicate tray icons</li>
+            <li>System notifications: desktop notifications for incoming download requests and completed downloads; tray resident mode and download animation</li>
+            <li>Native desktop interface: frameless window, custom title bar and four-edge resizing, real column headers, 10-cell segmented progress bars, status bar</li>
+            <li>Multi-select batch actions: Ctrl / Shift multi-select, Ctrl+A select all, Delete to remove, batch resume / pause / delete</li>
+            <li>Automatic retry when probing fails (up to 3 times, 1 / 2 / 3 s backoff) and a 30 s transfer timeout</li>
+            <li>HLS (m3u8) download and merge, resume, proxy and speed limits, install / uninstall / packaging scripts, GPL-3.0 open source</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div></div></section>
+
+  <!-- 06 FAQ -->
+  <section id="faq" class="sec"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">06</span>FAQ</div>
+    <div>
+      <h2>What you might<br><em>want to know.</em></h2>
+      <div class="faq">
+        <details class="reveal">
+          <summary>Do I need to install a browser extension?</summary>
+          <p>For browser download takeover you can use the bundled LDM Chrome extension (Chrome / Edge) or the official NeatDownloadManager extension (Chrome / Edge / Firefox); either one is enough. Without an extension you can still use LDM's New Download, the command line, or drag a link in.</p>
+        </details>
+        <details class="reveal">
+          <summary>What if port 10007 is already in use?</summary>
+          <p>The status bar shows "Extension service not listening · port 10007 in use". Check whether another LDM instance is running (the single-instance guard blocks duplicates), or close the program using <code>127.0.0.1:10007</code> and restart LDM.</p>
+        </details>
+        <details class="reveal">
+          <summary>What happens if verification fails?</summary>
+          <p>The task is marked as an error and the downloaded file is kept, with a "Verification failed" system notification. Right-click the task to re-verify the existing file, download again, open the file, or copy MD5 / SHA-256. If the server returns a digest on a partial (206) response, LDM does not treat it as the whole-file checksum.</p>
+        </details>
+        <details class="reveal">
+          <summary>Will hashes still be computed if "Verify after download" is off?</summary>
+          <p>No — server digests are not read and nothing is computed automatically. If you enter an expected checksum manually in New Download, it is still verified as requested.</p>
+        </details>
+        <details class="reveal">
+          <summary>Where are tasks and settings stored?</summary>
+          <p>On Linux, task state is in <code>~/.local/share/LDM/ldm/tasks.json</code> and config in <code>~/.config/LDM/ldm/config.ini</code>; on Windows, <code>%APPDATA%\LDM\ldm</code>; on macOS, <code>~/Library/Application Support/LDM/ldm</code> and <code>~/Library/Preferences/LDM/ldm</code>. Temporary files live under each platform's cache directory. Uninstalling does not delete this data or downloaded files.</p>
+        </details>
+        <details class="reveal">
+          <summary>How do I upgrade from Loofah / NeatDM?</summary>
+          <p>Quit the old version, then <b>install and launch LDM once to run automatic migration before uninstalling the old Loofah / NeatDM</b>. On first launch, config, tasks, unfinished temp files and autostart are migrated automatically, preferring Loofah and falling back to NeatDM; old data is kept as a fallback backup and can be cleaned up manually once verified. Reload the Chrome extension from the new <code>ldm-chrome-extension-3.0.0.zip</code>. If you uninstalled the old version and its config is gone, re-enable autostart manually in LDM Settings.</p>
+        </details>
+        <details class="reveal">
+          <summary>Which platforms are supported?</summary>
+          <p>Linux x86_64 (.deb needs Debian 12+ / Ubuntu 22.04+, or portable tar.gz), Windows x64 (portable zip / NSIS installer), macOS x86_64 (dmg; Apple Silicon needs Rosetta 2) and a Chrome extension zip. Windows and macOS packages are unsigned, so first launch shows SmartScreen / Gatekeeper prompts. You can also build from source with Qt 5.15.</p>
+        </details>
+      </div>
+    </div>
+  </div></div></section>
+
+  <!-- 底部 CTA -->
+  <section class="final"><div class="wrap"><div class="in">
+    <div class="sh"><span class="no holo">07</span>Get started</div>
+    <div class="reveal">
+      <h2>Try LDM now.</h2>
+      <p>Free, open source, no ads. A quiet, capable cross-platform downloader that takes over every browser download.</p>
+      <div class="cta">
+        <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download LDM 3.0.0</a>
+        <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">View source on GitHub →</a>
+      </div>
+      <p class="fine">v3.0.0 · GPL-3.0 · Third-party compatible implementation, not affiliated with Neat Download Manager</p>
+    </div>
+  </div></div></section>
+
+  <footer>
+    <div class="wrap">
+      <div class="mark" aria-hidden="true">ldm<span class="cur"></span></div>
+      <p class="q">Downloads should be quiet, reliable and out of the way.</p>
+      <div class="links">
+        <a href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/RabbitAn/ldm/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        <a href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/RabbitAn/ldm/issues" target="_blank" rel="noopener">Report an issue</a>
+        <span>LDM · Loofah Download Manager</span>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 首屏下载日志代码场
+  var canvas = document.getElementById('hero-canvas');
+  if (canvas && canvas.getContext) {
+    var ctx = canvas.getContext('2d');
+    var snippets = [
+      'GET /file/ubuntu-24.04.iso HTTP/1.1',
+      'Range: bytes=0-',
+      '206 Partial Content',
+      'seg 03/08  42.6 MB/s',
+      'Content-MD5: 3f9a...',
+      'Accept-Ranges: bytes',
+      'GET /hls/master.m3u8',
+      '#EXT-X-BYTERANGE: 1048576',
+      '#EXT-X-KEY:METHOD=AES-128',
+      'seg 07/24  3.2 MB/s',
+      'POST /download  neatextension.v1',
+      'Cookie: session=...',
+      'Referer: https://example.com/',
+      'SHA-256 verified',
+      'temp/9f2a.part  +64 KiB',
+      'queue: 2 active / 5 total',
+      '127.0.0.1:10007  connected',
+      'retry 1/3 in 1s',
+      'chunked transfer',
+      'Content-Length: 6442450944'
+    ];
+    var cols = [], w = 0, h = 0, dpr = 1, raf = 0, paused = reduce;
+    var motionBtn = document.getElementById('motion');
+    var colors = ['#efe9dd', '#7fe3f5', '#b49cff', '#ff9fd8'];
+
+    function resize() {
+      var rect = canvas.parentElement.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = rect.width; h = rect.height;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var count = Math.max(2, Math.ceil(w / 260));
+      cols = [];
+      for (var i = 0; i < count; i++) {
+        var lines = [];
+        for (var j = 0; j < Math.ceil(h / 22) + 8; j++) {
+          lines.push({
+            text: snippets[(i * 7 + j * 3 + Math.floor(Math.random() * 5)) % snippets.length],
+            hot: (i + j) % 9 === 0,
+            color: colors[(i + j) % colors.length]
+          });
+        }
+        cols.push({ x: i * (w / count) + 8, y: -Math.random() * h, speed: 5 + Math.random() * 9, lines: lines });
+      }
+      draw(0);
+    }
+
+    function draw(dt) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '12px "JetBrains Mono", "Noto Sans Mono CJK SC", ui-monospace, monospace';
+      ctx.textBaseline = 'top';
+      for (var c = 0; c < cols.length; c++) {
+        var col = cols[c];
+        if (!paused) {
+          col.y -= col.speed * dt;
+          if (col.y < -22 * col.lines.length) col.y += 22 * col.lines.length;
+        }
+        for (var i = 0; i < col.lines.length; i++) {
+          var y = col.y + i * 22;
+          if (y < -22 || y > h + 22) continue;
+          var ln = col.lines[i];
+          ctx.globalAlpha = ln.hot ? 0.28 : 0.11;
+          ctx.fillStyle = ln.hot ? ln.color : '#9a9284';
+          ctx.fillText(ln.text, col.x, y);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function tick(now) {
+      if (!paused) {
+        if (!tick.last) tick.last = now;
+        var dt = Math.min((now - tick.last) / 1000, 0.05);
+        tick.last = now;
+        draw(dt);
+        raf = requestAnimationFrame(tick);
+      } else {
+        tick.last = 0;
+      }
+    }
+
+    function setPaused(p) {
+      paused = p;
+      if (motionBtn) {
+        motionBtn.setAttribute('aria-pressed', String(p));
+        motionBtn.innerHTML = p ? '<i>▶</i><span>Play motion</span>' : '<i>❚❚</i><span>Pause motion</span>';
+      }
+      cancelAnimationFrame(raf);
+      if (!paused) raf = requestAnimationFrame(tick);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    if (motionBtn) {
+      if (reduce) {
+        motionBtn.style.display = 'none';
+      } else {
+        motionBtn.addEventListener('click', function () { setPaused(!paused); });
+        raf = requestAnimationFrame(tick);
+      }
+    } else if (!reduce) {
+      raf = requestAnimationFrame(tick);
+    }
+  }
+
+  // 滚动入场
+  var items = document.querySelectorAll('.reveal');
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // 速度演示：单连接 vs 8 连接分段
+  var trackMulti = document.getElementById('trackMulti');
+  var fillSingle = document.getElementById('fillSingle');
+  var timeSingle = document.getElementById('timeSingle');
+  var timeMulti = document.getElementById('timeMulti');
+  var raceBtn = document.getElementById('raceBtn');
+  var segs = [];
+  for (var i = 0; i < 8; i++) {
+    var s = document.createElement('div');
+    s.className = 'fill';
+    s.style.flex = '1';
+    trackMulti.appendChild(s);
+    segs.push(s);
+  }
+  var raf2 = 0, running = false;
+  var rates = [0.42, 0.55, 0.38, 0.6, 0.48, 0.33, 0.52, 0.45];
+  var singleRate = 0.085;
+
+  function runRace() {
+    if (running) return;
+    running = true;
+    var start = performance.now();
+    var doneAt = { single: 0, multi: 0 };
+    var elapsed = 0;
+    var speed = 4;
+    fillSingle.style.width = '0%';
+    segs.forEach(function (s) { s.style.width = '0%'; });
+    timeSingle.textContent = '0.0 s';
+    timeMulti.textContent = '0.0 s';
+
+    function frame(now) {
+      elapsed = ((now - start) / 1000) * speed;
+      var sp = Math.min(1, elapsed * singleRate);
+      fillSingle.style.width = (sp * 100).toFixed(1) + '%';
+      if (sp >= 1 && !doneAt.single) doneAt.single = elapsed;
+      timeSingle.textContent = (doneAt.single || elapsed).toFixed(1) + ' s';
+
+      var all = true;
+      var maxT = 0;
+      for (var i = 0; i < segs.length; i++) {
+        var p = Math.min(1, elapsed * rates[i]);
+        segs[i].style.width = (p * 100).toFixed(1) + '%';
+        if (p >= 1) maxT = Math.max(maxT, 1 / rates[i]);
+        else all = false;
+      }
+      if (all && !doneAt.multi) doneAt.multi = maxT;
+      timeMulti.textContent = (doneAt.multi || elapsed).toFixed(1) + ' s';
+
+      if (doneAt.single && doneAt.multi) {
+        running = false;
+        return;
+      }
+      raf2 = requestAnimationFrame(frame);
+    }
+    cancelAnimationFrame(raf2);
+    raf2 = requestAnimationFrame(frame);
+  }
+
+  if (raceBtn) raceBtn.addEventListener('click', runRace);
+  var raceEl = document.querySelector('.race');
+  var raced = false;
+  if (reduce) {
+    fillSingle.style.width = '100%';
+    segs.forEach(function (s) { s.style.width = '100%'; });
+    timeSingle.textContent = '11.8 s';
+    timeMulti.textContent = '3.0 s';
+  } else if ('IntersectionObserver' in window && raceEl) {
+    var io2 = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting && !raced) { raced = true; setTimeout(runRace, 350); io2.disconnect(); }
+      });
+    }, { threshold: 0.35 });
+    io2.observe(raceEl);
+  } else {
+    runRace();
+  }
+})();
+</script>
+</body>
+</html>
