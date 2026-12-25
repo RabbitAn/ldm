@@ -5,7 +5,7 @@ set -euo pipefail
 # 产物：dist/loofah-<版本>-linux-x86_64.tar.gz
 # 解压后运行其中的 install.sh 即可安装到当前用户（~/.local），无需 root。
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${VERSION:-2.0.0}"
+VERSION="${VERSION:-2.0.1}"
 DIST_DIR="${DIST_DIR:-$SCRIPT_DIR/../../dist}"
 PKG_NAME="loofah-$VERSION-linux-x86_64"
 

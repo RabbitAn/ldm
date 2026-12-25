@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布到的 Release tag（例如 v2.0.0）'
+        description: '要发布到的 Release tag（例如 v2.0.1）'
         required: true
-        default: 'v2.0.0'
+        default: 'v2.0.1'
 
 permissions:
   contents: write
@@ -122,7 +122,7 @@ jobs:
               双击 loofah.exe 即可运行，可将本目录移动到任意位置。
 
           安装程序：
-              运行 loofah-2.0.0-windows-x64-setup.exe
+              运行 loofah-2.0.1-windows-x64-setup.exe
               默认安装到 %LOCALAPPDATA%\Programs\Loofah，无需管理员权限。
 
           卸载：
@@ -134,7 +134,7 @@ jobs:
           '@
           Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
 
-          $zipName = "loofah-2.0.0-windows-x64"
+          $zipName = "loofah-2.0.1-windows-x64"
           $zipStage = Join-Path (Get-Location) "dist\zip-stage"
           if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
           $zipRoot = Join-Path $zipStage $zipName
@@ -154,13 +154,13 @@ jobs:
           if (-not (Test-Path $makensis)) { $makensis = "makensis" }
 
           $absStage = (Resolve-Path "dist\win-stage").Path
-          $absOut = Join-Path (Get-Location) "dist\loofah-2.0.0-windows-x64-setup.exe"
-          & $makensis /DVERSION=2.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\loofah.nsi"
+          $absOut = Join-Path (Get-Location) "dist\loofah-2.0.1-windows-x64-setup.exe"
+          & $makensis /DVERSION=2.0.1 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\loofah.nsi"
           if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
           $names = @(
-            "loofah-2.0.0-windows-x64.zip",
-            "loofah-2.0.0-windows-x64-setup.exe"
+            "loofah-2.0.1-windows-x64.zip",
+            "loofah-2.0.1-windows-x64-setup.exe"
           )
           foreach ($name in $names) {
             $path = Join-Path (Get-Location) "dist\$name"
@@ -173,10 +173,10 @@ jobs:
         with:
           name: windows
           path: |
-            dist/loofah-2.0.0-windows-x64.zip
-            dist/loofah-2.0.0-windows-x64.zip.sha256
-            dist/loofah-2.0.0-windows-x64-setup.exe
-            dist/loofah-2.0.0-windows-x64-setup.exe.sha256
+            dist/loofah-2.0.1-windows-x64.zip
+            dist/loofah-2.0.1-windows-x64.zip.sha256
+            dist/loofah-2.0.1-windows-x64-setup.exe
+            dist/loofah-2.0.1-windows-x64-setup.exe.sha256
           if-no-files-found: error
 
   build-macos:
@@ -216,16 +216,16 @@ jobs:
           ln -s /Applications "$stage/Applications"
           hdiutil create -volname Loofah -srcfolder "$stage" -ov -format UDZO build/loofah.dmg
           mkdir -p ../../dist
-          cp build/loofah.dmg ../../dist/loofah-2.0.0-macos-x86_64.dmg
-          (cd ../../dist && shasum -a 256 loofah-2.0.0-macos-x86_64.dmg > loofah-2.0.0-macos-x86_64.dmg.sha256)
+          cp build/loofah.dmg ../../dist/loofah-2.0.1-macos-x86_64.dmg
+          (cd ../../dist && shasum -a 256 loofah-2.0.1-macos-x86_64.dmg > loofah-2.0.1-macos-x86_64.dmg.sha256)
 
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            dist/loofah-2.0.0-macos-x86_64.dmg
-            dist/loofah-2.0.0-macos-x86_64.dmg.sha256
+            dist/loofah-2.0.1-macos-x86_64.dmg
+            dist/loofah-2.0.1-macos-x86_64.dmg.sha256
           if-no-files-found: error
 
   build-extension:
@@ -241,8 +241,8 @@ jobs:
         with:
           name: extension
           path: |
-            dist/loofah-chrome-extension-2.0.0.zip
-            dist/loofah-chrome-extension-2.0.0.zip.sha256
+            dist/loofah-chrome-extension-2.0.1.zip
+            dist/loofah-chrome-extension-2.0.1.zip.sha256
           if-no-files-found: error
 
   publish:

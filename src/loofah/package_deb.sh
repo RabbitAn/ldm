@@ -3,9 +3,9 @@ set -euo pipefail
 
 # 打包 Loofah 为 Debian .deb 安装包（不依赖 dpkg-deb，仅用 ar/tar）
 # 产物：dist/loofah_<版本>_<架构>.deb 及 .sha256
-# 环境变量：VERSION（默认 2.0.0）、ARCH（默认 amd64）、DIST_DIR（默认仓库根目录 dist/）
+# 环境变量：VERSION（默认 2.0.1）、ARCH（默认 amd64）、DIST_DIR（默认仓库根目录 dist/）
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${VERSION:-2.0.0}"
+VERSION="${VERSION:-2.0.1}"
 ARCH="${ARCH:-amd64}"
 DIST_DIR="${DIST_DIR:-$SCRIPT_DIR/../../dist}"
 

@@ -48,22 +48,22 @@ Loofah 是跨平台桌面下载器：Qt5/C++ 桌面界面 + 多连接下载引�
 
 ## 下载与安装
 
-全部发布产物及对应 `.sha256` 校验文件见 [GitHub Releases](https://github.com/RabbitAn/loofah/releases/latest)（版本 `2.0.0`）。项目主页：[https://rabbitan.github.io/loofah/](https://rabbitan.github.io/loofah/)。产物列表：
+全部发布产物及对应 `.sha256` 校验文件见 [GitHub Releases](https://github.com/RabbitAn/loofah/releases/latest)（版本 `2.0.1`）。项目主页：[https://rabbitan.github.io/loofah/](https://rabbitan.github.io/loofah/)。产物列表：
 
 | 平台 | 产物 |
 | --- | --- |
-| Linux x86_64 | `loofah-2.0.0-linux-x86_64.tar.gz`、`loofah_2.0.0_amd64.deb` |
-| Windows x64 | `loofah-2.0.0-windows-x64.zip`、`loofah-2.0.0-windows-x64-setup.exe` |
-| macOS x86_64 | `loofah-2.0.0-macos-x86_64.dmg` |
-| Chrome 扩展 | `loofah-chrome-extension-2.0.0.zip` |
+| Linux x86_64 | `loofah-2.0.1-linux-x86_64.tar.gz`、`loofah_2.0.1_amd64.deb` |
+| Windows x64 | `loofah-2.0.1-windows-x64.zip`、`loofah-2.0.1-windows-x64-setup.exe` |
+| macOS x86_64 | `loofah-2.0.1-macos-x86_64.dmg` |
+| Chrome 扩展 | `loofah-chrome-extension-2.0.1.zip` |
 
 ### Linux（x86_64）
 
 **Debian `.deb`（系统级安装，推荐 Debian 12+ / Ubuntu 22.04+）：**
 
 ```bash
-sudo apt install ./loofah_2.0.0_amd64.deb
-# 或：sudo dpkg -i loofah_2.0.0_amd64.deb && sudo apt-get -f install
+sudo apt install ./loofah_2.0.1_amd64.deb
+# 或：sudo dpkg -i loofah_2.0.1_amd64.deb && sudo apt-get -f install
 ```
 
 - 需要 glibc `>= 2.35`（Debian 12+ / Ubuntu 22.04+）、Qt5 运行时库（`libqt5core5a`、`libqt5gui5`、`libqt5widgets5`、`libqt5network5`、`libqt5dbus5`、`libqt5concurrent5`、`libqt5svg5`，新版 Ubuntu 提供 `t64` 替代包），并推荐安装 `fonts-noto-cjk`（中文界面字体）。
@@ -73,8 +73,8 @@ sudo apt install ./loofah_2.0.0_amd64.deb
 **便携 `tar.gz`（当前用户安装，无需 root）：**
 
 ```bash
-tar xzf loofah-2.0.0-linux-x86_64.tar.gz
-cd loofah-2.0.0-linux-x86_64
+tar xzf loofah-2.0.1-linux-x86_64.tar.gz
+cd loofah-2.0.1-linux-x86_64
 ./install.sh      # 安装到 ~/.local（支持 PREFIX / XDG_DATA_HOME / XDG_CONFIG_HOME / DESTDIR）
 loofah
 ```
@@ -90,16 +90,16 @@ loofah
 
 ### Windows（x64）
 
-**绿色 ZIP（免安装）：** 下载 `loofah-2.0.0-windows-x64.zip` 并解压，双击顶层目录 `loofah-2.0.0-windows-x64` 内的 `loofah.exe` 即可运行（包含 Qt 运行时 DLL/插件与 `README.txt`）；整个目录可移动到任意位置。
+**绿色 ZIP（免安装）：** 下载 `loofah-2.0.1-windows-x64.zip` 并解压，双击顶层目录 `loofah-2.0.1-windows-x64` 内的 `loofah.exe` 即可运行（包含 Qt 运行时 DLL/插件与 `README.txt`）；整个目录可移动到任意位置。
 
-**NSIS 安装程序：** 运行 `loofah-2.0.0-windows-x64-setup.exe`。按当前用户安装（无需管理员权限），默认安装到 `%LOCALAPPDATA%\Programs\Loofah`，并创建开始菜单与桌面快捷方式。
+**NSIS 安装程序：** 运行 `loofah-2.0.1-windows-x64-setup.exe`。按当前用户安装（无需管理员权限），默认安装到 `%LOCALAPPDATA%\Programs\Loofah`，并创建开始菜单与桌面快捷方式。
 
 - **卸载：** 打开「设置 → 应用 → 已安装的应用 → Loofah → 卸载」（或运行 `%LOCALAPPDATA%\Programs\Loofah\Uninstall.exe`）。卸载器会删除安装目录、快捷方式、卸载注册表项以及开机自启值 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Loofah`；`%APPDATA%\Loofah` 中的用户配置与任务状态以及已下载文件会保留。
 - **未签名提示：** 可执行文件与安装程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
 
 ### macOS（x86_64）
 
-下载 `loofah-2.0.0-macos-x86_64.dmg`，打开后将 `loofah.app` 拖入 `/Applications`。
+下载 `loofah-2.0.1-macos-x86_64.dmg`，打开后将 `loofah.app` 拖入 `/Applications`。
 
 - 应用为 ad-hoc 签名，**未公证**。首次打开会被 Gatekeeper 拦截：右键应用 → **打开**（或在「系统设置 → 隐私与安全性」中选择「仍要打开」）。也可以直接移除隔离属性：
 
@@ -118,7 +118,7 @@ loofah
 
 ### Chrome 扩展
 
-下载 `loofah-chrome-extension-2.0.0.zip`（ZIP 根目录直接是 `manifest.json`，解压后即可加载），或使用源码仓库中的 `extension/chrome` 目录：
+下载 `loofah-chrome-extension-2.0.1.zip`（ZIP 根目录直接是 `manifest.json`，解压后即可加载），或使用源码仓库中的 `extension/chrome` 目录：
 
 1. 在 Chrome（或 Edge）地址栏打开 `chrome://extensions`（Edge 为 `edge://extensions`）。
 2. 打开右上角「开发者模式」。
@@ -134,7 +134,7 @@ loofah
 
 ## 从旧版 NeatDM / neatdm-linux 升级
 
-Loofah 2.0.0 更换了旧版 `NeatDM` / `neatdm-linux` 标识，可执行文件名、包名、安装路径以及配置/数据目录均已变化。升级前请先退出旧版，并推荐按以下顺序操作：**先安装并首次启动 Loofah 完成自动迁移，再卸载旧版 neatdm-linux / NeatDM**。首次启动时，Loofah 会把旧的 `config.ini`、`tasks.json` 与未完成的临时文件复制到新的 `Loofah/loofah` 位置（同时改写所复制配置与任务中的默认临时目录），并把开机自启迁移为 `loofah.desktop` / `Run\Loofah` / `com.loofah.loofah.plist`（同时删除旧自启入口）。已存在的新文件不会被覆盖。旧 `NeatDM/neatdm-linux` 数据会作为回退备份保留，确认一切正常后可手动删除。Chrome 扩展名称与清单已变更，需重新加载 `loofah-chrome-extension-2.0.0.zip`（或源码 `extension/chrome`）。若先卸载了旧版且旧配置已不存在（旧自启入口也已删除），自启无法自动判断，请在 Loofah 的「设置」中手动重新开启「开机自动启动」。
+Loofah 2.0.0 更换了旧版 `NeatDM` / `neatdm-linux` 标识，可执行文件名、包名、安装路径以及配置/数据目录均已变化。升级前请先退出旧版，并推荐按以下顺序操作：**先安装并首次启动 Loofah 完成自动迁移，再卸载旧版 neatdm-linux / NeatDM**。首次启动时，Loofah 会把旧的 `config.ini`、`tasks.json` 与未完成的临时文件复制到新的 `Loofah/loofah` 位置（同时改写所复制配置与任务中的默认临时目录），并把开机自启迁移为 `loofah.desktop` / `Run\Loofah` / `com.loofah.loofah.plist`（同时删除旧自启入口）。已存在的新文件不会被覆盖。旧 `NeatDM/neatdm-linux` 数据会作为回退备份保留，确认一切正常后可手动删除。Chrome 扩展名称与清单已变更，需重新加载 `loofah-chrome-extension-2.0.1.zip`（或源码 `extension/chrome`）。若先卸载了旧版且旧配置已不存在（旧自启入口也已删除），自启无法自动判断，请在 Loofah 的「设置」中手动重新开启「开机自动启动」。
 
 ## 构建
 
@@ -231,7 +231,7 @@ Windows 下可执行文件为 `build\loofah.exe`；macOS 下运行 `build/loofah
 | `--quit-when-done` | 所有任务完成后退出（配合 `--headless`） |
 | `--minimized` | 启动后隐藏主窗口（系统托盘可用时） |
 | `--screenshot <file>` | 启动后截图保存并退出（测试用） |
-| `--help` / `--version` | 显示帮助 / 版本号（`2.0.0`） |
+| `--help` / `--version` | 显示帮助 / 版本号（`2.0.1`） |
 
 浏览器集成：安装随附的 Loofah Chrome 扩展或官方 NeatDownloadManager 扩展即可，扩展会自动连接 `ws://127.0.0.1:10007/download`，无需额外配置。若本程序未运行，扩展回退为浏览器原生下载。
 
@@ -258,14 +258,14 @@ Windows 下可执行文件为 `build\loofah.exe`；macOS 下运行 `build/loofah
 | `src/loofah/install.sh` | 安装到当前用户（默认前缀 `~/.local`，无需 root；未构建时自动 qmake && make）：程序、图标、桌面入口与 XDG 自启项。支持 `PREFIX`、`XDG_DATA_HOME`、`XDG_CONFIG_HOME`、`DESTDIR`。 |
 | `src/loofah/uninstall.sh` | 卸载（仅删除上述四个文件，保留配置、任务状态与下载数据）。 |
 | `src/loofah/package.sh` | 打包发布版：`dist/loofah-<版本>-linux-x86_64.tar.gz`（含可执行文件、图标、`install.sh`、`uninstall.sh`、`README.txt` 与 `.sha256`）。 |
-| `src/loofah/package_deb.sh` | 生成 `dist/loofah_<版本>_<架构>.deb` 及 `.sha256`（仅用 `ar`/`tar`，不依赖 `dpkg-deb`）。支持 `VERSION`（默认 `2.0.0`）、`ARCH`（默认 `amd64`）、`DIST_DIR`。 |
-| `extension/package_extension.sh` | 将 `extension/chrome/` 打包为 `dist/loofah-chrome-extension-2.0.0.zip` 及 `.sha256`，ZIP 根目录为 `manifest.json`。支持 `DIST_DIR`。 |
+| `src/loofah/package_deb.sh` | 生成 `dist/loofah_<版本>_<架构>.deb` 及 `.sha256`（仅用 `ar`/`tar`，不依赖 `dpkg-deb`）。支持 `VERSION`（默认 `2.0.1`）、`ARCH`（默认 `amd64`）、`DIST_DIR`。 |
+| `extension/package_extension.sh` | 将 `extension/chrome/` 打包为 `dist/loofah-chrome-extension-2.0.1.zip` 及 `.sha256`，ZIP 根目录为 `manifest.json`。支持 `DIST_DIR`。 |
 
 Windows 与 macOS 产物由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在 `v*` tag 推送或手动 `workflow_dispatch`（`tag` 输入）时构建：
 
 - Linux（`ubuntu-22.04`）：安装 Qt5 开发包、构建，运行 `package_deb.sh` 与 `package.sh`，上传 `.deb`、`.tar.gz` 与 `.sha256`。
-- Windows（`windows-2022`）：MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`，qmake/nmake 构建，`windeployqt` 部署，生成绿色包 `loofah-2.0.0-windows-x64.zip` 与 NSIS 安装程序 `loofah-2.0.0-windows-x64-setup.exe`（脚本 [`packaging/windows/loofah.nsi`](packaging/windows/loofah.nsi)），两者各生成 `.sha256`。
-- macOS（`macos-15-intel`）：Qt 5.15.2 `clang_64`，qmake/make，`macdeployqt`，ad-hoc `codesign`，生成 `loofah-2.0.0-macos-x86_64.dmg` 及 `.sha256`。
+- Windows（`windows-2022`）：MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`，qmake/nmake 构建，`windeployqt` 部署，生成绿色包 `loofah-2.0.1-windows-x64.zip` 与 NSIS 安装程序 `loofah-2.0.1-windows-x64-setup.exe`（脚本 [`packaging/windows/loofah.nsi`](packaging/windows/loofah.nsi)），两者各生成 `.sha256`。
+- macOS（`macos-15-intel`）：Qt 5.15.2 `clang_64`，qmake/make，`macdeployqt`，ad-hoc `codesign`，生成 `loofah-2.0.1-macos-x86_64.dmg` 及 `.sha256`。
 - 扩展（`ubuntu-22.04`）：运行 `extension/package_extension.sh` 并上传 ZIP 及 `.sha256`。
 - 发布 job：下载全部产物并用 `gh release upload --clobber` 上传到 GitHub Release。
 

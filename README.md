@@ -45,22 +45,22 @@ The desktop app listens on `127.0.0.1:10007` and accepts download requests from 
 
 ## Download & Install
 
-All release artifacts and their `.sha256` checksum files are on the [GitHub Releases page](https://github.com/RabbitAn/loofah/releases/latest) (version `2.0.0`). Project page: [https://rabbitan.github.io/loofah/](https://rabbitan.github.io/loofah/). Release assets:
+All release artifacts and their `.sha256` checksum files are on the [GitHub Releases page](https://github.com/RabbitAn/loofah/releases/latest) (version `2.0.1`). Project page: [https://rabbitan.github.io/loofah/](https://rabbitan.github.io/loofah/). Release assets:
 
 | Platform | Artifact |
 | --- | --- |
-| Linux x86_64 | `loofah-2.0.0-linux-x86_64.tar.gz`, `loofah_2.0.0_amd64.deb` |
-| Windows x64 | `loofah-2.0.0-windows-x64.zip`, `loofah-2.0.0-windows-x64-setup.exe` |
-| macOS x86_64 | `loofah-2.0.0-macos-x86_64.dmg` |
-| Chrome extension | `loofah-chrome-extension-2.0.0.zip` |
+| Linux x86_64 | `loofah-2.0.1-linux-x86_64.tar.gz`, `loofah_2.0.1_amd64.deb` |
+| Windows x64 | `loofah-2.0.1-windows-x64.zip`, `loofah-2.0.1-windows-x64-setup.exe` |
+| macOS x86_64 | `loofah-2.0.1-macos-x86_64.dmg` |
+| Chrome extension | `loofah-chrome-extension-2.0.1.zip` |
 
 ### Linux (x86_64)
 
 **Debian `.deb` (system-wide, recommended for Debian 12+ / Ubuntu 22.04+):**
 
 ```bash
-sudo apt install ./loofah_2.0.0_amd64.deb
-# or: sudo dpkg -i loofah_2.0.0_amd64.deb && sudo apt-get -f install
+sudo apt install ./loofah_2.0.1_amd64.deb
+# or: sudo dpkg -i loofah_2.0.1_amd64.deb && sudo apt-get -f install
 ```
 
 - Requires glibc `>= 2.35` (Debian 12+ / Ubuntu 22.04+), Qt5 runtime libraries (`libqt5core5a`, `libqt5gui5`, `libqt5widgets5`, `libqt5network5`, `libqt5dbus5`, `libqt5concurrent5`, `libqt5svg5`, with the `t64` alternatives on newer Ubuntu releases) and recommends `fonts-noto-cjk` for the Chinese UI.
@@ -70,8 +70,8 @@ sudo apt install ./loofah_2.0.0_amd64.deb
 **Portable `tar.gz` (per-user, no root):**
 
 ```bash
-tar xzf loofah-2.0.0-linux-x86_64.tar.gz
-cd loofah-2.0.0-linux-x86_64
+tar xzf loofah-2.0.1-linux-x86_64.tar.gz
+cd loofah-2.0.1-linux-x86_64
 ./install.sh      # installs to ~/.local (PREFIX/XDG_DATA_HOME/XDG_CONFIG_HOME/DESTDIR supported)
 loofah
 ```
@@ -80,16 +80,16 @@ loofah
 
 ### Windows (x64)
 
-**Green ZIP (portable):** download `loofah-2.0.0-windows-x64.zip`, extract it, and run `loofah.exe` inside the top-level `loofah-2.0.0-windows-x64` folder (includes Qt runtime DLLs/plugins and `README.txt`). The folder can be moved anywhere.
+**Green ZIP (portable):** download `loofah-2.0.1-windows-x64.zip`, extract it, and run `loofah.exe` inside the top-level `loofah-2.0.1-windows-x64` folder (includes Qt runtime DLLs/plugins and `README.txt`). The folder can be moved anywhere.
 
-**NSIS installer:** run `loofah-2.0.0-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\Loofah`, and creates Start Menu and Desktop shortcuts.
+**NSIS installer:** run `loofah-2.0.1-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\Loofah`, and creates Start Menu and Desktop shortcuts.
 
 - **Uninstall:** open Settings → Apps → Installed apps → Loofah → Uninstall (or run `%LOCALAPPDATA%\Programs\Loofah\Uninstall.exe`). The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Loofah` autostart value. User configuration and task state in `%APPDATA%\Loofah` and downloaded files are kept.
 - **Unsigned binary:** the executable and installer are not code-signed. On first launch Windows SmartScreen may warn; choose "More info → Run anyway".
 
 ### macOS (x86_64)
 
-Download `loofah-2.0.0-macos-x86_64.dmg`, open it and drag `loofah.app` to `/Applications`.
+Download `loofah-2.0.1-macos-x86_64.dmg`, open it and drag `loofah.app` to `/Applications`.
 
 - The app is ad-hoc signed and **not notarized**. On first launch macOS Gatekeeper blocks it; right-click the app → **Open** (or System Settings → Privacy & Security → Open Anyway). Alternatively remove the quarantine attribute:
 
@@ -108,7 +108,7 @@ Download `loofah-2.0.0-macos-x86_64.dmg`, open it and drag `loofah.app` to `/App
 
 ### Chrome extension
 
-Download `loofah-chrome-extension-2.0.0.zip` (the ZIP root is `manifest.json`, so it can be loaded directly after extraction), or use the source directory `extension/chrome` from a checkout:
+Download `loofah-chrome-extension-2.0.1.zip` (the ZIP root is `manifest.json`, so it can be loaded directly after extraction), or use the source directory `extension/chrome` from a checkout:
 
 1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
 2. Enable **Developer mode** (top right).
@@ -124,7 +124,7 @@ Notes:
 
 ## Upgrading from NeatDM / neatdm-linux
 
-Loofah 2.0.0 replaces the old `NeatDM` / `neatdm-linux` identity, so the executable name, package names, install paths and configuration/data directories have changed. Quit the old version first, then use this recommended order: **install Loofah and launch it once so the automatic migration runs, then uninstall the old neatdm-linux / NeatDM version**. On first launch Loofah copies the old `config.ini`, `tasks.json` and unfinished temporary files into the new `Loofah/loofah` locations (rewriting the default temporary directory in the copied configuration and task state), and recreates the autostart entry as `loofah.desktop` / `Run\Loofah` / `com.loofah.loofah.plist` while removing the old autostart entry. Existing new files are never overwritten. The old `NeatDM/neatdm-linux` data is kept as a fallback backup, so you can delete it manually once you have verified that everything works. The Chrome extension must be reloaded from `loofah-chrome-extension-2.0.0.zip` (or `extension/chrome`), because its name and manifest changed. If you uninstall the old version first and the old configuration no longer exists (and the old autostart entry is gone), autostart cannot be detected automatically — enable "Start automatically at login" again manually in Loofah's Settings.
+Loofah 2.0.0 replaces the old `NeatDM` / `neatdm-linux` identity, so the executable name, package names, install paths and configuration/data directories have changed. Quit the old version first, then use this recommended order: **install Loofah and launch it once so the automatic migration runs, then uninstall the old neatdm-linux / NeatDM version**. On first launch Loofah copies the old `config.ini`, `tasks.json` and unfinished temporary files into the new `Loofah/loofah` locations (rewriting the default temporary directory in the copied configuration and task state), and recreates the autostart entry as `loofah.desktop` / `Run\Loofah` / `com.loofah.loofah.plist` while removing the old autostart entry. Existing new files are never overwritten. The old `NeatDM/neatdm-linux` data is kept as a fallback backup, so you can delete it manually once you have verified that everything works. The Chrome extension must be reloaded from `loofah-chrome-extension-2.0.1.zip` (or `extension/chrome`), because its name and manifest changed. If you uninstall the old version first and the old configuration no longer exists (and the old autostart entry is gone), autostart cannot be detected automatically — enable "Start automatically at login" again manually in Loofah's Settings.
 
 ## Build
 
@@ -221,7 +221,7 @@ Command-line options:
 | `--quit-when-done` | Exit when all tasks finish (use with `--headless`) |
 | `--minimized` | Start hidden in the tray (if a system tray is available) |
 | `--screenshot <file>` | Save a window screenshot and exit (test helper) |
-| `--help` / `--version` | Show help / print version (`2.0.0`) |
+| `--help` / `--version` | Show help / print version (`2.0.1`) |
 
 Browser integration: install either the bundled Loofah Chrome extension or the official NeatDownloadManager extension. The extension connects to `ws://127.0.0.1:10007/download` automatically; if the desktop app is not running, it falls back to the browser's native download.
 
@@ -248,14 +248,14 @@ Run from `src/loofah` (or repo root for the extension):
 | `src/loofah/install.sh` | Installs the binary, icon, desktop entry and XDG autostart entry for the current user (default prefix `~/.local`, no root; builds first if needed). Supports `PREFIX`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `DESTDIR`. |
 | `src/loofah/uninstall.sh` | Removes the four installed files only; keeps configuration, task state and downloaded files. |
 | `src/loofah/package.sh` | Builds and produces `dist/loofah-<version>-linux-x86_64.tar.gz` (+ `.sha256`), containing the binary, icon, `install.sh`, `uninstall.sh` and `README.txt`. |
-| `src/loofah/package_deb.sh` | Builds (if needed) and produces `dist/loofah_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `2.0.0`), `ARCH` (default `amd64`), `DIST_DIR`. |
-| `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/loofah-chrome-extension-2.0.0.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
+| `src/loofah/package_deb.sh` | Builds (if needed) and produces `dist/loofah_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `2.0.1`), `ARCH` (default `amd64`), `DIST_DIR`. |
+| `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/loofah-chrome-extension-2.0.1.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
 
 Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on tags `v*` (or manual `workflow_dispatch` with a `tag` input):
 
 - Linux (`ubuntu-22.04`): installs Qt5 dev packages, builds, runs `package_deb.sh` and `package.sh`, uploads `.deb`, `.tar.gz` and `.sha256`.
-- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`loofah-2.0.0-windows-x64.zip`) and the NSIS installer from [`packaging/windows/loofah.nsi`](packaging/windows/loofah.nsi) (`loofah-2.0.0-windows-x64-setup.exe`), plus `.sha256` for both.
-- macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `loofah-2.0.0-macos-x86_64.dmg` (+ `.sha256`).
+- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`loofah-2.0.1-windows-x64.zip`) and the NSIS installer from [`packaging/windows/loofah.nsi`](packaging/windows/loofah.nsi) (`loofah-2.0.1-windows-x64-setup.exe`), plus `.sha256` for both.
+- macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `loofah-2.0.1-macos-x86_64.dmg` (+ `.sha256`).
 - Extension (`ubuntu-22.04`): runs `extension/package_extension.sh` and uploads the ZIP (+ `.sha256`).
 - Publish job: downloads all artifacts and uploads them to the GitHub Release with `gh release upload --clobber`.
 
