@@ -990,7 +990,8 @@ void MainWindow::setupTray()
         return;
     m_tray = new QSystemTrayIcon(makeTrayIcon(), this);
     QMenu* menu = new QMenu(this);
-    // 菜单顶部标题：应用图标 + 名称，不响应鼠标
+#if !defined(Q_OS_LINUX)
+    // 菜单顶部标题：应用图标 + 名称，不响应鼠标（Linux 托盘菜单首项显示为空白，跳过）
     QWidgetAction* headerAction = new QWidgetAction(menu);
     QWidget* header = new QWidget(menu);
     header->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1010,6 +1011,7 @@ void MainWindow::setupTray()
     headerAction->setDefaultWidget(header);
     menu->addAction(headerAction);
     menu->addSeparator();
+#endif
     QAction* actShow = menu->addAction(QStringLiteral("显示主窗口"));
     connect(actShow, &QAction::triggered, this, [this]() {
         showNormal();
