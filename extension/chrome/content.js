@@ -1,4 +1,4 @@
-// Loofah Chrome 扩展内容脚本：媒体候选嗅探与页面内 Shadow DOM 面板。
+// LDM Chrome 扩展内容脚本：媒体候选嗅探与页面内 Shadow DOM 面板。
 (function () {
   "use strict";
 
@@ -47,7 +47,7 @@
     "  touch-action: none;",
     "}",
     ".header.dragging { cursor: grabbing; }",
-    ".logo { display: inline-flex; width: 18px; height: 18px; color: #7BC47F; flex: 0 0 auto; }",
+    ".logo { display: inline-flex; width: 18px; height: 18px; color: #F4F1EA; flex: 0 0 auto; }",
     ".logo svg { width: 18px; height: 18px; display: block; }",
     ".title {",
     "  flex: 1 1 auto;",
@@ -82,8 +82,8 @@
     ".toast.ok {",
     "  display: block;",
     "  color: #E6E8EA;",
-    "  background: rgba(123, 196, 127, 0.22);",
-    "  border: 1px solid rgba(123, 196, 127, 0.5);",
+    "  background: rgba(62, 198, 168, 0.22);",
+    "  border: 1px solid rgba(62, 198, 168, 0.5);",
     "}",
     ".toast.fail {",
     "  display: block;",
@@ -111,8 +111,8 @@
     "  border: 1px solid rgba(255, 255, 255, 0.06);",
     "  cursor: pointer;",
     "}",
-    ".item:hover { background: rgba(123, 196, 127, 0.14); border-color: rgba(123, 196, 127, 0.45); }",
-    ".item.sent { border-color: rgba(123, 196, 127, 0.65); }",
+    ".item:hover { background: rgba(62, 198, 168, 0.14); border-color: rgba(62, 198, 168, 0.45); }",
+    ".item.sent { border-color: rgba(62, 198, 168, 0.65); }",
     ".item .name {",
     "  font-size: 12px;",
     "  font-weight: 600;",
@@ -128,18 +128,17 @@
     "  align-items: center;",
     "  gap: 6px;",
     "}",
-    ".item .type { color: #7BC47F; font-weight: 600; }"
+    ".item .type { color: #3EC6A8; font-weight: 600; }"
   ].join("\n");
 
-  // 品牌标识：丝瓜网格球（圆 + 两条经线弧 + 一条纬线弧），与新版图标一致
+  // 品牌标识：LDM 字母标识，与新版图标一致
   var LOGO_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" data-logo="loofah">' +
-    '<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-    '<circle cx="12" cy="12" r="8"/>' +
-    '<path d="M12 4 A4 8 0 0 0 12 20"/>' +
-    '<path d="M12 4 A4 8 0 0 1 12 20"/>' +
-    '<path d="M4 12 A8 4 0 0 0 20 12"/>' +
+    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" data-logo="ldm">' +
+    '<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M4.5 7.1 V16.1 H7.9"/>' +
+    '<path d="M9.75 7.1 H11.6 C13.5 7.1 14.6 8.6 14.6 11.6 C14.6 14.6 13.5 16.1 11.6 16.1 H9.75 Z"/>' +
     '</g>' +
+    '<path d="M16.5 16.1 V7.5 L18.75 12 L21 7.5 V16.1" stroke="#3EC6A8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
     "</svg>";
 
   var isTopFrame = false;
@@ -475,7 +474,7 @@
     if (!isTopFrame) return false;
     if (host && host.isConnected) return true;
     if (!document.documentElement) return false;
-    var existing = document.getElementById("loofah-panel-host");
+    var existing = document.getElementById("ldm-panel-host");
     if (existing && existing.shadowRoot) {
       host = existing;
       shadow = host.shadowRoot;
@@ -486,7 +485,7 @@
     }
 
     host = document.createElement("div");
-    host.id = "loofah-panel-host";
+    host.id = "ldm-panel-host";
     host.style.position = "fixed";
     host.style.right = "16px";
     host.style.bottom = "16px";
@@ -511,7 +510,7 @@
 
     var title = document.createElement("span");
     title.className = "title";
-    title.textContent = t("panelTitle", "Loofah");
+    title.textContent = t("panelTitle", "LDM");
 
     var close = document.createElement("button");
     close.type = "button";
@@ -606,8 +605,8 @@
     if (!createPanel()) return;
     if (!toastEl) return;
     toastEl.textContent = ok
-      ? t("panelSent", "Sent to Loofah")
-      : t("panelFailed", "Loofah not connected");
+      ? t("panelSent", "Sent to LDM")
+      : t("panelFailed", "LDM not connected");
     toastEl.className = "toast " + (ok ? "ok" : "fail");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {

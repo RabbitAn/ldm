@@ -1,8 +1,8 @@
 // 托盘图标模块测试（不依赖窗口，使用 offscreen 平台）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-/*   g++ -std=c++17 -fPIC -I src/loofah/src $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core) \
-       tests/tray_icon_test.cpp src/loofah/src/ui/trayicon.cpp \
+/*   g++ -std=c++17 -fPIC -I src/ldm/src $(pkg-config --cflags Qt5Widgets Qt5Gui Qt5Core) \
+       tests/tray_icon_test.cpp src/ldm/src/ui/trayicon.cpp \
        $(pkg-config --libs Qt5Widgets Qt5Gui Qt5Core) -o tests/tmp/tray_icon_test
 // 运行：QT_QPA_PLATFORM=offscreen tests/tmp/tray_icon_test */
 #include <QApplication>
@@ -63,17 +63,17 @@ int main(int argc, char** argv)
     auto bgAt = [](TrayState state) {
         return makeTrayIcon(-1, state).pixmap(64, 64).toImage().pixelColor(10, 10);
     };
-    check("下载中/空闲底色为墨绿", bgAt(TrayState::Idle) == QColor(0x10, 0x23, 0x1C));
-    check("完成闪现底色为绿", bgAt(TrayState::CompletedFlash) == QColor(0x2E, 0x7D, 0x4F));
+    check("下载中/空闲底色为深墨蓝", bgAt(TrayState::Idle) == QColor(0x0F, 0x1B, 0x2D));
+    check("完成闪现底色为绿", bgAt(TrayState::CompletedFlash) == QColor(0x2E, 0x9E, 0x6B));
     check("错误底色为红", bgAt(TrayState::Error) == QColor(0xC0, 0x56, 0x4A));
     check("暂停底色为灰", bgAt(TrayState::Paused) == QColor(0x6B, 0x71, 0x77));
 
     // 提示文字
     check("下载中提示文字",
-          trayTooltip(true, 2) == QStringLiteral("Loofah · 正在下载 2 项"),
+          trayTooltip(true, 2) == QStringLiteral("LDM · 正在下载 2 项"),
           trayTooltip(true, 2));
     check("空闲提示文字为默认文案",
-          trayTooltip(false, 0) == QStringLiteral("Loofah · 开源跨平台下载器"),
+          trayTooltip(false, 0) == QStringLiteral("LDM · 开源跨平台下载器"),
           trayTooltip(false, 0));
 
     if (fails == 0) {

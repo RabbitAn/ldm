@@ -3,7 +3,7 @@
 #include <QString>
 #include <QStringList>
 
-// 旧版数据与开机自启迁移：把 NeatDM / neatdm-linux 的配置、任务列表、临时文件与自启入口迁移到 Loofah / loofah。
+// 旧版数据与开机自启迁移：把 Loofah / loofah 或 NeatDM / neatdm-linux 的配置、任务列表、临时文件与自启入口迁移到 LDM / ldm。
 // 迁移按文件独立判断，不覆盖已存在的新文件，旧数据保留不删；失败只收集警告，不中断启动。
 namespace Migration {
 

@@ -6,8 +6,8 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName("Loofah");
-    QCoreApplication::setApplicationName("loofah");
+    QCoreApplication::setOrganizationName("LDM");
+    QCoreApplication::setApplicationName("ldm");
     Settings::instance().load();
     DownloadManager mgr;
     int got = 0; QString gotId;

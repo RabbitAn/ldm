@@ -3,23 +3,23 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>loofah</string>
+    <string>ldm</string>
     <key>CFBundleIdentifier</key>
-    <string>com.loofah.loofah</string>
+    <string>com.ldm.ldm</string>
     <key>CFBundleName</key>
-    <string>Loofah</string>
+    <string>LDM</string>
     <key>CFBundleDisplayName</key>
-    <string>Loofah</string>
+    <string>LDM</string>
     <key>CFBundleIconFile</key>
-    <string>loofah.icns</string>
+    <string>ldm.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
     <string>????</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.1</string>
+    <string>3.0.0</string>
     <key>CFBundleVersion</key>
-    <string>2.0.1</string>
+    <string>3.0.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>LSMinimumSystemVersion</key>

@@ -323,7 +323,7 @@ Result migrateLegacyData(const Paths& oldPaths, const Paths& newPaths, const QSt
     //       新目录缺失而旧目录存在的一律补齐（已有文件不覆盖，未引用的文件不复制），
     //       保证首次复制失败或中途中断后，后续启动仍能回填临时文件。
     //       已完成任务不再回填（其临时文件已改名移走，旧目录中的残留是过期数据）；
-    //       旧目录中没有对应文件的任务（Loofah 中新建的任务）直接跳过，不产生警告。
+    //       旧目录中没有对应文件的任务（新版本中新建的任务）直接跳过，不产生警告。
     if (configTempRewritten || rewrittenTasks > 0) {
         const int copied = copyTempFilesInDir(oldPaths.tempDir, newPaths.tempDir, result.warnings);
         result.tempCopied = copied > 0;
@@ -401,24 +401,28 @@ Result migrateIfNeeded()
     const QString savedOrg = QCoreApplication::organizationName();
     const QString savedApp = QCoreApplication::applicationName();
 
-    // 临时切换为旧标识，计算旧版路径
-    QCoreApplication::setOrganizationName(QStringLiteral("NeatDM"));
-    QCoreApplication::setApplicationName(QStringLiteral("neatdm-linux"));
-    Paths oldPaths;
-    oldPaths.configFile = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-                          + QStringLiteral("/config.ini");
-    oldPaths.tasksFile = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + QStringLiteral("/tasks.json");
-    oldPaths.tempDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
-                       + QStringLiteral("/temp");
+    // 按优先级准备旧版路径：先迁移 Loofah，再尝试 NeatDM（缺失文件由前者决定，不覆盖已有新文件）
+    struct LegacySource {
+        QString org;
+        QString app;
+        QString autostartEntry;
+    };
+    QList<LegacySource> sources;
 #if defined(Q_OS_WIN)
-    oldPaths.autostartEntry = QStringLiteral("NeatDM");
+    sources.append({QStringLiteral("Loofah"), QStringLiteral("loofah"), QStringLiteral("Loofah")});
+    sources.append({QStringLiteral("NeatDM"), QStringLiteral("neatdm-linux"), QStringLiteral("NeatDM")});
 #elif defined(Q_OS_MACOS)
-    oldPaths.autostartEntry = QDir::homePath()
-                              + QStringLiteral("/Library/LaunchAgents/com.neatdm.neatdm-linux.plist");
+    sources.append({QStringLiteral("Loofah"), QStringLiteral("loofah"),
+                    QDir::homePath() + QStringLiteral("/Library/LaunchAgents/com.loofah.loofah.plist")});
+    sources.append({QStringLiteral("NeatDM"), QStringLiteral("neatdm-linux"),
+                    QDir::homePath() + QStringLiteral("/Library/LaunchAgents/com.neatdm.neatdm-linux.plist")});
 #else
-    oldPaths.autostartEntry = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
-                              + QStringLiteral("/autostart/neatdm-linux.desktop");
+    sources.append({QStringLiteral("Loofah"), QStringLiteral("loofah"),
+                    QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+                        + QStringLiteral("/autostart/loofah.desktop")});
+    sources.append({QStringLiteral("NeatDM"), QStringLiteral("neatdm-linux"),
+                    QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
+                        + QStringLiteral("/autostart/neatdm-linux.desktop")});
 #endif
 
     // 切换回调用方的新标识（当前组织名/应用名），计算新路径
@@ -433,12 +437,28 @@ Result migrateIfNeeded()
                        + QStringLiteral("/temp");
     newPaths.autostartEntry = autostartFilePath();
 
-    const Result result =
-        migrateLegacyData(oldPaths, newPaths, QCoreApplication::applicationFilePath());
+    Result result;
+    for (const LegacySource& src : sources) {
+        QCoreApplication::setOrganizationName(src.org);
+        QCoreApplication::setApplicationName(src.app);
+        Paths oldPaths;
+        oldPaths.configFile = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+                              + QStringLiteral("/config.ini");
+        oldPaths.tasksFile = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                             + QStringLiteral("/tasks.json");
+        oldPaths.tempDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
+                           + QStringLiteral("/temp");
+        oldPaths.autostartEntry = src.autostartEntry;
+        QCoreApplication::setOrganizationName(savedOrg);
+        QCoreApplication::setApplicationName(savedApp);
 
-    QCoreApplication::setOrganizationName(savedOrg);
-    QCoreApplication::setApplicationName(savedApp);
+        const Result r = migrateLegacyData(oldPaths, newPaths, QCoreApplication::applicationFilePath());
+        result.configMigrated = result.configMigrated || r.configMigrated;
+        result.tasksMigrated = result.tasksMigrated || r.tasksMigrated;
+        result.tempCopied = result.tempCopied || r.tempCopied;
+        result.autostartMigrated = result.autostartMigrated || r.autostartMigrated;
+        result.warnings += r.warnings;
+    }
     return result;
 }
-
 } // namespace Migration

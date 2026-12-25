@@ -154,7 +154,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
     auto integration = makePage();
     auto* hint = new QLabel(
-        QStringLiteral("在浏览器中安装官方 NeatDownloadManager 扩展或 Loofah 扩展后，下载会自动交给 Loofah。"), this);
+        QStringLiteral("在浏览器中安装官方 NeatDownloadManager 扩展或 LDM 扩展后，下载会自动交给 LDM。"), this);
     hint->setObjectName(QStringLiteral("dialogSub"));
     hint->setWordWrap(true);
     integration.second->addRow(hint);

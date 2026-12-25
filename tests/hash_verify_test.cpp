@@ -1,13 +1,13 @@
 // 下载完成后 MD5 / SHA-256 校验流水线测试（不依赖 GUI）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-//   moc-qt5 src/loofah/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
-//   moc-qt5 src/loofah/src/core/networker.h -o tests/tmp/moc_networker.cpp
-//   moc-qt5 src/loofah/src/core/settings.h -o tests/tmp/moc_settings.cpp
-//   moc-qt5 src/loofah/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
-//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/loofah/src -I tests/tmp
+//   moc-qt5 src/ldm/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
+//   moc-qt5 src/ldm/src/core/networker.h -o tests/tmp/moc_networker.cpp
+//   moc-qt5 src/ldm/src/core/settings.h -o tests/tmp/moc_settings.cpp
+//   moc-qt5 src/ldm/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
+//   g++ -std=c++17 -fPIC -Wall -Wextra -I src/ldm/src -I tests/tmp
 //       $(pkg-config --cflags Qt5Core Qt5Network Qt5Concurrent Qt5DBus)
-//       tests/hash_verify_test.cpp tests/tmp/moc_*.cpp src/loofah/src/core/*.cpp
+//       tests/hash_verify_test.cpp tests/tmp/moc_*.cpp src/ldm/src/core/*.cpp
 //       $(pkg-config --libs Qt5Core Qt5Network Qt5Concurrent Qt5DBus)
 //       -o tests/tmp/hash_verify_test
 // 运行：需要 testserver.py 在 18080 端口运行，并设置 TEST_OUT 与 XDG_* 指向临时目录。
@@ -114,20 +114,20 @@ int main(int argc, char** argv)
     // 未显式指定 XDG 目录时指向临时目录，避免污染真实配置与任务状态
     if (qEnvironmentVariableIsEmpty("XDG_DATA_HOME"))
         qputenv("XDG_DATA_HOME",
-                QDir::tempPath().toUtf8() + "/loofah-hash-test-data");
+                QDir::tempPath().toUtf8() + "/ldm-hash-test-data");
     if (qEnvironmentVariableIsEmpty("XDG_CONFIG_HOME"))
         qputenv("XDG_CONFIG_HOME",
-                QDir::tempPath().toUtf8() + "/loofah-hash-test-config");
+                QDir::tempPath().toUtf8() + "/ldm-hash-test-config");
 
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
-    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
+    QCoreApplication::setApplicationName(QStringLiteral("ldm"));
     Settings::instance().load();
     Settings::instance().verifyHash = true;
 
     QString outDir = QString::fromLocal8Bit(qgetenv("TEST_OUT"));
     if (outDir.isEmpty())
-        outDir = QDir::tempPath() + QStringLiteral("/loofah-hash-test-out");
+        outDir = QDir::tempPath() + QStringLiteral("/ldm-hash-test-out");
     QDir().mkpath(outDir);
 
     int passes = 0;

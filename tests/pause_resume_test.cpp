@@ -1,12 +1,12 @@
 // 暂停/继续核心逻辑测试（不依赖 GUI）
 // 编译（在仓库根目录执行）：
 //   mkdir -p tests/tmp
-//   moc-qt5 src/loofah/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
-//   moc-qt5 src/loofah/src/core/networker.h -o tests/tmp/moc_networker.cpp
-//   moc-qt5 src/loofah/src/core/settings.h -o tests/tmp/moc_settings.cpp
-//   moc-qt5 src/loofah/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
-//   g++ -std=c++17 -fPIC -I src/loofah/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
-//       tests/pause_resume_test.cpp tests/tmp/moc_*.cpp src/loofah/src/core/*.cpp \
+//   moc-qt5 src/ldm/src/core/downloadmanager.h -o tests/tmp/moc_downloadmanager.cpp
+//   moc-qt5 src/ldm/src/core/networker.h -o tests/tmp/moc_networker.cpp
+//   moc-qt5 src/ldm/src/core/settings.h -o tests/tmp/moc_settings.cpp
+//   moc-qt5 src/ldm/src/core/hlsrunner.h -o tests/tmp/moc_hlsrunner.cpp
+//   g++ -std=c++17 -fPIC -I src/ldm/src -I tests/tmp $(pkg-config --cflags Qt5Core Qt5Network) \
+//       tests/pause_resume_test.cpp tests/tmp/moc_*.cpp src/ldm/src/core/*.cpp \
 //       $(pkg-config --libs Qt5Core Qt5Network) -o tests/tmp/pause_resume_test
 // 运行：需要 testserver.py 在 18080 端口运行，并设置 TEST_OUT 与 XDG_* 指向临时目录。
 #include <QCoreApplication>
@@ -19,8 +19,8 @@
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
-    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
+    QCoreApplication::setApplicationName(QStringLiteral("ldm"));
     Settings::instance().load();
 
     DownloadManager mgr;

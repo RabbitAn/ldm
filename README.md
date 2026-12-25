@@ -1,8 +1,8 @@
-# Loofah — Cross-platform open-source download manager
+# LDM — Cross-platform open-source download manager
 
 English | [简体中文](README.zh-CN.md)
 
-Loofah is a cross-platform desktop download manager built with Qt5/C++: a multi-connection download engine, HLS (m3u8) downloader/merger, built-in MD5/SHA-256 verification, a frameless native-style UI with light/dark themes, and a local WebSocket server compatible with the official NeatDownloadManager browser extension protocol. It runs on Linux, Windows and macOS, and ships with its own Manifest V3 Chrome extension (download takeover, context menu, media sniffing panel and popup status).
+LDM is a cross-platform desktop download manager built with Qt5/C++: a multi-connection download engine, HLS (m3u8) downloader/merger, built-in MD5/SHA-256 verification, a frameless native-style UI with light/dark themes, and a local WebSocket server compatible with the official NeatDownloadManager browser extension protocol. It runs on Linux, Windows and macOS, and ships with its own Manifest V3 Chrome extension (download takeover, context menu, media sniffing panel and popup status).
 
 The desktop app listens on `127.0.0.1:10007` and accepts download requests from the browser extension over `ws://127.0.0.1:10007/download` (subprotocol `neatextension.v1`).
 
@@ -26,12 +26,12 @@ The desktop app listens on `127.0.0.1:10007` and accepts download requests from 
   - Multi-select: Ctrl / Shift selection, Ctrl+A select all, Delete key, batch resume / pause / delete (deleting completed or verification-failed tasks asks once whether to delete the files too).
   - New download dialog (with optional expected MD5 / SHA-256), categorized Settings dialog, empty-list onboarding.
   - Single instance: only one instance per user; launching again wakes the existing main window (restoring it from the tray/minimized state) and exits, avoiding port conflicts and duplicate tray icons.
-- **Tray and autostart**: mesh-ball tray icon that changes color by state (green accent pulsing while downloading, green flash on completion, red on error, gray when paused, static when idle); tray menu header shows the app icon and Loofah title. System notifications appear on incoming download requests, download completion and verification failure (via `org.freedesktop.Notifications` D-Bus on Linux, falling back to tray balloons; not shown in `--headless` mode). Closing the window minimizes to the tray; optional launch at login (XDG autostart on Linux, registry Run key on Windows, LaunchAgent on macOS).
+- **Tray and autostart**: mesh-ball tray icon that changes color by state (green accent pulsing while downloading, green flash on completion, red on error, gray when paused, static when idle); tray menu header shows the app icon and LDM title. System notifications appear on incoming download requests, download completion and verification failure (via `org.freedesktop.Notifications` D-Bus on Linux, falling back to tray balloons; not shown in `--headless` mode). Closing the window minimizes to the tray; optional launch at login (XDG autostart on Linux, registry Run key on Windows, LaunchAgent on macOS).
 - **Install / uninstall / packaging scripts**: `install.sh`, `uninstall.sh`, `package.sh`, `package_deb.sh`, `extension/package_extension.sh`.
 - **Chrome extension (`extension/chrome/`, Manifest V3, English/Simplified Chinese)**:
-  - Takes over browser downloads: when the desktop app is connected and "Take over browser downloads" is enabled, `chrome.downloads.onCreated` requests are sent to Loofah and the native Chrome download is cancelled. When the desktop app is not running, the toggle is off, the URL is not http(s) (e.g. `blob:` / `data:`) or the message exceeds 118784 bytes, the extension does nothing and Chrome's native download continues.
-  - Context menu entries: "Download with Loofah" (links, images, video, audio, page) and "Download media with Loofah" (video, audio, links); `.m3u8` links use `6:hls`, other links use `6:normal`, media elements use `6:media`.
-  - Media sniffing panel: injected into pages via a content script (Shadow DOM, draggable/closable), lists video/audio/HLS candidates observed from network responses (`video/*`, `audio/*`, HLS/DASH MIME types or media file extensions) and page `<video>/<audio>/<source>` elements, and sends the selected candidate to Loofah with one click.
+  - Takes over browser downloads: when the desktop app is connected and "Take over browser downloads" is enabled, `chrome.downloads.onCreated` requests are sent to LDM and the native Chrome download is cancelled. When the desktop app is not running, the toggle is off, the URL is not http(s) (e.g. `blob:` / `data:`) or the message exceeds 118784 bytes, the extension does nothing and Chrome's native download continues.
+  - Context menu entries: "Download with LDM" (links, images, video, audio, page) and "Download media with LDM" (video, audio, links); `.m3u8` links use `6:hls`, other links use `6:normal`, media elements use `6:media`.
+  - Media sniffing panel: injected into pages via a content script (Shadow DOM, draggable/closable), lists video/audio/HLS candidates observed from network responses (`video/*`, `audio/*`, HLS/DASH MIME types or media file extensions) and page `<video>/<audio>/<source>` elements, and sends the selected candidate to LDM with one click.
   - Popup: connection status (connected / not connected / waiting), version, "Take over browser downloads" toggle, media candidate count for the current tab and a short hint; toolbar badge shows `!` when disconnected.
   - Bilingual UI (`_locales/en`, `_locales/zh_CN`).
 - **Browser extension protocol compatibility**:
@@ -40,61 +40,61 @@ The desktop app listens on `127.0.0.1:10007` and accepts download requests from 
   - Broadcasts `waiting` / `nowaiting`; the extension uses this to decide whether to append `7:`/`8:` fields at the end of a message.
   - Parses `1:method`, `2:URL`, `6:type`, `4/9:description`, `5:page URL`, `7:size`, `8:Content-Type`, `10:`, `11:` and request headers such as `Origin/Referer/Cookie/X-*`, plus the POST request body after `__0NeatPostData9__:`.
   - Passes through Cookie / Referer / Origin / X-* headers; when no UA is specified, uses the default UA from Settings (Chrome 107 UA, same as NDM).
-  - Works with both the bundled Loofah Chrome extension and the official NeatDownloadManager extension (Chrome / Edge / Firefox).
+  - Works with both the bundled LDM Chrome extension and the official NeatDownloadManager extension (Chrome / Edge / Firefox).
 - **Configuration keys match NDM**: `DownloadDirectory`, `TempDirectory`, `MaxConnections`, `ConnectionsAtOnce`, `BandWidthLimit`, `UseUAgent`, `DefaultAgent`, `_ProxyType` (0 none / 1 HTTP / 2 SOCKS5), `_ProxyAddress`, `_ProxyPort`, `_UserName`, `_PassWord`, `ChromePanel`, `FoxPanel`, `EdgePanel`, `CompletionDialog`, `MinimizeToTray`, `AppAutoStart`, `ThemeMode`, `VerifyHash`.
 
 ## Download & Install
 
-All release artifacts and their `.sha256` checksum files are on the [GitHub Releases page](https://github.com/RabbitAn/loofah/releases/latest) (version `2.0.1`). Project page: [https://rabbitan.github.io/loofah/](https://rabbitan.github.io/loofah/). Release assets:
+All release artifacts and their `.sha256` checksum files are on the [GitHub Releases page](https://github.com/RabbitAn/ldm/releases/latest) (version `3.0.0`). Project page: [https://rabbitan.github.io/ldm/](https://rabbitan.github.io/ldm/). Release assets:
 
 | Platform | Artifact |
 | --- | --- |
-| Linux x86_64 | `loofah-2.0.1-linux-x86_64.tar.gz`, `loofah_2.0.1_amd64.deb` |
-| Windows x64 | `loofah-2.0.1-windows-x64.zip`, `loofah-2.0.1-windows-x64-setup.exe` |
-| macOS x86_64 | `loofah-2.0.1-macos-x86_64.dmg` |
-| Chrome extension | `loofah-chrome-extension-2.0.1.zip` |
+| Linux x86_64 | `ldm-3.0.0-linux-x86_64.tar.gz`, `ldm_3.0.0_amd64.deb` |
+| Windows x64 | `ldm-3.0.0-windows-x64.zip`, `ldm-3.0.0-windows-x64-setup.exe` |
+| macOS x86_64 | `ldm-3.0.0-macos-x86_64.dmg` |
+| Chrome extension | `ldm-chrome-extension-3.0.0.zip` |
 
 ### Linux (x86_64)
 
 **Debian `.deb` (system-wide, recommended for Debian 12+ / Ubuntu 22.04+):**
 
 ```bash
-sudo apt install ./loofah_2.0.1_amd64.deb
-# or: sudo dpkg -i loofah_2.0.1_amd64.deb && sudo apt-get -f install
+sudo apt install ./ldm_3.0.0_amd64.deb
+# or: sudo dpkg -i ldm_3.0.0_amd64.deb && sudo apt-get -f install
 ```
 
 - Requires glibc `>= 2.35` (Debian 12+ / Ubuntu 22.04+), Qt5 runtime libraries (`libqt5core5a`, `libqt5gui5`, `libqt5widgets5`, `libqt5network5`, `libqt5dbus5`, `libqt5concurrent5`, `libqt5svg5`, with the `t64` alternatives on newer Ubuntu releases) and recommends `fonts-noto-cjk` for the Chinese UI.
-- Installs `/usr/bin/loofah`, a desktop entry and a scalable icon; the official release `.deb` is built in CI on Ubuntu 22.04.
-- Uninstall: `sudo apt remove loofah`. Configuration, task state and downloaded files are kept.
+- Installs `/usr/bin/ldm`, a desktop entry and a scalable icon; the official release `.deb` is built in CI on Ubuntu 22.04.
+- Uninstall: `sudo apt remove ldm`. Configuration, task state and downloaded files are kept.
 
 **Portable `tar.gz` (per-user, no root):**
 
 ```bash
-tar xzf loofah-2.0.1-linux-x86_64.tar.gz
-cd loofah-2.0.1-linux-x86_64
+tar xzf ldm-3.0.0-linux-x86_64.tar.gz
+cd ldm-3.0.0-linux-x86_64
 ./install.sh      # installs to ~/.local (PREFIX/XDG_DATA_HOME/XDG_CONFIG_HOME/DESTDIR supported)
-loofah
+ldm
 ```
 
-`install.sh` installs the binary to `~/.local/bin/loofah`, the icon to `~/.local/share/icons/hicolor/scalable/apps/loofah.svg`, the menu entry to `~/.local/share/applications/loofah.desktop` and an autostart entry to `~/.config/autostart/loofah.desktop` (`--minimized`). The portable build needs a Qt 5.15 runtime with the Qt SVG image plugin on the system (runtime packages on Debian/Ubuntu: `libqt5core5a libqt5gui5 libqt5widgets5 libqt5network5 libqt5dbus5 libqt5concurrent5 libqt5svg5`; Arch: `qt5-base`/`qt5-svg`; dev packages such as `qtbase5-dev`/`libqt5svg5-dev` are only needed for building). Uninstall with `./uninstall.sh` (removes those four files only; configuration, task state and downloads are kept). See `README.txt` inside the archive.
+`install.sh` installs the binary to `~/.local/bin/ldm`, the icon to `~/.local/share/icons/hicolor/scalable/apps/ldm.svg`, the menu entry to `~/.local/share/applications/ldm.desktop` and an autostart entry to `~/.config/autostart/ldm.desktop` (`--minimized`). The portable build needs a Qt 5.15 runtime with the Qt SVG image plugin on the system (runtime packages on Debian/Ubuntu: `libqt5core5a libqt5gui5 libqt5widgets5 libqt5network5 libqt5dbus5 libqt5concurrent5 libqt5svg5`; Arch: `qt5-base`/`qt5-svg`; dev packages such as `qtbase5-dev`/`libqt5svg5-dev` are only needed for building). Uninstall with `./uninstall.sh` (removes those four files only; configuration, task state and downloads are kept). See `README.txt` inside the archive.
 
 ### Windows (x64)
 
-**Green ZIP (portable):** download `loofah-2.0.1-windows-x64.zip`, extract it, and run `loofah.exe` inside the top-level `loofah-2.0.1-windows-x64` folder (includes Qt runtime DLLs/plugins and `README.txt`). The folder can be moved anywhere.
+**Green ZIP (portable):** download `ldm-3.0.0-windows-x64.zip`, extract it, and run `ldm.exe` inside the top-level `ldm-3.0.0-windows-x64` folder (includes Qt runtime DLLs/plugins and `README.txt`). The folder can be moved anywhere.
 
-**NSIS installer:** run `loofah-2.0.1-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\Loofah`, and creates Start Menu and Desktop shortcuts.
+**NSIS installer:** run `ldm-3.0.0-windows-x64-setup.exe`. It is a per-user installer (no administrator rights required), installs to `%LOCALAPPDATA%\Programs\LDM`, and creates Start Menu and Desktop shortcuts.
 
-- **Uninstall:** open Settings → Apps → Installed apps → Loofah → Uninstall (or run `%LOCALAPPDATA%\Programs\Loofah\Uninstall.exe`). The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Loofah` autostart value. User configuration and task state in `%APPDATA%\Loofah` and downloaded files are kept.
+- **Uninstall:** open Settings → Apps → Installed apps → LDM → Uninstall (or run `%LOCALAPPDATA%\Programs\LDM\Uninstall.exe`). The uninstaller removes the install directory, shortcuts, the uninstall registry entry and the `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LDM` autostart value. User configuration and task state in `%APPDATA%\LDM` and downloaded files are kept.
 - **Unsigned binary:** the executable and installer are not code-signed. On first launch Windows SmartScreen may warn; choose "More info → Run anyway".
 
 ### macOS (x86_64)
 
-Download `loofah-2.0.1-macos-x86_64.dmg`, open it and drag `loofah.app` to `/Applications`.
+Download `ldm-3.0.0-macos-x86_64.dmg`, open it and drag `ldm.app` to `/Applications`.
 
 - The app is ad-hoc signed and **not notarized**. On first launch macOS Gatekeeper blocks it; right-click the app → **Open** (or System Settings → Privacy & Security → Open Anyway). Alternatively remove the quarantine attribute:
 
   ```bash
-  xattr -dr com.apple.quarantine /Applications/loofah.app
+  xattr -dr com.apple.quarantine /Applications/ldm.app
   ```
 
 - **Apple Silicon (M1/M2/M3/...):** the build is x86_64 only. Install Rosetta 2 first:
@@ -104,27 +104,27 @@ Download `loofah-2.0.1-macos-x86_64.dmg`, open it and drag `loofah.app` to `/App
   ```
 
 - Minimum system version is macOS 10.13; the CI build runs on `macos-15-intel` with Qt 5.15.2 `clang_64`.
-- **Uninstall:** quit Loofah, delete `/Applications/loofah.app`; if autostart was enabled, also delete `~/Library/LaunchAgents/com.loofah.loofah.plist`. Optionally remove user data: `~/Library/Application Support/Loofah`, `~/Library/Preferences/Loofah` and `~/Library/Caches/Loofah`.
+- **Uninstall:** quit LDM, delete `/Applications/ldm.app`; if autostart was enabled, also delete `~/Library/LaunchAgents/com.ldm.ldm.plist`. Optionally remove user data: `~/Library/Application Support/LDM`, `~/Library/Preferences/LDM` and `~/Library/Caches/LDM`.
 
 ### Chrome extension
 
-Download `loofah-chrome-extension-2.0.1.zip` (the ZIP root is `manifest.json`, so it can be loaded directly after extraction), or use the source directory `extension/chrome` from a checkout:
+Download `ldm-chrome-extension-3.0.0.zip` (the ZIP root is `manifest.json`, so it can be loaded directly after extraction), or use the source directory `extension/chrome` from a checkout:
 
 1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select the extracted ZIP directory (the one containing `manifest.json`) or the `extension/chrome` source directory.
-4. Start the Loofah desktop app. The extension connects to `ws://127.0.0.1:10007/download`; the popup shows "Connected to Loofah" and the toolbar badge clears.
+4. Start the LDM desktop app. The extension connects to `ws://127.0.0.1:10007/download`; the popup shows "Connected to LDM" and the toolbar badge clears.
 
 Notes:
 
 - The extension is not published to the Chrome Web Store; load it in Developer mode as above. The official NeatDownloadManager extension also works with the desktop app — install only one of them to avoid duplicate takeover.
 - When the desktop app is not running or the popup toggle "Take over browser downloads" is off, downloads fall back to Chrome's native download manager automatically.
-- **Permissions**: `webRequest` / `webNavigation` observe downloads and media responses to reconstruct method, POST body, Content-Type and Referer/Origin/User-Agent/Cookie/X-* headers; `cookies` attaches cookies for the download URL; `downloads` detects and cancels browser downloads after handoff; `contextMenus` adds the two Loofah menu entries; `storage` persists the takeover toggle and panel state; `tabs` pushes media candidates to the in-page panel; `<all_urls>` + content scripts on `http://*/*` and `https://*/*` are needed to sniff media and render the panel on any site. All communication stays on loopback `127.0.0.1:10007`.
+- **Permissions**: `webRequest` / `webNavigation` observe downloads and media responses to reconstruct method, POST body, Content-Type and Referer/Origin/User-Agent/Cookie/X-* headers; `cookies` attaches cookies for the download URL; `downloads` detects and cancels browser downloads after handoff; `contextMenus` adds the two LDM menu entries; `storage` persists the takeover toggle and panel state; `tabs` pushes media candidates to the in-page panel; `<all_urls>` + content scripts on `http://*/*` and `https://*/*` are needed to sniff media and render the panel on any site. All communication stays on loopback `127.0.0.1:10007`.
 - A page panel can be hidden per tab; the desktop app broadcasts `ShowPanelChrome=0` when the Chrome panel toggle is disabled in Settings.
 
-## Upgrading from NeatDM / neatdm-linux
+## Upgrading from Loofah / NeatDM
 
-Loofah 2.0.0 replaces the old `NeatDM` / `neatdm-linux` identity, so the executable name, package names, install paths and configuration/data directories have changed. Quit the old version first, then use this recommended order: **install Loofah and launch it once so the automatic migration runs, then uninstall the old neatdm-linux / NeatDM version**. On first launch Loofah copies the old `config.ini`, `tasks.json` and unfinished temporary files into the new `Loofah/loofah` locations (rewriting the default temporary directory in the copied configuration and task state), and recreates the autostart entry as `loofah.desktop` / `Run\Loofah` / `com.loofah.loofah.plist` while removing the old autostart entry. Existing new files are never overwritten. The old `NeatDM/neatdm-linux` data is kept as a fallback backup, so you can delete it manually once you have verified that everything works. The Chrome extension must be reloaded from `loofah-chrome-extension-2.0.1.zip` (or `extension/chrome`), because its name and manifest changed. If you uninstall the old version first and the old configuration no longer exists (and the old autostart entry is gone), autostart cannot be detected automatically — enable "Start automatically at login" again manually in Loofah's Settings.
+LDM 3.0.0 is the final name of Loofah Download Manager and supports upgrading from both Loofah 2.x and the old `NeatDM` / `neatdm-linux`. The executable name, package names, install paths and configuration/data directories have changed. Quit the old version first, then use this recommended order: **install LDM and launch it once so the automatic migration runs, then uninstall the old Loofah / NeatDM version**. On first launch LDM looks for legacy data in the order `Loofah` first, then `NeatDM`, copies the old `config.ini`, `tasks.json` and unfinished temporary files into the new `LDM/ldm` locations (rewriting the default temporary directory in the copied configuration and task state), and recreates the autostart entry as `ldm.desktop` / `Run\LDM` / `com.ldm.ldm.plist` while removing the old autostart entry. Existing new files are never overwritten. Both `Loofah/loofah` and `NeatDM/neatdm-linux` data are kept as fallback backups, so you can delete them manually once you have verified that everything works. The Chrome extension must be reloaded from `ldm-chrome-extension-3.0.0.zip` (or `extension/chrome`), because its name and manifest changed. If you uninstall the old version first and the old configuration no longer exists (and the old autostart entry is gone), autostart cannot be detected automatically — enable "Start automatically at login" again manually in LDM's Settings.
 
 ## Build
 
@@ -138,12 +138,12 @@ sudo apt install qtbase5-dev libqt5svg5-dev g++ make
 # Arch Linux
 sudo pacman -S qt5-base qt5-svg gcc make
 
-cd src/loofah
+cd src/ldm
 mkdir -p build && cd build
-qmake ../loofah.pro
+qmake ../ldm.pro
 make -j"$(nproc)"
 cd ..
-# produces build/loofah
+# produces build/ldm
 ```
 
 ### Windows (MSVC 2019 x64)
@@ -155,10 +155,10 @@ pip install aqtinstall
 aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg qttools -O C:\Qt
 $env:PATH = "C:\Qt\5.15.2\msvc2019_64\bin;$env:PATH"
 
-cd src\loofah
+cd src\ldm
 if (-not (Test-Path build)) { mkdir build }
 cd build
-qmake ..\loofah.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
+qmake ..\ldm.pro CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
 nmake
 cd ..
 ```
@@ -166,7 +166,7 @@ cd ..
 Deploy the runtime next to the executable for a portable folder or installer staging directory:
 
 ```powershell
-windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\build\loofah.exe
+windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\build\ldm.exe
 ```
 
 Ensure `platforms\qwindows.dll`, `imageformats\qsvg.dll`, `Qt5Svg.dll` and `styles\qwindowsvistastyle.dll` are present (the release workflow copies any missing ones from the Qt installation).
@@ -178,9 +178,9 @@ pip3 install aqtinstall
 aqt install-qt mac desktop 5.15.2 clang_64 --archives qtbase qtsvg qttools -O "$HOME/Qt"
 export PATH="$HOME/Qt/5.15.2/clang_64/bin:$PATH"
 
-cd src/loofah
+cd src/ldm
 mkdir -p build && cd build
-qmake ../loofah.pro
+qmake ../ldm.pro
 make -j"$(sysctl -n hw.ncpu)"
 cd ..
 ```
@@ -188,25 +188,25 @@ cd ..
 Bundle the runtime, ad-hoc sign and create the DMG (as in the release workflow):
 
 ```bash
-macdeployqt build/loofah.app
-codesign --force --deep --sign - build/loofah.app
+macdeployqt build/ldm.app
+codesign --force --deep --sign - build/ldm.app
 stage="$(mktemp -d)"
-cp -R build/loofah.app "$stage/"
+cp -R build/ldm.app "$stage/"
 ln -s /Applications "$stage/Applications"
-hdiutil create -volname Loofah -srcfolder "$stage" -ov -format UDZO build/loofah.dmg
+hdiutil create -volname LDM -srcfolder "$stage" -ov -format UDZO build/ldm.dmg
 ```
 
 ## Run
 
 ```bash
-./build/loofah                                   # start the GUI
-./build/loofah "https://example.com/f.zip"       # start and add a download immediately
-./build/loofah --add URL --dir ~/Downloads --file name.bin --connections 8
-./build/loofah --headless --quit-when-done --add URL --dir /tmp/out   # no UI (for automated tests)
-./build/loofah --minimized                       # start hidden in the tray
+./build/ldm                                   # start the GUI
+./build/ldm "https://example.com/f.zip"       # start and add a download immediately
+./build/ldm --add URL --dir ~/Downloads --file name.bin --connections 8
+./build/ldm --headless --quit-when-done --add URL --dir /tmp/out   # no UI (for automated tests)
+./build/ldm --minimized                       # start hidden in the tray
 ```
 
-On Windows the binary is `build\loofah.exe`; on macOS run `build/loofah.app/Contents/MacOS/loofah` or open `build/loofah.app`.
+On Windows the binary is `build\ldm.exe`; on macOS run `build/ldm.app/Contents/MacOS/ldm` or open `build/ldm.app`.
 
 Command-line options:
 
@@ -221,19 +221,19 @@ Command-line options:
 | `--quit-when-done` | Exit when all tasks finish (use with `--headless`) |
 | `--minimized` | Start hidden in the tray (if a system tray is available) |
 | `--screenshot <file>` | Save a window screenshot and exit (test helper) |
-| `--help` / `--version` | Show help / print version (`2.0.1`) |
+| `--help` / `--version` | Show help / print version (`3.0.0`) |
 
-Browser integration: install either the bundled Loofah Chrome extension or the official NeatDownloadManager extension. The extension connects to `ws://127.0.0.1:10007/download` automatically; if the desktop app is not running, it falls back to the browser's native download.
+Browser integration: install either the bundled LDM Chrome extension or the official NeatDownloadManager extension. The extension connects to `ws://127.0.0.1:10007/download` automatically; if the desktop app is not running, it falls back to the browser's native download.
 
 ## Configuration & data paths
 
-Paths follow Qt `QStandardPaths` with organization `Loofah` and application `loofah`:
+Paths follow Qt `QStandardPaths` with organization `LDM` and application `ldm`:
 
 | Platform | Configuration (`config.ini`) | Task state (`tasks.json`) | Default temp files | Autostart |
 | --- | --- | --- | --- | --- |
-| Linux | `~/.config/Loofah/loofah/config.ini` (`XDG_CONFIG_HOME`) | `~/.local/share/Loofah/loofah/tasks.json` (`XDG_DATA_HOME`) | `~/.cache/Loofah/loofah/temp/` (`XDG_CACHE_HOME`) | `~/.config/autostart/loofah.desktop` |
-| Windows | `%APPDATA%\Loofah\loofah\config.ini` | `%APPDATA%\Loofah\loofah\tasks.json` | `%LOCALAPPDATA%\Loofah\loofah\cache\temp\` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Loofah` |
-| macOS | `~/Library/Preferences/Loofah/loofah/config.ini` | `~/Library/Application Support/Loofah/loofah/tasks.json` | `~/Library/Caches/Loofah/loofah/temp/` | `~/Library/LaunchAgents/com.loofah.loofah.plist` |
+| Linux | `~/.config/LDM/ldm/config.ini` (`XDG_CONFIG_HOME`) | `~/.local/share/LDM/ldm/tasks.json` (`XDG_DATA_HOME`) | `~/.cache/LDM/ldm/temp/` (`XDG_CACHE_HOME`) | `~/.config/autostart/ldm.desktop` |
+| Windows | `%APPDATA%\LDM\ldm\config.ini` | `%APPDATA%\LDM\ldm\tasks.json` | `%LOCALAPPDATA%\LDM\ldm\cache\temp\` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LDM` |
+| macOS | `~/Library/Preferences/LDM/ldm/config.ini` | `~/Library/Application Support/LDM/ldm/tasks.json` | `~/Library/Caches/LDM/ldm/temp/` | `~/Library/LaunchAgents/com.ldm.ldm.plist` |
 
 Temp files are named `<task id>.part`; HLS tasks use `<task id>.parts/` and remove it when finished. `TempDirectory` can be changed in Settings.
 
@@ -241,21 +241,21 @@ Configuration keys: `DownloadDirectory`, `TempDirectory`, `MaxConnections`, `Con
 
 ## Packaging
 
-Run from `src/loofah` (or repo root for the extension):
+Run from `src/ldm` (or repo root for the extension):
 
 | Script | Output / purpose |
 | --- | --- |
-| `src/loofah/install.sh` | Installs the binary, icon, desktop entry and XDG autostart entry for the current user (default prefix `~/.local`, no root; builds first if needed). Supports `PREFIX`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `DESTDIR`. |
-| `src/loofah/uninstall.sh` | Removes the four installed files only; keeps configuration, task state and downloaded files. |
-| `src/loofah/package.sh` | Builds and produces `dist/loofah-<version>-linux-x86_64.tar.gz` (+ `.sha256`), containing the binary, icon, `install.sh`, `uninstall.sh` and `README.txt`. |
-| `src/loofah/package_deb.sh` | Builds (if needed) and produces `dist/loofah_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `2.0.1`), `ARCH` (default `amd64`), `DIST_DIR`. |
-| `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/loofah-chrome-extension-2.0.1.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
+| `src/ldm/install.sh` | Installs the binary, icon, desktop entry and XDG autostart entry for the current user (default prefix `~/.local`, no root; builds first if needed). Supports `PREFIX`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `DESTDIR`. |
+| `src/ldm/uninstall.sh` | Removes the four installed files only; keeps configuration, task state and downloaded files. |
+| `src/ldm/package.sh` | Builds and produces `dist/ldm-<version>-linux-x86_64.tar.gz` (+ `.sha256`), containing the binary, icon, `install.sh`, `uninstall.sh` and `README.txt`. |
+| `src/ldm/package_deb.sh` | Builds (if needed) and produces `dist/ldm_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `3.0.0`), `ARCH` (default `amd64`), `DIST_DIR`. |
+| `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/ldm-chrome-extension-3.0.0.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
 
 Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on tags `v*` (or manual `workflow_dispatch` with a `tag` input):
 
 - Linux (`ubuntu-22.04`): installs Qt5 dev packages, builds, runs `package_deb.sh` and `package.sh`, uploads `.deb`, `.tar.gz` and `.sha256`.
-- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`loofah-2.0.1-windows-x64.zip`) and the NSIS installer from [`packaging/windows/loofah.nsi`](packaging/windows/loofah.nsi) (`loofah-2.0.1-windows-x64-setup.exe`), plus `.sha256` for both.
-- macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `loofah-2.0.1-macos-x86_64.dmg` (+ `.sha256`).
+- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`ldm-3.0.0-windows-x64.zip`) and the NSIS installer from [`packaging/windows/ldm.nsi`](packaging/windows/ldm.nsi) (`ldm-3.0.0-windows-x64-setup.exe`), plus `.sha256` for both.
+- macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `ldm-3.0.0-macos-x86_64.dmg` (+ `.sha256`).
 - Extension (`ubuntu-22.04`): runs `extension/package_extension.sh` and uploads the ZIP (+ `.sha256`).
 - Publish job: downloads all artifacts and uploads them to the GitHub Release with `gh release upload --clobber`.
 
@@ -264,11 +264,11 @@ Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.g
 | Capability | Linux | Windows | macOS |
 | --- | --- | --- | --- |
 | Notifications | `org.freedesktop.Notifications` D-Bus service; falls back to tray balloon | `QSystemTrayIcon::showMessage` (tray balloon / toast) | `QSystemTrayIcon::showMessage` (Notification Center) |
-| Autostart | XDG autostart file `~/.config/autostart/loofah.desktop` (`--minimized`) | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Loofah` = `"<exe path>" --minimized` | LaunchAgent `~/Library/LaunchAgents/com.loofah.loofah.plist` (`RunAtLoad=true`, `--minimized`) |
+| Autostart | XDG autostart file `~/.config/autostart/ldm.desktop` (`--minimized`) | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LDM` = `"<exe path>" --minimized` | LaunchAgent `~/Library/LaunchAgents/com.ldm.ldm.plist` (`RunAtLoad=true`, `--minimized`) |
 | Theme detection | XDG Desktop Portal `org.freedesktop.portal.Settings` (`org.freedesktop.appearance color-scheme`) with live `SettingChanged`; falls back to platform palette | Registry `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` value `AppsUseLightTheme` (0 dark / 1 light); falls back to palette | `/usr/bin/defaults read -g AppleInterfaceStyle` (`Dark` = dark); falls back to light/palette |
 | System theme refresh | Live via portal | Restart the app (or switch ThemeMode away and back) to re-detect | Restart the app (or switch ThemeMode away and back) to re-detect (no live watch) |
 | Fonts | `Noto Sans CJK SC`, `Noto Sans Mono CJK SC` | `Microsoft YaHei UI` / `Microsoft YaHei` / `Segoe UI`; `Consolas` / `Cascadia Mono` / `Courier New` | `PingFang SC` / `Hiragino Sans GB` / `Helvetica Neue`; `SF Mono` / `Menlo` / `Courier New` |
-| Single instance | Lock file + local socket in runtime dir (`uid`) | Lock file + named pipe `loofah-<USERNAME>` | Lock file + local socket in runtime dir (`uid`) |
+| Single instance | Lock file + local socket in runtime dir (`uid`) | Lock file + named pipe `ldm-<USERNAME>` | Lock file + local socket in runtime dir (`uid`) |
 | Code signing | n/a | Not signed (SmartScreen warning on first run) | Ad-hoc signed, not notarized (Gatekeeper; right-click Open or `xattr`) |
 | Release architecture | x86_64 | x64 | x86_64 only (Apple Silicon needs Rosetta 2) |
 
@@ -303,7 +303,7 @@ python3 tests/chrome_e2e.py                  # real headless Chrome + official N
 node tests/extension_protocol_test.mjs       # Chrome extension protocol/message-building unit tests
 ```
 
-> Note: `ws_client_test.py` / `hls_test.py` start an isolated test instance and use `127.0.0.1:10007`. Close any running Loofah instance first, otherwise test clients will connect to the running app. The Chrome E2E tests require `/opt/google/chrome/chrome` and start their own test server/instance.
+> Note: `ws_client_test.py` / `hls_test.py` start an isolated test instance and use `127.0.0.1:10007`. Close any running LDM instance first, otherwise test clients will connect to the running app. The Chrome E2E tests require `/opt/google/chrome/chrome` and start their own test server/instance.
 
 Standalone C++ test programs (no GUI; compile commands are in the header comments of each file):
 

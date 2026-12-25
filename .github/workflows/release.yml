@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布到的 Release tag（例如 v2.0.1）'
+        description: '要发布到的 Release tag（例如 v3.0.0）'
         required: true
-        default: 'v2.0.1'
+        default: 'v3.0.0'
 
 permissions:
   contents: write
@@ -27,7 +27,7 @@ jobs:
 
       - name: 构建
         run: |
-          cd src/loofah
+          cd src/ldm
           mkdir -p build
           cd build
           qmake ..
@@ -35,7 +35,7 @@ jobs:
 
       - name: 打包 tar.gz 与 deb
         run: |
-          cd src/loofah
+          cd src/ldm
           bash package_deb.sh
           bash package.sh
 
@@ -74,7 +74,7 @@ jobs:
       - name: 构建
         shell: pwsh
         run: |
-          cd src\loofah
+          cd src\ldm
           New-Item -ItemType Directory -Path build -Force | Out-Null
           cd build
           qmake .. CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
@@ -86,8 +86,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = Get-ChildItem -Path "src\loofah\build" -Recurse -Filter "loofah.exe" | Select-Object -First 1
-          if (-not $exe) { throw "未找到 loofah.exe" }
+          $exe = Get-ChildItem -Path "src\ldm\build" -Recurse -Filter "ldm.exe" | Select-Object -First 1
+          if (-not $exe) { throw "未找到 ldm.exe" }
 
           $stage = Join-Path (Get-Location) "dist\win-stage"
           if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -95,7 +95,7 @@ jobs:
 
           & windeployqt --release --compiler-runtime --no-translations --dir $stage $exe.FullName
           if ($LASTEXITCODE -ne 0) { throw "windeployqt 失败" }
-          Copy-Item $exe.FullName (Join-Path $stage "loofah.exe") -Force
+          Copy-Item $exe.FullName (Join-Path $stage "ldm.exe") -Force
 
           # 确保必要插件与 DLL 存在，缺失时从 Qt 安装目录复制
           $qtRoot = "C:\Qt\5.15.2\msvc2019_64"
@@ -116,25 +116,25 @@ jobs:
           }
 
           $readme = @'
-          Loofah for Windows（loofah）
+          LDM for Windows（ldm）
 
           绿色版（免安装）：
-              双击 loofah.exe 即可运行，可将本目录移动到任意位置。
+              双击 ldm.exe 即可运行，可将本目录移动到任意位置。
 
           安装程序：
-              运行 loofah-2.0.1-windows-x64-setup.exe
-              默认安装到 %LOCALAPPDATA%\Programs\Loofah，无需管理员权限。
+              运行 ldm-3.0.0-windows-x64-setup.exe
+              默认安装到 %LOCALAPPDATA%\Programs\LDM，无需管理员权限。
 
           卸载：
-              通过「设置 → 应用 → 已安装的应用 → Loofah → 卸载」（或运行 %LOCALAPPDATA%\Programs\Loofah\Uninstall.exe）。
-              用户配置与下载数据位于 %APPDATA%\Loofah，卸载时会保留。
+              通过「设置 → 应用 → 已安装的应用 → LDM → 卸载」（或运行 %LOCALAPPDATA%\Programs\LDM\Uninstall.exe）。
+              用户配置与下载数据位于 %APPDATA%\LDM，卸载时会保留。
 
           说明：
               本程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
           '@
           Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
 
-          $zipName = "loofah-2.0.1-windows-x64"
+          $zipName = "ldm-3.0.0-windows-x64"
           $zipStage = Join-Path (Get-Location) "dist\zip-stage"
           if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
           $zipRoot = Join-Path $zipStage $zipName
@@ -154,13 +154,13 @@ jobs:
           if (-not (Test-Path $makensis)) { $makensis = "makensis" }
 
           $absStage = (Resolve-Path "dist\win-stage").Path
-          $absOut = Join-Path (Get-Location) "dist\loofah-2.0.1-windows-x64-setup.exe"
-          & $makensis /DVERSION=2.0.1 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\loofah.nsi"
+          $absOut = Join-Path (Get-Location) "dist\ldm-3.0.0-windows-x64-setup.exe"
+          & $makensis /DVERSION=3.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\ldm.nsi"
           if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
           $names = @(
-            "loofah-2.0.1-windows-x64.zip",
-            "loofah-2.0.1-windows-x64-setup.exe"
+            "ldm-3.0.0-windows-x64.zip",
+            "ldm-3.0.0-windows-x64-setup.exe"
           )
           foreach ($name in $names) {
             $path = Join-Path (Get-Location) "dist\$name"
@@ -173,10 +173,10 @@ jobs:
         with:
           name: windows
           path: |
-            dist/loofah-2.0.1-windows-x64.zip
-            dist/loofah-2.0.1-windows-x64.zip.sha256
-            dist/loofah-2.0.1-windows-x64-setup.exe
-            dist/loofah-2.0.1-windows-x64-setup.exe.sha256
+            dist/ldm-3.0.0-windows-x64.zip
+            dist/ldm-3.0.0-windows-x64.zip.sha256
+            dist/ldm-3.0.0-windows-x64-setup.exe
+            dist/ldm-3.0.0-windows-x64-setup.exe.sha256
           if-no-files-found: error
 
   build-macos:
@@ -197,7 +197,7 @@ jobs:
 
       - name: 构建
         run: |
-          cd src/loofah
+          cd src/ldm
           mkdir -p build
           cd build
           qmake ..
@@ -205,27 +205,27 @@ jobs:
 
       - name: 部署运行时、签名并打包 dmg
         run: |
-          cd src/loofah
-          macdeployqt build/loofah.app
-          test -f build/loofah.app/Contents/PlugIns/imageformats/libqsvg.dylib
-          test -d build/loofah.app/Contents/Frameworks/QtSvg.framework
-          codesign --force --deep --sign - build/loofah.app
-          codesign --verify --deep --strict build/loofah.app
+          cd src/ldm
+          macdeployqt build/ldm.app
+          test -f build/ldm.app/Contents/PlugIns/imageformats/libqsvg.dylib
+          test -d build/ldm.app/Contents/Frameworks/QtSvg.framework
+          codesign --force --deep --sign - build/ldm.app
+          codesign --verify --deep --strict build/ldm.app
           stage="$(mktemp -d)"
-          cp -R build/loofah.app "$stage/"
+          cp -R build/ldm.app "$stage/"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname Loofah -srcfolder "$stage" -ov -format UDZO build/loofah.dmg
+          hdiutil create -volname LDM -srcfolder "$stage" -ov -format UDZO build/ldm.dmg
           mkdir -p ../../dist
-          cp build/loofah.dmg ../../dist/loofah-2.0.1-macos-x86_64.dmg
-          (cd ../../dist && shasum -a 256 loofah-2.0.1-macos-x86_64.dmg > loofah-2.0.1-macos-x86_64.dmg.sha256)
+          cp build/ldm.dmg ../../dist/ldm-3.0.0-macos-x86_64.dmg
+          (cd ../../dist && shasum -a 256 ldm-3.0.0-macos-x86_64.dmg > ldm-3.0.0-macos-x86_64.dmg.sha256)
 
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            dist/loofah-2.0.1-macos-x86_64.dmg
-            dist/loofah-2.0.1-macos-x86_64.dmg.sha256
+            dist/ldm-3.0.0-macos-x86_64.dmg
+            dist/ldm-3.0.0-macos-x86_64.dmg.sha256
           if-no-files-found: error
 
   build-extension:
@@ -241,8 +241,8 @@ jobs:
         with:
           name: extension
           path: |
-            dist/loofah-chrome-extension-2.0.1.zip
-            dist/loofah-chrome-extension-2.0.1.zip.sha256
+            dist/ldm-chrome-extension-3.0.0.zip
+            dist/ldm-chrome-extension-3.0.0.zip.sha256
           if-no-files-found: error
 
   publish:
@@ -270,5 +270,5 @@ jobs:
           git fetch --tags --force
           test "$(git rev-list -n1 "$TAG")" = "$(git rev-parse HEAD)" || { echo "tag 不指向当前提交"; exit 1; }
           ls -la dist
-          gh release view "$TAG" || gh release create "$TAG" --title "Loofah $TAG" --notes "Loofah $TAG"
+          gh release view "$TAG" || gh release create "$TAG" --title "LDM $TAG" --notes "LDM $TAG"
           gh release upload "$TAG" dist/* --clobber

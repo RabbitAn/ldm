@@ -83,7 +83,7 @@ void NetWorker::start()
     if (!hasEncoding)
         req.setRawHeader("Accept-Encoding", "identity");
     if (!hasUA)
-        req.setRawHeader("User-Agent", "Loofah/2.0");
+        req.setRawHeader("User-Agent", "LDM/3.0");
     if (!hasAcceptLang)
         req.setRawHeader("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
 

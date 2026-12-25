@@ -1,24 +1,24 @@
 {
   "extName": {
-    "message": "Loofah"
+    "message": "LDM"
   },
   "extDesc": {
-    "message": "将浏览器下载交给 Loofah"
+    "message": "将浏览器下载交给 LDM"
   },
   "ctxDownload": {
-    "message": "使用 Loofah 下载"
+    "message": "使用 LDM 下载"
   },
   "ctxDownloadMedia": {
-    "message": "使用 Loofah 下载媒体"
+    "message": "使用 LDM 下载媒体"
   },
   "popupConnected": {
-    "message": "已连接 Loofah"
+    "message": "已连接 LDM"
   },
   "popupDisconnected": {
-    "message": "未连接 Loofah 桌面程序"
+    "message": "未连接 LDM 桌面程序"
   },
   "popupWaiting": {
-    "message": "Loofah 正在等待下载"
+    "message": "LDM 正在等待下载"
   },
   "popupToggleIntercept": {
     "message": "接管浏览器下载"
@@ -33,19 +33,19 @@
     }
   },
   "popupHint": {
-    "message": "启动 Loofah 桌面程序后可接管下载。"
+    "message": "启动 LDM 桌面程序后可接管下载。"
   },
   "panelTitle": {
-    "message": "Loofah 媒体"
+    "message": "LDM 媒体"
   },
   "panelClose": {
     "message": "关闭"
   },
   "panelSent": {
-    "message": "已发送到 Loofah"
+    "message": "已发送到 LDM"
   },
   "panelFailed": {
-    "message": "Loofah 未连接"
+    "message": "LDM 未连接"
   },
   "panelTypeHls": {
     "message": "HLS"

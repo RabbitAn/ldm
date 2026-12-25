@@ -1,7 +1,7 @@
 QT += core gui widgets network concurrent svg
 unix:!macx: QT += dbus
 CONFIG += c++17
-TARGET = loofah
+TARGET = ldm
 TEMPLATE = app
 DESTDIR = $$PWD/build
 
@@ -53,10 +53,10 @@ HEADERS += \
 
 RESOURCES += resources/resources.qrc
 
-win32: RC_ICONS = resources/loofah.ico
+win32: RC_ICONS = resources/ldm.ico
 macx {
     CONFIG += app_bundle
-    ICON = resources/loofah.icns
+    ICON = resources/ldm.icns
     QMAKE_INFO_PLIST = resources/Info.plist
 }
 

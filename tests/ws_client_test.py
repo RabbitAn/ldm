@@ -12,7 +12,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.path.join(HERE, "..", "src", "loofah", "build", "loofah")
+APP = os.path.join(HERE, "..", "src", "ldm", "build", "ldm")
 BASE = os.path.join(HERE, "tmp", "t_ws")
 HTTP_PORT = 18080
 WS_PORT = 10007
@@ -142,9 +142,9 @@ def wait_file(path, timeout=15):
 
 def main():
     shutil.rmtree(BASE, ignore_errors=True)
-    for sub in ("config/Loofah/loofah", "data", "cache", "out"):
+    for sub in ("config/LDM/ldm", "data", "cache", "out"):
         os.makedirs(os.path.join(BASE, sub), exist_ok=True)
-    cfg = os.path.join(BASE, "config/Loofah/loofah/config.ini")
+    cfg = os.path.join(BASE, "config/LDM/ldm/config.ini")
     with open(cfg, "w") as f:
         f.write("[General]\n")
         f.write(f"DownloadDirectory={BASE}/out\n")
@@ -332,7 +332,7 @@ def main():
         got = ws4.recv_text(15)
         check("持续失败后 nowaiting", got == "nowaiting", got)
         time.sleep(0.2)
-        tasks = json.load(open(os.path.join(BASE, "data/Loofah/loofah/tasks.json")))
+        tasks = json.load(open(os.path.join(BASE, "data/LDM/ldm/tasks.json")))
         bad = [t for t in tasks if "flakyfail" in t["url"]]
         check("持续失败标记为错误", bool(bad) and bad[0]["status"] == "error", str(bad))
 

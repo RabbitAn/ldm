@@ -115,8 +115,8 @@ int main(int argc, char** argv)
     qputenv("XDG_CACHE_HOME", xdgCacheHome.toUtf8());
 
     QCoreApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
-    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
+    QCoreApplication::setApplicationName(QStringLiteral("ldm"));
 
     int fails = 0;
     auto check = [&](const char* name, bool cond, const QString& detail = QString()) {
@@ -129,7 +129,7 @@ int main(int argc, char** argv)
         fflush(stdout);
     };
 
-    const QString exePath = QStringLiteral("/opt/loofah/loofah");
+    const QString exePath = QStringLiteral("/opt/ldm/ldm");
 
     // 场景 1：旧配置 + 旧任务 + 旧临时文件，全部迁移并改写路径
     {
@@ -453,16 +453,16 @@ int main(int argc, char** argv)
               !QFileInfo::exists(autostartFilePath()) && !isAutostartEnabled());
     }
 
-    // 场景 9：migrateIfNeeded() 按平台真实路径（NeatDM/neatdm-linux -> Loofah/loofah）迁移
+    // 场景 9：migrateIfNeeded() 按平台真实路径（NeatDM/neatdm-linux -> LDM/ldm）迁移
     {
         setAutostartEnabled(false, exePath);
         const QString oldConfig = xdgConfigHome + QStringLiteral("/NeatDM/neatdm-linux/config.ini");
         const QString oldTasks = xdgDataHome + QStringLiteral("/NeatDM/neatdm-linux/tasks.json");
         const QString oldTemp = xdgCacheHome + QStringLiteral("/NeatDM/neatdm-linux/temp");
         const QString oldAuto = xdgConfigHome + QStringLiteral("/autostart/neatdm-linux.desktop");
-        const QString newConfig = xdgConfigHome + QStringLiteral("/Loofah/loofah/config.ini");
-        const QString newTasks = xdgDataHome + QStringLiteral("/Loofah/loofah/tasks.json");
-        const QString newTemp = xdgCacheHome + QStringLiteral("/Loofah/loofah/temp");
+        const QString newConfig = xdgConfigHome + QStringLiteral("/LDM/ldm/config.ini");
+        const QString newTasks = xdgDataHome + QStringLiteral("/LDM/ldm/tasks.json");
+        const QString newTemp = xdgCacheHome + QStringLiteral("/LDM/ldm/temp");
 
         // 清理可能存在的目标，保证测试从干净状态开始
         QFile::remove(newConfig);
@@ -489,8 +489,8 @@ int main(int argc, char** argv)
         check("9 自启迁移", r.autostartMigrated);
         check("9 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
         check("9 org/app 恢复",
-              QCoreApplication::organizationName() == QStringLiteral("Loofah")
-                  && QCoreApplication::applicationName() == QStringLiteral("loofah"));
+              QCoreApplication::organizationName() == QStringLiteral("LDM")
+                  && QCoreApplication::applicationName() == QStringLiteral("ldm"));
         check("9 新配置 TempDirectory 改写",
               configValue(newConfig, QStringLiteral("TempDirectory")) == newTemp,
               configValue(newConfig, QStringLiteral("TempDirectory")));
@@ -521,9 +521,101 @@ int main(int argc, char** argv)
               !r2.configMigrated && !r2.tasksMigrated && !r2.tempCopied && !r2.autostartMigrated);
         check("9 第二次无警告", r2.warnings.isEmpty(), r2.warnings.join(QStringLiteral("; ")));
         check("9 org/app 第二次恢复",
-              QCoreApplication::organizationName() == QStringLiteral("Loofah")
-                  && QCoreApplication::applicationName() == QStringLiteral("loofah"));
+              QCoreApplication::organizationName() == QStringLiteral("LDM")
+                  && QCoreApplication::applicationName() == QStringLiteral("ldm"));
         setAutostartEnabled(false, exePath);
+    }
+
+    // 场景 9b：Loofah 与 NeatDM 同时存在时，Loofah 优先且不覆盖；仅 Loofah 也可迁移
+    {
+        setAutostartEnabled(false, exePath);
+        const QString ldmConfig = xdgConfigHome + QStringLiteral("/LDM/ldm/config.ini");
+        const QString ldmTasks = xdgDataHome + QStringLiteral("/LDM/ldm/tasks.json");
+        const QString ldmTemp = xdgCacheHome + QStringLiteral("/LDM/ldm/temp");
+        const QString ldmAuto = xdgConfigHome + QStringLiteral("/autostart/ldm.desktop");
+        // 清理场景 9 留下的真实路径数据
+        QFile::remove(ldmConfig);
+        QFile::remove(ldmTasks);
+        QDir(ldmTemp).removeRecursively();
+        QDir(xdgConfigHome + QStringLiteral("/NeatDM")).removeRecursively();
+        QDir(xdgDataHome + QStringLiteral("/NeatDM")).removeRecursively();
+        QDir(xdgCacheHome + QStringLiteral("/NeatDM")).removeRecursively();
+        QFile::remove(xdgConfigHome + QStringLiteral("/autostart/neatdm-linux.desktop"));
+        QFile::remove(ldmAuto);
+
+        const QString loofahConfig = xdgConfigHome + QStringLiteral("/Loofah/loofah/config.ini");
+        const QString loofahTasks = xdgDataHome + QStringLiteral("/Loofah/loofah/tasks.json");
+        const QString loofahTemp = xdgCacheHome + QStringLiteral("/Loofah/loofah/temp");
+        const QString loofahAuto = xdgConfigHome + QStringLiteral("/autostart/loofah.desktop");
+        const QString neatConfig = xdgConfigHome + QStringLiteral("/NeatDM/neatdm-linux/config.ini");
+        const QString neatTasks = xdgDataHome + QStringLiteral("/NeatDM/neatdm-linux/tasks.json");
+        const QString neatTemp = xdgCacheHome + QStringLiteral("/NeatDM/neatdm-linux/temp");
+        const QString neatAuto = xdgConfigHome + QStringLiteral("/autostart/neatdm-linux.desktop");
+
+        writeConfig(loofahConfig, loofahTemp, true, true, QStringLiteral("/loofah/downloads"));
+        writeConfig(neatConfig, neatTemp, false, true, QStringLiteral("/neatdm/downloads"));
+        QJsonArray loofahTasksArr;
+        QJsonObject la;
+        la[QStringLiteral("id")] = QStringLiteral("loofah-a");
+        la[QStringLiteral("tempPath")] = loofahTemp + QStringLiteral("/a.part");
+        la[QStringLiteral("status")] = QStringLiteral("Downloading");
+        loofahTasksArr.append(la);
+        writeTasks(loofahTasks, loofahTasksArr);
+        QJsonArray neatTasksArr;
+        QJsonObject na;
+        na[QStringLiteral("id")] = QStringLiteral("neatdm-a");
+        na[QStringLiteral("tempPath")] = neatTemp + QStringLiteral("/a.part");
+        neatTasksArr.append(na);
+        writeTasks(neatTasks, neatTasksArr);
+        writeTextFile(loofahTemp + QStringLiteral("/a.part"), "LOOFAH");
+        writeTextFile(neatTemp + QStringLiteral("/a.part"), "NEATDM");
+        writeTextFile(loofahAuto,
+                      "[Desktop Entry]\nType=Application\nExec=/old/loofah --minimized\n");
+        writeTextFile(neatAuto,
+                      "[Desktop Entry]\nType=Application\nExec=/old/neatdm-linux --minimized\n");
+
+        Migration::Result r = Migration::migrateIfNeeded();
+        check("9b 配置迁移", r.configMigrated);
+        check("9b 任务迁移", r.tasksMigrated);
+        check("9b 临时文件复制", r.tempCopied);
+        check("9b 自启迁移", r.autostartMigrated);
+        check("9b 无警告", r.warnings.isEmpty(), r.warnings.join(QStringLiteral("; ")));
+        check("9b Loofah 配置优先",
+              configValue(ldmConfig, QStringLiteral("DownloadDirectory"))
+                  == QStringLiteral("/loofah/downloads"),
+              configValue(ldmConfig, QStringLiteral("DownloadDirectory")));
+        check("9b 新配置 TempDirectory 改写",
+              configValue(ldmConfig, QStringLiteral("TempDirectory")) == ldmTemp,
+              configValue(ldmConfig, QStringLiteral("TempDirectory")));
+        const QJsonArray nt = readTasks(ldmTasks);
+        check("9b Loofah 任务优先", nt.size() == 1
+                  && nt.at(0).toObject().value(QStringLiteral("id")).toString()
+                         == QStringLiteral("loofah-a"),
+              QString::number(nt.size()));
+        if (nt.size() == 1) {
+            check("9b 任务 tempPath 改写",
+                  nt.at(0).toObject().value(QStringLiteral("tempPath")).toString()
+                      == ldmTemp + QStringLiteral("/a.part"));
+        }
+        check("9b Loofah 临时文件优先",
+              readAll(ldmTemp + QStringLiteral("/a.part")) == QByteArray("LOOFAH"),
+              readAll(ldmTemp + QStringLiteral("/a.part")));
+        check("9b Loofah 旧自启已删除", !QFileInfo::exists(loofahAuto));
+        check("9b NeatDM 旧自启已删除", !QFileInfo::exists(neatAuto));
+        check("9b 新自启存在", QFileInfo::exists(ldmAuto));
+        const QString autoContent = QString::fromUtf8(readAll(ldmAuto));
+        check("9b 新自启含当前程序路径",
+              autoContent.contains(QCoreApplication::applicationFilePath())
+                  && autoContent.contains(QStringLiteral("--minimized")),
+              autoContent);
+        check("9b 旧数据保留",
+              QFileInfo::exists(loofahConfig) && QFileInfo::exists(loofahTasks)
+                  && QFileInfo::exists(neatConfig) && QFileInfo::exists(neatTasks));
+        setAutostartEnabled(false, exePath);
+        QDir(xdgConfigHome + QStringLiteral("/Loofah")).removeRecursively();
+        QDir(xdgDataHome + QStringLiteral("/Loofah")).removeRecursively();
+        QDir(xdgCacheHome + QStringLiteral("/Loofah")).removeRecursively();
+        QFile::remove(ldmAuto);
     }
 
     // 场景 10：稀疏临时文件迁移后保持稀疏，内容与大小一致
@@ -647,7 +739,7 @@ int main(int argc, char** argv)
         done[QStringLiteral("status")] = QStringLiteral("completed");
         done[QStringLiteral("tempPath")] = p.newPaths.tempDir + QStringLiteral("/done.part");
         tasks.append(done);
-        // Loofah 中新建、尚未开始下载的任务：旧目录中没有对应文件
+        // LDM 中新建、尚未开始下载的任务：旧目录中没有对应文件
         QJsonObject fresh;
         fresh[QStringLiteral("id")] = QStringLiteral("fresh");
         fresh[QStringLiteral("status")] = QStringLiteral("queued");

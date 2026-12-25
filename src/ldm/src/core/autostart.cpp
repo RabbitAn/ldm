@@ -12,14 +12,14 @@ QString autostartFilePath()
 {
 #if defined(Q_OS_WIN)
     // Windows 自启写入注册表 Run 键
-    return QStringLiteral("Run\\Loofah");
+    return QStringLiteral("Run\\LDM");
 #elif defined(Q_OS_MACOS)
     // macOS 自启写入用户 LaunchAgents plist
     return QDir::homePath()
-           + QStringLiteral("/Library/LaunchAgents/com.loofah.loofah.plist");
+           + QStringLiteral("/Library/LaunchAgents/com.ldm.ldm.plist");
 #else
     return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation)
-           + QStringLiteral("/autostart/loofah.desktop");
+           + QStringLiteral("/autostart/ldm.desktop");
 #endif
 }
 
@@ -28,7 +28,7 @@ bool isAutostartEnabled()
 #if defined(Q_OS_WIN)
     QSettings reg(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
                   QSettings::NativeFormat);
-    return reg.contains(QStringLiteral("Loofah"));
+    return reg.contains(QStringLiteral("LDM"));
 #else
     return QFile::exists(autostartFilePath());
 #endif
@@ -40,10 +40,10 @@ bool setAutostartEnabled(bool on, const QString& exePath)
     QSettings reg(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
                   QSettings::NativeFormat);
     if (on)
-        reg.setValue(QStringLiteral("Loofah"),
+        reg.setValue(QStringLiteral("LDM"),
                      QStringLiteral("\"%1\" --minimized").arg(QDir::toNativeSeparators(exePath)));
     else
-        reg.remove(QStringLiteral("Loofah"));
+        reg.remove(QStringLiteral("LDM"));
     reg.sync();
     return reg.status() == QSettings::NoError;
 #elif defined(Q_OS_MACOS)
@@ -62,7 +62,7 @@ bool setAutostartEnabled(bool on, const QString& exePath)
         "<plist version=\"1.0\">\n"
         "<dict>\n"
         "    <key>Label</key>\n"
-        "    <string>com.loofah.loofah</string>\n"
+        "    <string>com.ldm.ldm</string>\n"
         "    <key>ProgramArguments</key>\n"
         "    <array>\n"
         "        <string>%1</string>\n"
@@ -92,7 +92,7 @@ bool setAutostartEnabled(bool on, const QString& exePath)
     const QString content = QStringLiteral(
         "[Desktop Entry]\n"
         "Type=Application\n"
-        "Name=Loofah\n"
+        "Name=LDM\n"
         "Exec=\"%1\" --minimized\n"
         "Terminal=false\n"
         "X-GNOME-Autostart-enabled=true\n").arg(exePath);

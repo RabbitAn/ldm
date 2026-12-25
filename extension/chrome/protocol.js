@@ -1,4 +1,4 @@
-// Loofah Chrome 扩展协议辅助函数。
+// LDM Chrome 扩展协议辅助函数。
 // 经典脚本：由 bg.js 通过 importScripts("protocol.js") 加载，测试中通过 node:vm 加载。
 // 所有公开函数都声明为全局函数（不在顶层访问 window/self）。
 

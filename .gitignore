@@ -1,7 +1,7 @@
 artifacts/
 notes/
 tools/
-src/loofah/build/
+src/ldm/build/
 tests/tmp/
 __pycache__/
 *.pyc

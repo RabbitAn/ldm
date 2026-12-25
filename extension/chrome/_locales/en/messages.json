@@ -1,24 +1,24 @@
 {
   "extName": {
-    "message": "Loofah"
+    "message": "LDM"
   },
   "extDesc": {
-    "message": "Sends downloads to Loofah"
+    "message": "Sends downloads to LDM"
   },
   "ctxDownload": {
-    "message": "Download with Loofah"
+    "message": "Download with LDM"
   },
   "ctxDownloadMedia": {
-    "message": "Download media with Loofah"
+    "message": "Download media with LDM"
   },
   "popupConnected": {
-    "message": "Connected to Loofah"
+    "message": "Connected to LDM"
   },
   "popupDisconnected": {
-    "message": "Loofah not running"
+    "message": "LDM not running"
   },
   "popupWaiting": {
-    "message": "Loofah is waiting for downloads"
+    "message": "LDM is waiting for downloads"
   },
   "popupToggleIntercept": {
     "message": "Take over browser downloads"
@@ -33,19 +33,19 @@
     }
   },
   "popupHint": {
-    "message": "Start Loofah to take over downloads."
+    "message": "Start LDM to take over downloads."
   },
   "panelTitle": {
-    "message": "Loofah Media"
+    "message": "LDM Media"
   },
   "panelClose": {
     "message": "Close"
   },
   "panelSent": {
-    "message": "Sent to Loofah"
+    "message": "Sent to LDM"
   },
   "panelFailed": {
-    "message": "Loofah not connected"
+    "message": "LDM not connected"
   },
   "panelTypeHls": {
     "message": "HLS"

@@ -45,11 +45,11 @@ int main(int argc, char** argv)
     }
 #endif
     QApplication app(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("Loofah"));
-    QCoreApplication::setApplicationName(QStringLiteral("loofah"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("2.0.1"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
+    QCoreApplication::setApplicationName(QStringLiteral("ldm"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("3.0.0"));
 #if defined(Q_OS_LINUX)
-    QGuiApplication::setDesktopFileName(QStringLiteral("loofah"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("ldm"));
 #endif
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
@@ -57,7 +57,7 @@ int main(int argc, char** argv)
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Loofah —— 兼容 NDM 浏览器扩展的跨平台下载器"));
+        QStringLiteral("LDM —— 兼容 NDM 浏览器扩展的跨平台下载器"));
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption addOpt(QStringLiteral("add"), QStringLiteral("直接添加下载地址"),
@@ -80,12 +80,12 @@ int main(int argc, char** argv)
                                  QStringLiteral("[url]"));
     parser.process(app);
 
-    // 单实例保护：同一用户只允许一个 Loofah 进程，重复启动时唤醒已有窗口后退出
+    // 单实例保护：同一用户只允许一个 LDM 进程，重复启动时唤醒已有窗口后退出
 #if defined(Q_OS_UNIX)
-    const QString instanceName = QStringLiteral("loofah-%1").arg(static_cast<qulonglong>(getuid()));
+    const QString instanceName = QStringLiteral("ldm-%1").arg(static_cast<qulonglong>(getuid()));
 #else
     const QString userName = qEnvironmentVariable("USERNAME");
-    const QString instanceName = QStringLiteral("loofah-%1")
+    const QString instanceName = QStringLiteral("ldm-%1")
                                      .arg(userName.isEmpty() ? QStringLiteral("user") : userName);
 #endif
     QString lockDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
@@ -111,13 +111,13 @@ int main(int argc, char** argv)
     QLocalServer instanceServer;
     QLocalServer::removeServer(socketPath);
     if (!instanceServer.listen(socketPath))
-        std::fprintf(stderr, "[loofah] 警告：无法创建单实例唤醒服务：%s\n",
+        std::fprintf(stderr, "[ldm] 警告：无法创建单实例唤醒服务：%s\n",
                      qPrintable(instanceServer.errorString()));
 
     // 旧版数据与自启迁移：在加载配置之前执行，失败仅告警并继续启动
     const Migration::Result migration = Migration::migrateIfNeeded();
     for (const QString& warning : migration.warnings)
-        std::fprintf(stderr, "[loofah] 警告：旧版数据迁移失败：%s\n", qPrintable(warning));
+        std::fprintf(stderr, "[ldm] 警告：旧版数据迁移失败：%s\n", qPrintable(warning));
 
     Settings::instance().load();
     Theme::setMode(Theme::modeFromString(Settings::instance().themeMode));
@@ -140,7 +140,7 @@ int main(int argc, char** argv)
     });
 
     if (!server.start(10007)) {
-        std::fprintf(stderr, "[loofah] 警告：无法监听 127.0.0.1:10007（端口被占用？）\n");
+        std::fprintf(stderr, "[ldm] 警告：无法监听 127.0.0.1:10007（端口被占用？）\n");
     }
 
     mgr.loadState();

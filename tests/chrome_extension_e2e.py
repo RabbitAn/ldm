@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 import testserver  # noqa: E402
 from chrome_e2e import CDP, http_json, port_http_ok, socket_port_open, wait_for  # noqa: E402
 
-APP = os.path.join(HERE, "..", "src", "loofah", "build", "loofah")
+APP = os.path.join(HERE, "..", "src", "ldm", "build", "ldm")
 EXT = os.path.join(HERE, "..", "extension", "chrome")
 CHROME = "/opt/google/chrome/chrome"
 BASE = os.path.join(HERE, "tmp", "t_chrome_ext")
@@ -29,10 +29,10 @@ HTTP = "http://127.0.0.1:18080"
 HTTP_PORT = 18080
 CDP_PORT = 9222
 WS_PORT = 10007
-TASKS = os.path.join(BASE, "data", "Loofah", "loofah", "tasks.json")
+TASKS = os.path.join(BASE, "data", "LDM", "ldm", "tasks.json")
 
-DISCONNECTED_TEXTS = ["Loofah not running", "未连接 Loofah 桌面程序"]
-CONNECTED_TEXTS = ["Connected to Loofah", "已连接 Loofah"]
+DISCONNECTED_TEXTS = ["LDM not running", "未连接 LDM 桌面程序"]
+CONNECTED_TEXTS = ["Connected to LDM", "已连接 LDM"]
 
 
 def eval_js(cdp, expr, await_promise=False):
@@ -93,9 +93,9 @@ def cleanup_base():
 
 def main():
     shutil.rmtree(BASE, ignore_errors=True)
-    for sub in ("config/Loofah/loofah", "data", "cache", "out", "profile", "chromedl"):
+    for sub in ("config/LDM/ldm", "data", "cache", "out", "profile", "chromedl"):
         os.makedirs(os.path.join(BASE, sub), exist_ok=True)
-    cfg = os.path.join(BASE, "config/Loofah/loofah/config.ini")
+    cfg = os.path.join(BASE, "config/LDM/ldm/config.ini")
     with open(cfg, "w") as f:
         f.write("[General]\n")
         f.write(f"DownloadDirectory={BASE}/out\n")
@@ -103,7 +103,7 @@ def main():
         f.write("MaxConnections=4\n")
 
     if socket_port_open("127.0.0.1", WS_PORT):
-        raise RuntimeError("端口 10007 已被占用，请先停止正在运行的 Loofah 桌面程序")
+        raise RuntimeError("端口 10007 已被占用，请先停止正在运行的 LDM 桌面程序")
     if socket_port_open("127.0.0.1", CDP_PORT):
         raise RuntimeError("端口 9222 已被占用，无法启动测试 Chrome")
 
@@ -271,21 +271,21 @@ def main():
               str(playlist_text)[:80])
 
         panel_text_expr = """(() => {
-          const h = document.getElementById('loofah-panel-host');
+          const h = document.getElementById('ldm-panel-host');
           if (!h || !h.shadowRoot) return '';
           return h.shadowRoot.textContent || '';
         })()"""
         panel_text = wait_for(lambda: (lambda s: s if "plain.m3u8" in s else None)(eval_js(pcdp, panel_text_expr) or ""), 15, 0.2)
         check("媒体面板出现并包含 plain.m3u8", panel_text is not None, str(eval_js(pcdp, panel_text_expr))[:120])
         panel_visible = eval_js(pcdp, """(() => {
-          const h = document.getElementById('loofah-panel-host');
+          const h = document.getElementById('ldm-panel-host');
           return !!(h && h.shadowRoot && h.shadowRoot.querySelector('.item') && getComputedStyle(h).display !== 'none');
         })()""")
         check("媒体面板可见且含可点击条目", panel_visible is True, str(panel_visible))
 
-        # 面板品牌标识应为 Loofah 网格球（圆 + 弧线），且不再残留旧的 N/箭头图标与蓝色
+        # 面板品牌标识应为 LDM 字母（L / D / M 三段路径），且不再残留旧图标与旧配色
         logo_info = eval_js(pcdp, """(() => {
-          const h = document.getElementById('loofah-panel-host');
+          const h = document.getElementById('ldm-panel-host');
           const svg = h && h.shadowRoot && h.shadowRoot.querySelector('.logo svg');
           if (!svg) return null;
           return {
@@ -293,28 +293,30 @@ def main():
             arcs: svg.querySelectorAll('path').length,
             polylines: svg.querySelectorAll('polyline, polygon, line').length,
             text: svg.textContent || '',
+            dataLogo: svg.getAttribute('data-logo'),
             color: getComputedStyle(h.shadowRoot.querySelector('.logo')).color,
             typeColor: getComputedStyle(h.shadowRoot.querySelector('.item .type') || h.shadowRoot.querySelector('.logo')).color,
           };
         })()""")
-        check("面板 logo 为网格球（圆 + 弧线）",
-              isinstance(logo_info, dict) and logo_info["circles"] == 1 and logo_info["arcs"] == 3
-              and logo_info["polylines"] == 0 and logo_info["text"].strip() == "",
+        check("面板 logo 为 LDM 字母（三段路径）",
+              isinstance(logo_info, dict) and logo_info["circles"] == 0 and logo_info["arcs"] == 3
+              and logo_info["polylines"] == 0 and logo_info["text"].strip() == ""
+              and logo_info["dataLogo"] == "ldm",
               str(logo_info))
-        check("面板配色为品牌绿（无旧蓝色）",
+        check("面板配色为 LDM 米白 / 青绿（无旧配色）",
               isinstance(logo_info, dict)
-              and logo_info["color"] == "rgb(123, 196, 127)" and logo_info["typeColor"] == "rgb(123, 196, 127)",
+              and logo_info["color"] == "rgb(244, 241, 234)" and logo_info["typeColor"] == "rgb(62, 198, 168)",
               str(logo_info))
         panel_has_old_logo = eval_js(pcdp, """(() => {
-          const h = document.getElementById('loofah-panel-host');
+          const h = document.getElementById('ldm-panel-host');
           if (!h || !h.shadowRoot) return true;
           const html = h.shadowRoot.innerHTML;
-          return /M5 19V5|polyline|#5D9BDB|93, 155, 219/i.test(html);
+          return /M5 19V5|polyline|#5D9BDB|93, 155, 219|#7BC47F|123, 196, 127/i.test(html);
         })()""")
-        check("面板不残留旧 N/箭头图标与蓝色", panel_has_old_logo is False, str(panel_has_old_logo))
+        check("面板不残留旧图标与旧配色", panel_has_old_logo is False, str(panel_has_old_logo))
 
         clicked = eval_js(pcdp, """(() => {
-          const h = document.getElementById('loofah-panel-host');
+          const h = document.getElementById('ldm-panel-host');
           const item = h && h.shadowRoot && h.shadowRoot.querySelector('.item');
           if (!item) return false;
           item.click();
