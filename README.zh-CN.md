@@ -29,7 +29,7 @@ LDM 是跨平台桌面下载器：Qt5/C++ 桌面界面 + 多连接下载引擎 +
   - 多选任务：Ctrl / Shift 多选、Ctrl+A 全选、Delete 键删除，批量继续 / 暂停 / 删除（删除含已完成或校验失败任务时统一确认是否同时删除文件）
   - 新建下载对话框（可填写期望的 MD5 / SHA-256 校验值）、分类导航的设置对话框、空列表引导页
   - 单实例保护：同一用户只运行一个实例，重复启动时唤醒已有主窗口（从托盘/最小化恢复）后退出，避免端口冲突与重复托盘图标
-- **托盘与自启**：丝瓜络网纹球托盘图标，按状态变色（下载中嫩绿点缀脉动循环、完成绿色闪现、出错红色、暂停灰色、空闲静止）；托盘菜单顶部显示应用图标与 LDM 标题；收到下载请求、下载完成与校验失败时弹出系统桌面通知（Linux 通过 `org.freedesktop.Notifications` D-Bus 服务，不可用时回退托盘气泡；Windows/macOS 使用托盘气泡/系统通知中心；`--headless` 模式不弹）；关闭窗口最小化到托盘、开机自启（Linux XDG autostart / Windows 注册表 Run 键 / macOS LaunchAgent）
+- **托盘与自启**：下载盒 + LDM 标签托盘图标，按状态变色（下载中青绿盒子脉动循环、完成绿色闪现、出错红色、暂停灰色、空闲静止）；托盘菜单顶部显示应用图标与 LDM 标题；收到下载请求、下载完成与校验失败时弹出系统桌面通知（Linux 通过 `org.freedesktop.Notifications` D-Bus 服务，不可用时回退托盘气泡；Windows/macOS 使用托盘气泡/系统通知中心；`--headless` 模式不弹）；关闭窗口最小化到托盘、开机自启（Linux XDG autostart / Windows 注册表 Run 键 / macOS LaunchAgent）
 - **安装 / 卸载 / 打包脚本**：`install.sh`、`uninstall.sh`、`package.sh`、`package_deb.sh`、`extension/package_extension.sh`
 - **Chrome 扩展（`extension/chrome/`，Manifest V3，中英双语）**：
   - 接管浏览器下载：桌面程序已连接且弹窗中「接管浏览器下载」开启时，`chrome.downloads.onCreated` 捕获的 http/https 下载发送给 LDM 并取消 Chrome 原生下载；桌面程序未运行、接管开关关闭、非 http(s)（如 `blob:` / `data:`）或消息超过 118784 字节时不接管，回退浏览器原生下载
