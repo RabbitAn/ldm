@@ -98,6 +98,17 @@
   .powered small{font-size:12px; font-weight:400; color:var(--soft)}
   .powered strong{font-size:14px; font-weight:600; letter-spacing:.04em}
   .hero-btns{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .hero-other{margin-top:18px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .hero-other-label{font-size:12px; color:var(--soft); margin-right:2px}
+  .btn-dark-dl{display:inline-flex; align-items:center; gap:8px; padding:9px 15px; border-radius:50px;
+    background:#0F1922; color:rgba(255,255,255,.88); font-size:13px; font-weight:500; line-height:1.35;
+    border:1px solid rgba(255,255,255,.14); text-decoration:none;
+    transition:background .2s, border-color .2s, color .2s, transform .18s}
+  .btn-dark-dl svg{width:15px; height:15px; flex-shrink:0; opacity:.88}
+  .btn-dark-dl .ext{color:rgba(255,255,255,.58); font-weight:400}
+  .btn-dark-dl:hover{background:#172634; border-color:rgba(62,198,168,.55); color:#fff; transform:translateY(-1px)}
+  .btn-dark-dl:hover .ext{color:var(--mint)}
+  .btn-dark-dl:active{transform:translateY(0)}
 
   /* 首屏右侧视觉：霓虹分段环 + 悬浮角标卡 */
   .hero-visual{position:relative; height:600px; display:flex; align-items:center; justify-content:center}
@@ -482,6 +493,9 @@
             </a>
           </div>
         </div>
+        <div class="hero-other" id="heroOtherDl">
+          <span class="hero-other-label" id="heroOtherLabel">其他平台下载</span>
+        </div>
       </div>
 
       <!-- 右侧：霓虹分段环 + 悬浮任务角标卡 -->
@@ -862,7 +876,7 @@
     var SKIP_IDS = { ringSub:1, ringSpeed:1, ringPct:1, labStateText:1, fCount:1, resumeMsg:1, btnLabRun:1, btnLabCut:1, modalTitle:1, modalDesc:1 };
     function skipEl(el){
       while (el && el.nodeType === 1) {
-        if (el.tagName === 'SELECT' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.classList.contains('cover-toggle') || el.classList.contains('lang-switch') || el.id === 'mqTrack') return true;
+        if (el.tagName === 'SELECT' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.classList.contains('cover-toggle') || el.classList.contains('lang-switch') || el.id === 'mqTrack' || el.id === 'heroOtherDl') return true;
         if (SKIP_IDS[el.id]) return true;
         if (el.hasAttribute('data-os-label') || el.hasAttribute('data-lang-toggle') || el.hasAttribute('data-note')) return true;
         el = el.parentNode;
@@ -1027,6 +1041,42 @@
     });
     var prefix = LANG === 'zh' ? '免费下载 LDM' : 'Download LDM Free';
     document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = prefix + ' · ' + p.short; });
+    renderHeroOther();
+  }
+
+  var OS_DL_META = {
+    win: {
+      label: 'Windows',
+      icon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3.5h7.5V11H3zM13 3.5h8V11h-8zM3 13h7.5v7.5H3zM13 13h8v7.5h-8z"/></svg>'
+    },
+    mac: {
+      label: 'macOS',
+      icon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.2 2.8-2.3.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.4-.9-2.4-3.8zM14.2 5.9c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>'
+    },
+    linux: {
+      label: 'Linux',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-5-5-5M11.5 17H20"/></svg>'
+    }
+  };
+
+  function renderHeroOther(){
+    var box = document.getElementById('heroOtherDl');
+    if (!box) return;
+    var lbl = document.getElementById('heroOtherLabel');
+    lbl.textContent = LANG === 'zh' ? '其他平台下载' : 'Other platforms';
+    box.querySelectorAll('.btn-dark-dl').forEach(function(a){ a.remove(); });
+    ['win', 'mac', 'linux'].forEach(function(osk){
+      if (osk === osKey) return;
+      var m = OS_DL_META[osk];
+      var pk = currentPkg(osk);
+      var a = document.createElement('a');
+      a.className = 'btn-dark-dl';
+      a.href = dlBase + pk.file;
+      a.setAttribute('data-os-dl', '');
+      a.title = pk.file;
+      a.innerHTML = m.icon + '<span>' + m.label + '</span><span class="ext">' + pk.short + '</span>';
+      box.appendChild(a);
+    });
   }
 
   var NOTES_HTML = {
