@@ -68,6 +68,20 @@ int main(int argc, char** argv)
     check("错误底色为红", bgAt(TrayState::Error) == QColor(0xC0, 0x56, 0x4A));
     check("暂停底色为灰", bgAt(TrayState::Paused) == QColor(0x6B, 0x71, 0x77));
 
+    // 新图标：标签、箭杆连接处与盒体右面
+    const QImage idleImg = makeTrayIcon().pixmap(64, 64).toImage();
+    check("LDM 标签为米白",
+          idleImg.pixelColor(28, 45) == QColor(0xF4, 0xF1, 0xEA),
+          idleImg.pixelColor(28, 45).name());
+    const QColor shaft = idleImg.pixelColor(32, 27);
+    check("箭杆与箭头连接处为米白（无缺口）",
+          shaft.red() > 200 && shaft.green() > 190 && shaft.blue() > 170,
+          shaft.name());
+    const QColor boxFace = idleImg.pixelColor(40, 47);
+    check("盒体右面为青绿",
+          boxFace.red() < 120 && boxFace.green() > 90 && boxFace.blue() > 80,
+          boxFace.name());
+
     // 提示文字
     check("下载中提示文字",
           trayTooltip(true, 2) == QStringLiteral("LDM · 正在下载 2 项"),
