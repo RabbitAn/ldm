@@ -60,6 +60,12 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
 
+# 刷新菜单与图标缓存，避免 GNOME 继续显示旧图标
+if [ -z "$DESTDIR" ]; then
+    update-desktop-database -q "$DATA_DIR/applications" 2>/dev/null || true
+    gtk-update-icon-cache -q -t -f "$DATA_DIR/icons/hicolor" 2>/dev/null || true
+fi
+
 echo "已安装："
 echo "  程序：$DESTDIR$EXE_PATH"
 echo "  图标：$DESTDIR$DATA_DIR/icons/hicolor/scalable/apps/ldm.svg"
