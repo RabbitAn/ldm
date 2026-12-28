@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LDM — 把大文件，拆开下。</title>
+<meta name="description" content="LDM 跨平台开源下载器：Range 探测后最多 32 连接分段并发，分段级断点续传，HLS 下载合并与 MD5/SHA-256 校验，兼容官方 NeatDownloadManager 扩展。Windows / macOS / Linux，GPL-3.0。" />
+<meta name="theme-color" content="#0A1118" />
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A1118;
+    --surface:#101B26;
+    --surface-2:#162636;
+    --line:rgba(214,232,226,.13);
+    --line-strong:rgba(62,198,168,.45);
+    --white:#F4F7F6;
+    --soft:rgba(226,238,234,.74);
+    --muted:rgba(206,224,218,.52);
+    --mint:#3EC6A8;
+    --mint-hi:#4FD5B5;
+    --mint-deep:#2B9C85;
+    --ink-mint:#06231B;
+    --grad:#3EC6A8;
+    --sans:"Inter","Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; scroll-padding-top:84px}
+  body{margin:0; background:var(--bg); color:var(--white); font-family:var(--sans);
+    font-size:16px; font-weight:300; line-height:1.6; -webkit-font-smoothing:antialiased; overflow-x:hidden}
+  a{color:inherit}
+  button{font:inherit; color:inherit; cursor:pointer; background:none; border:none}
+  :focus-visible{outline:2px solid var(--mint); outline-offset:4px}
+  .wrap{max-width:1360px; margin:0 auto; padding:0 32px}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---------- 胶囊按钮（对齐参考稿） ---------- */
+  .pill-o{display:inline-flex; align-items:center; gap:14px; border:1px solid var(--line-strong); border-radius:50px;
+    padding:7px 9px 7px 22px; font-size:16px; font-weight:300; color:#fff; text-decoration:none;
+    transition:background .2s, border-color .2s; line-height:1.6}
+  .pill-o:hover{background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.8)}
+  .pill-o .cir{width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
+    display:inline-flex; align-items:center; justify-content:center; flex-shrink:0}
+  .btn-grad{display:inline-flex; align-items:center; justify-content:center; gap:9px; border-radius:50px;
+    background:var(--mint); color:var(--ink-mint); font-weight:600; font-size:16px; padding:13px 28px; text-decoration:none;
+    border:none; transition:background .2s, transform .18s; line-height:1.4}
+  .btn-grad:hover{background:var(--mint-hi); transform:translateY(-1px)}
+  .btn-grad:active{transform:translateY(0)}
+  button.btn-grad:disabled, button.pill-o:disabled{cursor:not-allowed; transform:none; filter:none}
+
+  /* ---------- L 形角标框 ---------- */
+  .corners{position:relative}
+  .corners::before,.corners::after{content:""; position:absolute; width:24px; height:24px; pointer-events:none; z-index:2}
+  .corners::before{top:-9px; left:-9px; border-top:1.5px solid rgba(255,255,255,.85); border-left:1.5px solid rgba(255,255,255,.85)}
+  .corners::after{bottom:-9px; right:-9px; border-bottom:1.5px solid rgba(255,255,255,.85); border-right:1.5px solid rgba(255,255,255,.85)}
+  .corners-sm::before,.corners-sm::after{width:16px; height:16px}
+  .corners-sm::before{top:-6px; left:-6px}
+  .corners-sm::after{bottom:-6px; right:-6px}
+
+  /* ---------- 顶部导航 ---------- */
+  .topbar{position:sticky; top:0; z-index:60; background:rgba(9,9,9,.82);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px)}
+  .topbar::after{content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--line)}
+  .topbar-in{max-width:1440px; margin:0 auto; height:76px; padding:0 48px; display:flex; align-items:center; gap:32px}
+  .brand{display:flex; align-items:center; gap:12px; text-decoration:none; line-height:1.15}
+  .brand svg{width:34px; height:34px}
+  .brand-txt{font-size:18px; font-weight:600; letter-spacing:-.01em}
+  .brand-txt small{display:block; font-size:11px; font-weight:400; color:var(--soft); letter-spacing:.02em}
+  .nav{display:flex; gap:44px; margin-left:70px}
+  .nav a{font-size:15px; font-weight:400; color:rgba(255,255,255,.88); text-decoration:none; transition:color .15s}
+  .nav a:hover{color:var(--mint)}
+  .top-right{margin-left:auto; display:flex; align-items:center}
+  .top-right a{font-size:14px; font-weight:400; color:#fff; text-decoration:none; padding:0 22px;
+    border-left:1px solid rgba(255,255,255,.24); display:inline-flex; align-items:center; gap:8px}
+  .top-right a:last-child{padding-right:0}
+  .top-right a:hover{color:var(--mint)}
+  @media(max-width:1024px){ .nav{margin-left:24px; gap:24px} .topbar-in{padding:0 24px} }
+  @media(max-width:820px){ .nav{display:none} .top-right a{padding:0 12px} .top-right a.ext{display:none} }
+  @media(max-width:480px){ .topbar-in{padding:0 18px} .top-right a.gh{display:none} }
+
+  /* ---------- 首屏 ---------- */
+  .hero{position:relative; overflow:hidden; padding:64px 0 72px}
+  .aurora{position:absolute; border-radius:50%; pointer-events:none; filter:blur(90px); z-index:0}
+  .aurora-1{width:760px; height:620px; left:-220px; top:-120px;
+    background:radial-gradient(circle, rgba(62,198,168,.13) 0%, rgba(43,156,133,.05) 45%, rgba(10,17,24,0) 72%)}
+  .aurora-2{width:720px; height:720px; right:-160px; top:20px;
+    background:radial-gradient(circle, rgba(62,198,168,.10) 0%, rgba(10,17,24,0) 66%)}
+  .hero-grid{position:relative; z-index:1; display:grid; grid-template-columns:1.02fr 1fr; gap:32px; align-items:center; min-height:640px}
+  h1{font-weight:400; font-size:72px; line-height:1.16; letter-spacing:-.02em; margin:0 0 26px; color:#fff}
+  h1 .sub-line{display:block; font-size:56px; margin-top:8px; color:#fff}
+  .hero-desc{font-size:16px; font-weight:300; line-height:1.75; color:var(--soft); max-width:600px; margin:0 0 46px}
+  .hero-desc strong{color:#fff; font-weight:500}
+  .hero-bottom{display:flex; align-items:center; gap:34px; flex-wrap:wrap}
+  .powered{display:flex; flex-direction:column; gap:2px}
+  .powered small{font-size:12px; font-weight:400; color:var(--soft)}
+  .powered strong{font-size:14px; font-weight:600; letter-spacing:.04em}
+  .hero-btns{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+
+  /* 首屏右侧视觉：霓虹分段环 + 悬浮角标卡 */
+  .hero-visual{position:relative; height:600px; display:flex; align-items:center; justify-content:center}
+  .ring-stage{position:relative; width:420px; height:420px}
+  .ring-svg{width:100%; height:100%; display:block; overflow:visible}
+  .ring-seg{fill:none; stroke-linecap:butt}
+  .ring-core{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:none}
+  .ring-pct{font-size:56px; font-weight:300; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums}
+  .ring-pct small{font-size:24px; font-weight:300; color:var(--soft); margin-left:2px}
+  .ring-sub{font-size:12.5px; font-weight:300; color:var(--soft); margin-top:10px}
+  .ring-speed{font-size:13px; font-weight:600; color:var(--mint); margin-top:8px; font-variant-numeric:tabular-nums}
+
+  .float-card{position:absolute; background:rgba(17,17,19,.92); border:1px solid var(--line);
+    backdrop-filter:blur(8px); padding:14px 16px; width:236px; z-index:3;
+    box-shadow:0 24px 60px rgba(0,0,0,.55); transition:transform .4s ease}
+  .fc-a{top:26px; left:-10px; transform:rotate(-7deg)}
+  .fc-a:hover{transform:rotate(-3deg) translateY(-4px)}
+  .fc-b{bottom:34px; right:-6px; transform:rotate(6deg); width:244px}
+  .fc-b:hover{transform:rotate(3deg) translateY(-4px)}
+  .fc-name{font-size:12px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:8px}
+  .fc-row{display:flex; align-items:center; justify-content:space-between; font-size:11px; color:var(--soft); margin-top:8px; font-variant-numeric:tabular-nums}
+  .fc-speed{color:var(--mint); font-weight:600}
+  .seg-mini{display:flex; gap:2px; height:6px}
+  .seg-mini i{flex:1; background:rgba(255,255,255,.1)}
+  .seg-mini i.on{background:var(--mint)}
+  .fc-bar{height:5px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden}
+  .fc-bar i{display:block; height:100%; width:68%; background:var(--grad); border-radius:4px}
+  .chip-live{position:absolute; bottom:96px; left:8px; z-index:3; display:inline-flex; align-items:center; gap:8px;
+    font-size:11px; color:#fff; background:rgba(17,17,19,.9); border:1px solid var(--line); border-radius:50px; padding:7px 14px}
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--mint); box-shadow:0 0 12px var(--mint); display:inline-block}
+
+  @media(max-width:1100px){
+    .hero-grid{grid-template-columns:1fr; gap:24px}
+    h1{font-size:58px} h1 .sub-line{font-size:44px}
+    .hero-visual{height:540px; max-width:600px; margin:0 auto; width:100%}
+  }
+  @media(max-width:560px){
+    .hero{padding:36px 0 48px}
+    h1{font-size:32px; white-space:nowrap} h1 .sub-line{font-size:23px; margin-top:10px}
+    .hero-desc{font-size:14.5px; margin-bottom:28px}
+    .hero-bottom{gap:22px}
+    .hero-btns{width:100%}
+    .hero-visual{height:440px}
+    .ring-stage{width:280px; height:280px}
+    .ring-pct{font-size:40px}
+    .float-card{width:176px; padding:11px 12px}
+    .fc-a{left:-4px; top:8px} .fc-b{right:-4px; bottom:20px; width:184px}
+    .chip-live{display:none}
+  }
+
+  /* ---------- 跑马灯分隔条 ---------- */
+  .marquee{position:relative; border-top:1px solid rgba(255,255,255,.85); border-bottom:1px solid rgba(255,255,255,.85);
+    height:76px; overflow:hidden; display:flex; align-items:center; background:var(--bg)}
+  .marquee-track{display:flex; align-items:center; gap:0; width:max-content; animation:mq 36s linear infinite; will-change:transform}
+  .marquee:hover .marquee-track{animation-play-state:paused}
+  .mq-item{display:flex; align-items:center; font-size:22px; font-weight:300; color:#fff;
+    text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; margin-right:56px}
+  .mq-icon{width:26px; height:26px; flex-shrink:0; color:var(--mint); margin-left:56px}
+  @keyframes mq{from{transform:translateX(0)} to{transform:translateX(-50%)}}
+
+  /* ---------- 通用区块标题 ---------- */
+  h2{font-weight:400; font-size:64px; line-height:1.16; letter-spacing:-.02em; margin:0; color:#fff}
+  .lead{font-size:16px; font-weight:300; line-height:1.8; color:var(--soft); margin:0}
+  section.block{position:relative; padding:120px 0}
+
+  /* ---------- 切片实验室 ---------- */
+  .lab-grid{display:grid; grid-template-columns:1.08fr 1fr; gap:84px; align-items:center}
+  .lab-visual-wrap{position:relative; background:radial-gradient(circle at 50% 50%, rgba(62,198,168,.09), rgba(10,17,24,0) 70%)}
+  .lab-panel{background:rgba(14,14,17,.92); border:1px solid var(--line); padding:28px; margin:10px}
+  .lab-file{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:22px}
+  .lab-file-name{font-size:14px; font-weight:500; color:#fff}
+  .lab-file-meta{font-size:12px; font-weight:300; color:var(--muted); margin-top:3px}
+  .lab-pill-tag{font-size:11px; color:var(--mint); border:1px solid rgba(62,198,168,.4); border-radius:50px; padding:3px 10px; white-space:nowrap}
+  .lab-tracks{height:252px; display:flex; flex-direction:column; justify-content:center; gap:4px; position:relative;
+    background:rgba(255,255,255,.02); border:1px solid rgba(255,255,255,.07); padding:10px 12px}
+  .lab-row{position:relative; flex:1; min-height:0}
+  .lab-row .bg{position:absolute; inset:0; background:rgba(255,255,255,.06); border-radius:2px}
+  .lab-row .fg{position:absolute; left:0; top:0; bottom:0; width:0%; background:var(--grad); border-radius:2px}
+  .lab-row .lb{position:absolute; right:8px; top:50%; transform:translateY(-50%); font-size:10.5px; font-weight:400;
+    color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.85); font-variant-numeric:tabular-nums}
+  .lab-tracks.single .lab-row{flex:0 0 58px}
+  .lab-tracks.single .lab-row .lb{font-size:12px; right:14px}
+  .lab[data-mode="cut"] .lab-row .bg{background:rgba(229,72,45,.20)}
+  .lab[data-mode="cut"] .lab-row .fg{background:rgba(255,255,255,.34)}
+  .lab-stats{display:flex; align-items:baseline; justify-content:space-between; margin-top:22px; gap:16px}
+  .lab-speed{font-size:44px; font-weight:400; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums}
+  .lab-speed small{font-size:16px; font-weight:300; color:var(--soft); margin-left:6px; letter-spacing:0}
+  .lab-state{font-size:13px; font-weight:300; color:var(--soft); text-align:right}
+  .lab-note{font-size:11.5px; color:var(--muted); margin-top:14px; line-height:1.6}
+
+  .lab-copy h2{font-size:60px; margin-bottom:24px}
+  .lab-copy .lead{margin-bottom:32px}
+  .conn-pills{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px}
+  .conn-pills button{height:38px; min-width:48px; padding:0 15px; border-radius:50px; border:1px solid rgba(255,255,255,.25);
+    font-size:14px; font-weight:400; color:#fff; transition:background .15s, border-color .15s}
+  .conn-pills button:hover{border-color:#fff}
+  .conn-pills button[aria-pressed="true"]{background:var(--mint); border-color:var(--mint); color:var(--ink-mint); font-weight:600}
+  .lab-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px}
+  .resume-msg{font-size:13px; font-weight:300; color:var(--mint); min-height:22px}
+  @media(max-width:1040px){ .lab-grid{grid-template-columns:1fr; gap:56px} .lab-copy h2{font-size:46px} }
+  @media(max-width:560px){ .lab-panel{padding:18px; margin:6px} .lab-copy h2{font-size:38px} .lab-speed{font-size:34px} }
+
+  /* ---------- 01/ 02/ 03/ ---------- */
+  .engage{position:relative; overflow:hidden}
+  .engage-glow{position:absolute; left:50%; bottom:-220px; transform:translateX(-50%); width:1200px; height:680px;
+    background:radial-gradient(ellipse at center, rgba(62,198,168,.13) 0%, rgba(43,156,133,.05) 36%, rgba(10,17,24,0) 70%);
+    pointer-events:none; filter:blur(40px)}
+  .engage h2{margin-bottom:72px; position:relative}
+  .three-cols{display:grid; grid-template-columns:repeat(3,1fr); gap:44px; position:relative}
+  .col-num{font-size:60px; font-weight:600; line-height:1.2; color:#fff; margin-bottom:20px; letter-spacing:-.02em}
+  .col-title{font-size:20px; font-weight:600; color:#fff; margin:0 0 12px}
+  .col-p{font-size:16px; font-weight:300; line-height:1.8; color:var(--soft); margin:0}
+  .col-p code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; color:var(--mint); background:rgba(62,198,168,.08); padding:1px 5px; border-radius:4px}
+  @media(max-width:900px){ .three-cols{grid-template-columns:1fr; gap:36px} .engage h2{margin-bottom:44px} }
+
+  /* ---------- 场景卡片矩阵 + 筛选 ---------- */
+  .disc-head{display:flex; justify-content:space-between; align-items:flex-end; gap:32px; flex-wrap:wrap; margin-bottom:48px}
+  .filters{display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+  .filters span.f-label{font-size:14px; font-weight:400; color:var(--soft); margin-right:6px}
+  .filters button{height:36px; padding:0 17px; border-radius:50px; border:1px solid rgba(255,255,255,.22);
+    font-size:13px; font-weight:400; color:var(--soft); transition:background .2s,color .2s,border-color .2s}
+  .filters button:hover{color:#fff; border-color:rgba(255,255,255,.55)}
+  .filters button[aria-pressed="true"]{background:var(--mint); border-color:var(--mint); color:var(--ink-mint); font-weight:600}
+  .f-count{font-size:12px; font-weight:300; color:var(--muted); margin-left:8px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .cards-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:44px 36px}
+  .ncard{position:relative; background:var(--surface); border:1px solid rgba(255,255,255,.09); padding:14px 14px 20px;
+    display:flex; flex-direction:column; transition:transform .25s ease, border-color .25s}
+  .ncard:hover{transform:translateY(-4px); border-color:rgba(255,255,255,.24)}
+  .ncard[hidden]{display:none}
+  .ncard-cover{position:relative; width:100%; aspect-ratio:328 / 256; background:#070708; overflow:hidden; margin-bottom:20px}
+  .ncard-cover svg{width:100%; height:100%; display:block; transition:transform .5s ease}
+  .ncard:hover .ncard-cover svg{transform:scale(1.04)}
+  .ncard-cat{position:absolute; top:12px; right:12px; z-index:2; font-size:11px; font-weight:500; letter-spacing:.02em;
+    color:#fff; background:rgba(9,9,9,.74); border:1px solid rgba(255,255,255,.28); border-radius:50px;
+    padding:4px 11px; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px)}
+  .ncard-body{padding:0 8px; display:flex; flex-direction:column; flex:1}
+  .ncard h3{font-size:20px; font-weight:600; color:#fff; margin:0}
+  .ncard-scene{font-size:14px; font-weight:300; line-height:1.7; color:var(--soft); margin:0 0 18px; min-height:48px}
+  .ncard-spec{display:flex; align-items:center; justify-content:space-between; font-size:13px; color:var(--soft); font-weight:300;
+    padding-top:14px; margin-bottom:18px; border-top:1px solid rgba(255,255,255,.09)}
+  .ncard-spec b{font-weight:500; color:var(--mint)}
+  .ncard-btns{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:auto}
+  .ncard-btns .pill-o{font-size:13px; padding:5px 8px 5px 15px; gap:10px}
+  .ncard-btns .pill-o .cir{width:22px; height:22px}
+  .ncard-btns .btn-grad{font-size:13px; padding:9px 20px}
+  @media(max-width:1100px){ .cards-grid{grid-template-columns:repeat(2,1fr); gap:36px} }
+  @media(max-width:680px){ .cards-grid{grid-template-columns:1fr; gap:36px} .ncard-scene{min-height:0} section.block{padding:80px 0} h2{font-size:40px} #scenes h2{font-size:34px} }
+
+  /* ---------- 底部收束 ---------- */
+  .footer-cta{position:relative; padding:110px 0 40px; border-top:1px solid var(--line); overflow:hidden}
+  .footer-aurora{position:absolute; width:900px; height:480px; left:50%; bottom:-260px; transform:translateX(-50%);
+    background:radial-gradient(ellipse at center, rgba(62,198,168,.13), rgba(43,156,133,.05) 45%, rgba(10,17,24,0) 72%); filter:blur(50px); pointer-events:none}
+  .footer-cta h2{font-size:68px; margin-bottom:44px; position:relative}
+  .footer-links-row{display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:24px; position:relative; margin-bottom:52px}
+  .fl-left{display:flex; align-items:center; flex-wrap:wrap}
+  .fl-left a{font-size:17px; font-weight:400; color:#fff; text-decoration:none; padding:0 26px; border-left:1px solid rgba(255,255,255,.3); margin-bottom:8px}
+  .fl-left a:first-child{padding-left:0; border-left:none}
+  .fl-left a:hover{color:var(--mint)}
+  .back-top{display:inline-flex; align-items:center; gap:10px; font-size:15px; font-weight:400; color:#fff; text-decoration:none}
+  .back-top span.c{width:28px; height:28px; border-radius:50%; border:1px solid rgba(255,255,255,.5); display:inline-flex; align-items:center; justify-content:center}
+  .foot-notes{display:grid; grid-template-columns:repeat(3,1fr); gap:28px; padding:26px 0; border-top:1px solid var(--line); position:relative}
+  .foot-notes p{margin:0; font-size:12px; font-weight:300; color:var(--muted); line-height:1.75}
+  .foot-notes code{font-family:ui-monospace,Menlo,monospace; font-size:11px; color:rgba(255,255,255,.72)}
+  .foot-copy{display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; padding-top:20px; font-size:12px; font-weight:300; color:var(--muted); position:relative}
+  .foot-copy .links a{color:var(--soft); text-decoration:none; margin-left:24px}
+  .foot-copy .links a:hover{color:#fff}
+  @media(max-width:900px){ .foot-notes{grid-template-columns:1fr; gap:12px} .footer-cta h2{font-size:40px} .fl-left a{padding:0 14px; font-size:15px} .fl-left a:first-child{padding-left:0} }
+
+  /* ---------- 详情弹窗 ---------- */
+  .modal-backdrop{position:fixed; inset:0; z-index:100; background:rgba(4,4,6,.78); backdrop-filter:blur(10px);
+    display:none; align-items:center; justify-content:center; padding:24px}
+  .modal-backdrop.open{display:flex}
+  .modal{width:min(580px,100%); background:#121215; border:1px solid rgba(255,255,255,.18); padding:36px; position:relative; margin:12px}
+  .modal h3{font-size:28px; font-weight:400; margin:0 0 18px; color:#fff}
+  .modal p{font-size:15px; font-weight:300; line-height:1.85; color:var(--soft); margin:0 0 22px}
+  .modal ul{list-style:none; padding:0; margin:0 0 28px}
+  .modal li{font-size:14px; font-weight:300; color:rgba(255,255,255,.82); padding:10px 0 10px 20px; border-bottom:1px solid rgba(255,255,255,.08); position:relative}
+  .modal li::before{content:""; position:absolute; left:0; top:18px; width:7px; height:7px; border-radius:50%; background:var(--grad)}
+  .modal-close{position:absolute; top:18px; right:18px; width:36px; height:36px; border-radius:50%; border:1px solid rgba(255,255,255,.25);
+    color:#fff; font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center}
+  .modal-close:hover{background:rgba(255,255,255,.1)}
+  .modal-foot{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .modal-shot{display:block; width:100%; max-height:250px; object-fit:contain; background:#0A1118;
+    border:1px solid var(--line); margin:-6px 0 20px}
+
+
+  /* ---------- 实机截图 / 动画演示 双模式封面 ---------- */
+  .ncard-cover{background:#0C151D; display:flex; align-items:center; justify-content:center}
+  .ncard-cover > .cover-stage{position:absolute; inset:0; width:100%; height:100%}
+  .cover-shot img{width:100%; height:100%; display:block; object-fit:cover; object-position:left top; transition:transform .5s ease, opacity .35s ease}
+  .ncard:hover .cover-shot img{transform:none}
+  .shot-contain img{object-fit:contain; object-position:center center; padding:10px}
+  .cover-anim{display:none; flex-direction:column; justify-content:center; gap:12px; padding:20px 22px 36px;
+    background:radial-gradient(circle at 70% 30%, rgba(62,198,168,.08), rgba(12,21,29,0) 70%)}
+  .ncard-cover[data-view="anim"] .cover-shot{display:none}
+  .ncard-cover[data-view="anim"] .cover-anim{display:flex}
+  .ncard-title-row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px}
+  .ncard-title-row h3{margin:0}
+  .ncard-tag-inline{font-size:11px; font-weight:500; padding:3px 9px; border-radius:50px; white-space:nowrap;
+    border:1px solid rgba(62,198,168,.35); color:var(--mint)}
+  .cover-toggle{position:absolute; top:8px; right:10px; z-index:4; height:28px; padding:0 11px; border-radius:50px;
+    font-size:11.5px; font-weight:400; color:#fff; background:rgba(10,17,24,.82); border:1px solid rgba(255,255,255,.26);
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); transition:background .2s, border-color .2s, color .2s}
+  .cover-toggle:hover{border-color:var(--mint); color:var(--mint)}
+  .ncard-cover[data-view="anim"] .cover-toggle{background:var(--mint); border-color:var(--mint); color:var(--ink-mint); font-weight:500}
+  .cover-note{display:none; position:absolute; bottom:8px; left:12px; z-index:3; font-size:10.5px;
+    color:var(--mint); background:rgba(10,17,24,.82); padding:3px 9px; border-radius:50px; pointer-events:none}
+  .ncard-cover[data-view="anim"] .cover-note{display:block}
+
+  .an-head{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--soft); margin-top:6px}
+  .an-head b{font-weight:600; color:var(--mint); font-size:12px}
+  .an-foot{display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted)}
+  .an-tracks{display:flex; flex-direction:column; gap:6px}
+  .an-track{height:7px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden}
+  .an-track i{display:block; height:100%; width:60%; background:var(--mint); border-radius:4px; animation:anGrow var(--d,3s) ease-in-out infinite alternate; animation-delay:var(--t,0s)}
+  @keyframes anGrow{from{width:22%} to{width:96%}}
+
+  .an-ts{display:grid; grid-template-columns:repeat(12,1fr); gap:4px}
+  .an-ts i{height:18px; background:rgba(62,198,168,.14); border-radius:3px; animation:anCell 3.2s linear infinite; animation-delay:calc(var(--k,0) * .11s)}
+  @keyframes anCell{0%,100%{background:rgba(62,198,168,.14)} 18%{background:var(--mint)} 36%{background:rgba(62,198,168,.45)}}
+  .an-merge{height:10px; background:rgba(255,255,255,.08); border-radius:5px; overflow:hidden}
+  .an-merge i{display:block; height:100%; width:64%; background:var(--mint); border-radius:5px; animation:anGrow 4s ease-in-out infinite alternate}
+
+  .an-flow{display:flex; align-items:center; gap:8px; margin-top:8px}
+  .an-flow .nd{padding:6px 10px; border-radius:6px; border:1px solid rgba(255,255,255,.22); font-size:12px; color:var(--soft); white-space:nowrap}
+  .an-flow .nd.on{border-color:var(--mint); color:var(--ink-mint); background:var(--mint); font-weight:600}
+  .an-flow .ln{flex:1; height:2px; background:repeating-linear-gradient(90deg, rgba(62,198,168,.8) 0 6px, transparent 6px 11px); animation:anFlow 1s linear infinite}
+  @keyframes anFlow{to{background-position:11px 0}}
+
+  .an-hash{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; letter-spacing:.03em; color:rgba(255,255,255,.35); display:flex; flex-direction:column; gap:8px}
+  .an-hash span{animation:anHash 2.6s ease-in-out infinite; animation-delay:var(--t,0s)}
+  @keyframes anHash{0%,100%{color:rgba(255,255,255,.28)} 40%{color:var(--mint)}}
+  .an-hashrow{display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:var(--soft)}
+  .an-badge{padding:4px 10px; border-radius:50px; border:1px solid rgba(62,198,168,.5); color:var(--mint); font-size:11.5px}
+
+  .an-win{border:1px solid rgba(255,255,255,.18); border-radius:6px; overflow:hidden; margin-top:8px; animation:anWinBg 7.5s infinite}
+  .an-win-bar{height:22px; background:rgba(255,255,255,.08); display:flex; align-items:center; padding:0 10px; font-size:11px; color:var(--soft)}
+  .an-win-body{padding:10px; display:flex; flex-direction:column; gap:8px}
+  .an-win-row{display:flex; align-items:center; gap:8px; font-size:11px}
+  .an-win-row span{width:38%; color:var(--soft)}
+  .an-win-row i{flex:none; height:6px; background:var(--mint); border-radius:3px; display:block}
+  @keyframes anWinBg{0%,28%{background:#162636} 33%,62%{background:#EAE6DB} 67%,100%{background:#162636}}
+  .an-win-row.row-dim span{opacity:.7}
+
+  .an-rate{display:flex; align-items:flex-end; gap:5px; height:74px; position:relative; padding-top:6px}
+  .an-rate b{flex:1; background:rgba(62,198,168,.78); border-radius:3px 3px 0 0; height:60%; animation:anBar 2.4s ease-in-out infinite alternate; animation-delay:var(--t,0s)}
+  @keyframes anBar{from{transform:scaleY(.55)} to{transform:scaleY(1.08)}}
+  .an-cap{position:absolute; left:0; right:0; top:34px; height:2px; background:#F4C05A; box-shadow:0 0 0 3px rgba(244,192,90,.12); animation:anCap 3.4s ease-in-out infinite}
+  .an-cap span{position:absolute; right:0; top:-19px; font-size:11px; color:#F4C05A}
+  @keyframes anCap{0%,100%{transform:translateY(8px)} 50%{transform:translateY(-12px)}}
+
+  /* ---------- 跟随下滑动效 ---------- */
+  .scroll-progress{position:fixed; top:0; left:0; right:0; height:2px; background:var(--mint); z-index:120;
+    transform:scaleX(0); transform-origin:left center; will-change:transform}
+  .rv{opacity:0; transform:translateY(26px); transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1)}
+  .rv.is-in{opacity:1; transform:none}
+  .col-line{display:block; height:2px; background:var(--mint); margin-bottom:18px; transform:scaleX(0); transform-origin:left center}
+  .nav a.current{color:var(--mint)}
+  @media (prefers-reduced-motion: reduce){
+    .rv{opacity:1 !important; transform:none !important}
+    .an-track i,.an-ts i,.an-merge i,.an-flow .ln,.an-hash span,.an-win,.an-rate b,.an-cap{animation:none !important}
+    .col-line{transform:scaleX(1) !important}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .marquee-track{animation:none !important}
+    *,*::before,*::after{transition:none !important}
+  }
+</style>
+</head>
+<body id="top">
+
+<!-- ================= 顶部导航 ================= -->
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="lgTile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172B46"/><stop offset="1" stop-color="#0B1422"/></linearGradient>
+          <linearGradient id="lgL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FD5B5"/><stop offset="1" stop-color="#2B9C85"/></linearGradient>
+          <linearGradient id="lgR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FA58D"/><stop offset="1" stop-color="#1B7565"/></linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#lgTile)"/>
+        <path d="M13 33 L32 24 L51 33 L32 42 Z" fill="#0A1523" stroke="#3EC6A8" stroke-width="2.2"/>
+        <path d="M13 33 L32 42 L32 55 L13 46 Z" fill="url(#lgL)"/>
+        <path d="M51 33 L32 42 L32 55 L51 46 Z" fill="url(#lgR)"/>
+        <path d="M32 8 V31 M21 22 L32 33 L43 22" fill="none" stroke="#FFFDF7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-txt">LDM<small>Loofah Download Manager</small></span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="#lab">下载原理</a>
+      <a href="#engage">核心能力</a>
+      <a href="#scenes">场景与功能</a>
+      <a href="#download">安装下载</a>
+    </nav>
+    <div class="top-right">
+      <a class="gh" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.35.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+      <a class="ext" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">Chrome 扩展</a>
+      <a href="index.html">官网首页</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 首屏 ================= -->
+  <section class="hero">
+    <div class="aurora aurora-1"></div>
+    <div class="aurora aurora-2"></div>
+    <div class="wrap hero-grid">
+      <div>
+        <h1>把大文件，拆开下。<span class="sub-line">分段并行，断点续传。</span></h1>
+        <p class="hero-desc">LDM 是跨平台开源下载管理器：先用 <strong>Range</strong> 探测服务器能否分段，再把文件切成最多 32 段同时拉取、拼回原样；支持 HLS 流媒体合并、MD5 / SHA-256 校验与浏览器接管。GPL-3.0 开源，没有广告。</p>
+        <div class="hero-bottom">
+          <div class="powered">
+            <small>跨平台支持 · v3.0.0</small>
+            <strong>Windows · macOS · Linux</strong>
+          </div>
+          <div class="hero-btns">
+            <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">
+              <span data-os-label>免费下载 LDM</span>
+            </a>
+            <a class="pill-o" href="#lab">探索下载原理
+              <span class="cir"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：霓虹分段环 + 悬浮任务角标卡 -->
+      <div class="hero-visual" aria-label="分段并行下载实时示意">
+        <div class="ring-stage">
+          <svg class="ring-svg" viewBox="0 0 420 420" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#4FD5B5"/><stop offset="1" stop-color="#2B9C85"/>
+              </linearGradient>
+              <linearGradient id="ringGrad2" x1="1" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3EC6A8"/><stop offset="1" stop-color="#237E69"/>
+              </linearGradient>
+            </defs>
+            <circle cx="210" cy="210" r="162" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="44"/>
+            <g id="ringSegs"></g>
+            <circle cx="210" cy="210" r="116" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="3 6"/>
+          </svg>
+          <div class="ring-core">
+            <div class="ring-pct"><span id="ringPct">68</span><small>%</small></div>
+            <div class="ring-sub" id="ringSub">8 连接并行分段</div>
+            <div class="ring-speed" id="ringSpeed">268.4 MB/s（示意）</div>
+          </div>
+        </div>
+
+        <div class="float-card fc-a corners corners-sm">
+          <div class="fc-name">ubuntu-24.04.3-desktop-amd64.iso</div>
+          <div class="seg-mini"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          <div class="fc-row"><span>6.0 GB · <span id="fcConn">8</span> 连接</span><span class="fc-speed" id="fcSpeedA">42.6 MB/s</span></div>
+        </div>
+
+        <div class="chip-live"><i class="dot"></i>127.0.0.1:10007 · 浏览器扩展已连接</div>
+
+        <div class="float-card fc-b corners corners-sm">
+          <div class="fc-name">live-concert-1080p.m3u8</div>
+          <div class="fc-bar"><i id="fcBarB"></i></div>
+          <div class="fc-row"><span id="fcStatusB">HLS 分片下载中 · AES-128 解密</span><span id="fcPctB">68%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 跑马灯 ================= -->
+  <div class="marquee" aria-label="LDM 特性跑马灯">
+    <div class="marquee-track" id="mqTrack"></div>
+  </div>
+
+  <!-- ================= 下载原理互动台 ================= -->
+  <section class="block" id="lab">
+    <div class="wrap lab-grid">
+      <div class="lab-visual-wrap">
+        <div class="lab corners" id="labBox" data-mode="running">
+          <div class="lab-panel">
+            <div class="lab-file">
+              <div>
+                <div class="lab-file-name">ubuntu-24.04.3-desktop-amd64.iso</div>
+                <div class="lab-file-meta">6.0 GB · 服务器每连接限速 32 MB/s（模型假设）</div>
+              </div>
+              <span class="lab-pill-tag" id="labTag">206 Partial Content</span>
+            </div>
+            <div class="lab-tracks" id="labTracks" aria-label="各下载分段实时进度"></div>
+            <div class="lab-stats">
+              <div class="lab-speed"><span id="labSpeedNum">0.0</span><small>MB/s</small></div>
+              <div class="lab-state" id="labStateText">正在并行下载 · 已完成 0%</div>
+            </div>
+            <div class="lab-note">原理演示模型，非实测速度。每个分段写入预分配临时文件的独立区间，并各自记录已完成偏移。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lab-copy">
+        <h2>切得越细，<br>拉得越快。</h2>
+        <p class="lead">服务器限制单条连接的速度，就多用几条一起拉。拨动下面的连接档位，看同一个文件被拆成不同数量的区间并行推进。试着中途掐断网络——恢复后每段从自己刚才停下的字节接着下，不从头重来。</p>
+        <div class="conn-pills" id="connPills" role="group" aria-label="选择并发连接数">
+          <button type="button" data-conn="1" aria-pressed="false">1 连接</button>
+          <button type="button" data-conn="2" aria-pressed="false">2</button>
+          <button type="button" data-conn="4" aria-pressed="false">4</button>
+          <button type="button" data-conn="8" aria-pressed="true">8（默认）</button>
+          <button type="button" data-conn="16" aria-pressed="false">16</button>
+          <button type="button" data-conn="32" aria-pressed="false">32</button>
+        </div>
+        <div class="lab-actions">
+          <button type="button" class="btn-grad" id="btnLabRun">暂停下载</button>
+          <button type="button" class="pill-o" id="btnLabCut">掐断网络试试
+            <span class="cir"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h7l-1 8 10-12h-7z"/></svg></span>
+          </button>
+        </div>
+        <div class="resume-msg" id="resumeMsg" role="status" aria-live="polite"></div>
+        <p class="lead" style="font-size:13.5px; margin-top:18px; color:var(--muted)">软件默认单任务 8 连接、上限 32；下载失败自动重试最多 5 次。若服务器忽略 Range 返回 200，LDM 会自动回退为单连接，保证兼容。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 01/ 02/ 03/ 核心能力 ================= -->
+  <section class="block engage" id="engage">
+    <div class="engage-glow"></div>
+    <div class="wrap">
+      <h2>快是本能，稳是日常。</h2>
+      <div class="three-cols">
+        <div>
+          <div class="col-num">01/</div>
+          <h3 class="col-title">分段级续传，崩溃也不慌</h3>
+          <p class="col-p">暂停、拔网线、软件异常退出或重启电脑后，每个分段从自己的已完成偏移继续，而不是整份重下。任务状态持久化在 <code>tasks.json</code>，令牌桶限速按字节每秒精确控制。</p>
+        </div>
+        <div>
+          <div class="col-num">02/</div>
+          <h3 class="col-title">HLS 流媒体直接下成文件</h3>
+          <p class="col-p">支持 m3u8 码率选择、<code>EXT-X-BYTERANGE</code>、fMP4 分片与 AES-128-CBC 解密。分片并发下载后合并为 <code>.ts</code> 或 <code>.mp4</code>，自动清理临时目录，可暂停续传。</p>
+        </div>
+        <div>
+          <div class="col-num">03/</div>
+          <h3 class="col-title">浏览器接管，哈希验货</h3>
+          <p class="col-p">自带 Chrome 扩展并兼容官方 NDM 扩展协议，Cookie / Referer 原样透传，内置网页媒体嗅探面板。下载完成单遍计算 MD5 / SHA-256，自动比对服务器 Digest，不符即标错通知。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 场景卡片网格 + 筛选 ================= -->
+  <section class="block" id="scenes" style="padding-top:60px">
+    <div class="wrap">
+      <div class="disc-head">
+        <h2>不止于快，<br>每个场景都有准备。</h2>
+        <div class="filters" id="filters" role="group" aria-label="按场景筛选功能">
+          <span class="f-label">功能场景</span>
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="engine" aria-pressed="false">下载引擎</button>
+          <button type="button" data-filter="media" aria-pressed="false">流媒体</button>
+          <button type="button" data-filter="browser" aria-pressed="false">浏览器扩展</button>
+          <button type="button" data-filter="manage" aria-pressed="false">安全与管理</button>
+          <span class="f-count" id="fCount" aria-live="polite">6 个场景</span>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="cardsGrid">
+        <article class="ncard corners" data-cat="engine">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot">
+              <img src="assets/shots/main-dark.png" alt="LDM 桌面主窗口实机截图：多个任务的分段进度条、连接速度与下载状态" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>Range 并行分段推进</span><b>1–32 连接</b></div>
+              <div class="an-tracks">
+              <div class="an-track"><i style="--d:3.00s;--t:-0.00s"></i></div>
+              <div class="an-track"><i style="--d:3.45s;--t:-0.37s"></i></div>
+              <div class="an-track"><i style="--d:3.90s;--t:-0.74s"></i></div>
+              <div class="an-track"><i style="--d:4.35s;--t:-1.11s"></i></div>
+              <div class="an-track"><i style="--d:3.00s;--t:-1.48s"></i></div>
+              <div class="an-track"><i style="--d:3.45s;--t:-1.85s"></i></div>
+              <div class="an-track"><i style="--d:3.90s;--t:-2.22s"></i></div>
+              <div class="an-track"><i style="--d:4.35s;--t:-2.59s"></i></div>
+              </div>
+              <div class="an-foot"><span>各段独立偏移下载</span><span>合并后拼回原文件</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>Range 多连接引擎</h3><span class="ncard-tag-inline">下载引擎</span></div>
+            <p class="ncard-scene">大文件带宽总跑不满？先探测 Range，再把文件切成多段同时拉。</p>
+            <div class="ncard-spec"><span><b>1–32</b> 连接可调</span><span>默认 8 连接</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="range">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="ncard corners" data-cat="media">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot">
+              <img src="assets/shots/hls-dark.png" alt="LDM 桌面主窗口实机截图：HLS 流媒体分片下载与合并任务" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>m3u8 分片并发拉取</span><b>AES-128 解密</b></div>
+              <div class="an-ts"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i><i style="--k:17"></i><i style="--k:18"></i><i style="--k:19"></i><i style="--k:20"></i><i style="--k:21"></i><i style="--k:22"></i><i style="--k:23"></i></div>
+              <div class="an-merge"><i></i></div>
+              <div class="an-foot"><span>分片依次解密拼接</span><span>.ts / .mp4 合并输出</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>HLS 下载与合并</h3><span class="ncard-tag-inline">流媒体</span></div>
+            <p class="ncard-scene">遇到 m3u8 直播回放或课程视频，解密合并成单个 .ts / .mp4 文件。</p>
+            <div class="ncard-spec"><span><b>AES-128</b> 解密</span><span>.ts / .mp4</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="hls">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="ncard corners" data-cat="browser">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot shot-contain">
+              <img src="assets/shots/ext-popup.png" alt="LDM 浏览器扩展弹窗实机截图：已连接 LDM、接管浏览器下载开关与媒体候选数量" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>浏览器下载接管链路</span><b>已连接</b></div>
+              <div class="an-flow"><span class="nd">浏览器</span><i class="ln"></i><span class="nd">MV3 扩展</span><i class="ln"></i><span class="nd on">LDM</span></div>
+              <div class="an-foot"><span>Cookie / Referer 透传</span><span>ws://127.0.0.1:10007</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>浏览器接管与嗅探</h3><span class="ncard-tag-inline">浏览器扩展</span></div>
+            <p class="ncard-scene">浏览器里点下载自动转给 LDM，网页里的音视频也能揪出来。</p>
+            <div class="ncard-spec"><span><b>MV3</b> 扩展</span><span>兼容 NDM 扩展</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="ext">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">下扩展</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="ncard corners" data-cat="manage">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot shot-contain">
+              <img src="assets/shots/add-dialog.png" alt="LDM 新建下载对话框实机截图：可填写期望 MD5 / SHA-256 校验值与连接数" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>单遍后台计算摘要</span><b>MD5 · SHA-256</b></div>
+              <div class="an-hash">
+                <span style="--t:0s">9f2a44c1 e08b7d19 a92c55d0</span>
+                <span style="--t:.5s">c41d08e7 b3f29a64 10ff55e2</span>
+                <span style="--t:1s">7d19b3f2 44c155d0 8e7a92c5</span>
+              </div>
+              <div class="an-hashrow"><span>与服务器 Digest 自动比对</span><span class="an-badge">自动校验</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>MD5 / SHA-256 校验</h3><span class="ncard-tag-inline">安全与管理</span></div>
+            <p class="ncard-scene">大文件最怕悄悄损坏，下完后台单遍算哈希，自动比对服务器摘要。</p>
+            <div class="ncard-spec"><span><b>单遍</b> 后台计算</span><span>自动比对 Digest</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="hash">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="ncard corners" data-cat="manage">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot">
+              <img src="assets/shots/main-light.png" alt="LDM 桌面主窗口浅色主题实机截图：与深色主题可切换" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>三套界面主题 · 托盘状态同步</span><b>Qt5 / C++</b></div>
+              <div class="an-win">
+                <div class="an-win-bar">LDM 下载管理器</div>
+                <div class="an-win-body">
+                  <div class="an-win-row"><span>任务 A</span><i style="width:80%"></i></div>
+                  <div class="an-win-row"><span>任务 B</span><i style="width:55%"></i></div>
+                </div>
+              </div>
+              <div class="an-foot"><span>浅色 / 深色 / 跟随系统</span><span>10 格分段进度</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>原生桌面体验</h3><span class="ncard-tag-inline">安全与管理</span></div>
+            <p class="ncard-scene">三套主题随系统切换，10 格分段进度，像系统自带工具一样管任务。</p>
+            <div class="ncard-spec"><span><b>3</b> 套主题</span><span>10 格分段进度</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="ui">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="ncard corners" data-cat="engine">
+          <div class="ncard-cover" data-view="shot">
+            <div class="cover-stage cover-shot shot-contain">
+              <img src="assets/shots/settings-download.png" alt="LDM 设置对话框实机截图：每任务最大连接数、同时下载任务数与全局限速设置" loading="lazy" />
+            </div>
+            <div class="cover-stage cover-anim" aria-hidden="true">
+              <div class="an-head"><span>令牌桶限速 · 按字节每秒控制</span><b>带宽可控</b></div>
+              <div class="an-rate"><b style="--t:-0.00s"></b><b style="--t:-0.23s"></b><b style="--t:-0.46s"></b><b style="--t:-0.69s"></b><b style="--t:-0.92s"></b><b style="--t:-1.15s"></b><b style="--t:-1.38s"></b><b style="--t:-1.61s"></b><b style="--t:-1.84s"></b><b style="--t:-2.07s"></b><span class="an-cap"><span>限速线</span></span></div>
+              <div class="an-foot"><span>全局限速与单任务连接数分开设</span><span>HTTP / SOCKS5</span></div>
+            </div>
+            <span class="cover-note">动画演示 · 示意模型</span>
+            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+          </div>
+          <div class="ncard-body">
+            <div class="ncard-title-row"><h3>限速、代理与批量</h3><span class="ncard-tag-inline">下载引擎</span></div>
+            <p class="ncard-scene">要控速、走代理，或一次排一大批任务，按字节每秒精确调度。</p>
+            <div class="ncard-spec"><span><b>HTTP</b> / SOCKS5</span><span>令牌桶限速</span></div>
+            <div class="ncard-btns">
+              <button type="button" class="pill-o" data-detail="net">了解详情
+                <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
+              </button>
+              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 底部收束 ================= -->
+  <footer class="footer-cta" id="download">
+    <div class="footer-aurora"></div>
+    <div class="wrap">
+      <h2>现在，把带宽跑满。</h2>
+      <div class="footer-links-row">
+        <div class="fl-left">
+          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-windows-x64-setup.exe">Windows .exe</a>
+          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-macos-x86_64.dmg">macOS .dmg</a>
+          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">Linux .deb</a>
+          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">Chrome 扩展</a>
+          <a href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>
+        </div>
+        <a class="back-top" href="#top">回到顶部
+          <span class="c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg></span>
+        </a>
+      </div>
+
+      <div class="foot-notes">
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Windows：</strong>未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限，另有免安装 ZIP 可选。</p>
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">macOS：</strong>ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行 <code>xattr -dr com.apple.quarantine /Applications/ldm.app</code>。</p>
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Chrome 扩展：</strong>未上架商店，解压后在 <code>chrome://extensions</code> 开启开发者模式加载。自带扩展与官方 NDM 扩展装一个即可。</p>
+      </div>
+
+      <div class="foot-copy">
+        <div>LDM 3.0.0 · GPL-3.0 开源 · 第三方兼容实现，与官方 Neat Download Manager 无隶属关系</div>
+        <div class="links">
+          <a href="index.html">完整官网</a>
+          <a href="en/index.html">English</a>
+          <a href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<!-- ================= 详情弹窗 ================= -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal corners">
+    <button type="button" class="modal-close" id="modalClose" aria-label="关闭详情">×</button>
+    <h3 id="modalTitle"></h3>
+    <p id="modalDesc"></p>
+    <img class="modal-shot" id="modalShot" src="assets/shots/main-dark.png" alt="" />
+    <ul id="modalList"></ul>
+    <div class="modal-foot">
+      <a class="btn-grad" id="modalAction" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载 LDM 3.0.0</a>
+      <button type="button" class="pill-o" id="modalCancel">知道了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 平台识别下载 ---------- */
+  var dlBase = 'https://github.com/RabbitAn/ldm/releases/download/v3.0.0/';
+  var ua = navigator.userAgent || '';
+  var asset = 'ldm_3.0.0_amd64.deb', osName = 'Linux .deb';
+  if (/Windows/i.test(ua)) { asset = 'ldm-3.0.0-windows-x64-setup.exe'; osName = 'Windows 安装版'; }
+  else if (/Mac OS X|Macintosh/i.test(ua)) { asset = 'ldm-3.0.0-macos-x86_64.dmg'; osName = 'macOS 版'; }
+  document.querySelectorAll('[data-os-dl]').forEach(function(a){ a.href = dlBase + asset; });
+  document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = '免费下载 ' + osName; });
+
+  /* ---------- 跑马灯内容（双份无缝滚动） ---------- */
+  var mqItems = ['MULTI-CONNECTION ENGINE', '分段级断点续传', 'HLS AUTO MERGE', 'MD5 / SHA-256 校验', 'COMPATIBLE WITH NEAT EXTENSION', '跨平台开源 · GPL-3.0'];
+  var mqTrack = document.getElementById('mqTrack');
+  var iconSvg = '<svg class="mq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>';
+  var halfHtml = mqItems.map(function(t){ return '<span class="mq-item">' + t + iconSvg + '</span>'; }).join('');
+  mqTrack.innerHTML = halfHtml + halfHtml;
+
+  /* ================= 首屏：霓虹分段环 ================= */
+  var R = 162, CIRC = 2 * Math.PI * R;
+  var ringG = document.getElementById('ringSegs');
+  var ringPct = document.getElementById('ringPct');
+  var ringSub = document.getElementById('ringSub');
+  var ringSpeed = document.getElementById('ringSpeed');
+  var ringConn = 8;
+  var ringP = 0.68, ringDir = 1;
+  var ringPaths = [];
+
+  function buildRing(n){
+    ringG.innerHTML = '';
+    ringPaths = [];
+    var gapDeg = n <= 1 ? 0 : (n <= 8 ? 5 : 2.2);
+    var span = (360 - gapDeg * n) / n;
+    for (var i = 0; i < n; i++) {
+      var start = (-90 + i * (span + gapDeg)) * Math.PI / 180;
+      var end = start + span * Math.PI / 180;
+      var x1 = 210 + R * Math.cos(start), y1 = 210 + R * Math.sin(start);
+      var x2 = 210 + R * Math.cos(end), y2 = 210 + R * Math.sin(end);
+      var largeArc = span > 180 ? 1 : 0;
+      var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', 'M ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A ' + R + ' ' + R + ' 0 ' + largeArc + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2));
+      p.setAttribute('class', 'ring-seg');
+      p.setAttribute('stroke', i % 2 === 0 ? 'url(#ringGrad1)' : 'url(#ringGrad2)');
+      p.setAttribute('stroke-width', n === 1 ? 44 : (n <= 8 ? 38 : 30));
+      ringG.appendChild(p);
+      ringPaths.push({ el: p, len: R * span * Math.PI / 180 });
+    }
+  }
+  function renderRing(){
+    for (var i = 0; i < ringPaths.length; i++) {
+      var rp = ringPaths[i];
+      var localP = Math.max(0.06, Math.min(1, ringP + ((i % 3) - 1) * 0.07));
+      rp.el.setAttribute('stroke-dasharray', (rp.len * localP).toFixed(2) + ' 2000');
+    }
+    ringPct.textContent = Math.round(ringP * 100);
+    ringSpeed.textContent = (ringConn * 31.5 + Math.sin(Date.now()/600)*14).toFixed(1) + ' MB/s（示意）';
+  }
+  buildRing(ringConn);
+  renderRing();
+
+  var fcBarB = document.getElementById('fcBarB'), fcPctB = document.getElementById('fcPctB');
+  var hlsP = 0.68;
+  var rLast = performance.now();
+  function heroAnim(now){
+    var dt = Math.min(0.5, (now - rLast) / 1000); rLast = now;
+    ringP += ringDir * dt * 0.022;
+    if (ringP > 0.96) { ringP = 0.96; ringDir = -1; }
+    if (ringP < 0.56) { ringP = 0.56; ringDir = 1; }
+    hlsP += dt * 0.018;
+    if (hlsP > 1) hlsP = 0.24;
+    fcBarB.style.width = (hlsP * 100).toFixed(1) + '%';
+    fcPctB.textContent = Math.round(hlsP * 100) + '%';
+    renderRing();
+    requestAnimationFrame(heroAnim);
+  }
+  if (!reduceMotion) requestAnimationFrame(heroAnim);
+
+  var fcSpeedA = document.getElementById('fcSpeedA');
+  if (!reduceMotion) {
+    setInterval(function(){
+      if (document.hidden) return;
+      fcSpeedA.textContent = (42 + Math.sin(Date.now()/900) * 5.5).toFixed(1) + ' MB/s';
+    }, 600);
+  }
+
+  /* ================= 切片实验室 ================= */
+  var labBox = document.getElementById('labBox');
+  var labTracks = document.getElementById('labTracks');
+  var labSpeedNum = document.getElementById('labSpeedNum');
+  var labStateText = document.getElementById('labStateText');
+  var labTag = document.getElementById('labTag');
+  var btnLabRun = document.getElementById('btnLabRun');
+  var btnLabCut = document.getElementById('btnLabCut');
+  var resumeMsg = document.getElementById('resumeMsg');
+  var connPills = Array.prototype.slice.call(document.querySelectorAll('#connPills button'));
+  var TOTAL_GB = 6.0;
+  var lab = { conn: 8, segs: [], mode: 'running', speed: 0, mergeT: 0, msgT: 0 };
+
+  function fmtRange(a, b){
+    var s = Math.round(a * 6144), e = Math.round(b * 6144);
+    return s >= 1024 || e >= 1024 ? (s/1024).toFixed(2) + '–' + (e/1024).toFixed(2) + ' GB' : s + '–' + e + ' MB';
+  }
+
+  function buildLab(){
+    labTracks.innerHTML = '';
+    labTracks.classList.toggle('single', lab.conn === 1);
+    lab.segs = [];
+    for (var i = 0; i < lab.conn; i++) {
+      var row = document.createElement('div'); row.className = 'lab-row';
+      var bg = document.createElement('div'); bg.className = 'bg';
+      var fg = document.createElement('div'); fg.className = 'fg';
+      var lb = document.createElement('div'); lb.className = 'lb';
+      row.appendChild(bg); row.appendChild(fg); row.appendChild(lb);
+      labTracks.appendChild(row);
+      lab.segs.push({
+        p: lab.conn === 1 ? 0.4 : 0.26 + ((i * 23) % 15) * 0.017 + (1 - (0.7 + ((i*37)%11)/11*0.58)) * 0.25,
+        k: 0.7 + (((i * 37) % 11) / 11) * 0.58,
+        fg: fg, lb: lb, range: fmtRange(i / lab.conn, (i + 1) / lab.conn), ph: i * 1.3
+      });
+    }
+    renderLab();
+  }
+
+  function renderLab(){
+    var sum = 0, sp = 0;
+    for (var i = 0; i < lab.segs.length; i++) {
+      var s = lab.segs[i];
+      sum += s.p;
+      s.fg.style.width = (s.p * 100).toFixed(2) + '%';
+      if (lab.mode === 'done' || lab.mode === 'merging') s.lb.textContent = '';
+      else if (lab.conn === 1 || lab.conn <= 4) s.lb.textContent = s.range + ' · ' + Math.round(s.p * 100) + '%';
+      else { s.lb.textContent = ''; s.lb.parentNode.title = '分段 ' + (i+1) + '：' + s.range + '，已完成 ' + (s.p*100).toFixed(1) + '%'; }
+      if (lab.mode === 'running' && s.p < 1) sp += 32 * s.k * (0.92 + 0.16 * Math.sin(s.ph));
+    }
+    lab.speed += (sp - lab.speed) * 0.3;
+    if (lab.mode !== 'running' && lab.speed < 0.15) lab.speed = 0;
+    labSpeedNum.textContent = (lab.mode === 'running' || lab.mode === 'paused') ? lab.speed.toFixed(1) : '0.0';
+    var avg = sum / lab.segs.length;
+    labStateText.textContent = lab.mode === 'running' ? ('正在并行下载 · 已完成 ' + Math.round(avg * 100) + '%')
+      : lab.mode === 'paused' ? ('已暂停 · 进度已保存 ' + Math.round(avg * 100) + '%')
+      : lab.mode === 'cut' ? '网络中断 · 断点偏移已落盘'
+      : lab.mode === 'merging' ? '所有分段到齐 · 正在按顺序合并…'
+      : '合并完成 · SHA-256 校验就绪';
+    labTag.textContent = lab.mode === 'cut' ? 'CONNECTION LOST' : (lab.mode === 'done' ? 'COMPLETE' : '206 Partial Content');
+    labTag.style.color = lab.mode === 'cut' ? '#FF7A63' : '';
+    labTag.style.borderColor = lab.mode === 'cut' ? 'rgba(255,122,99,.5)' : '';
+    labBox.dataset.mode = lab.mode;
+
+    btnLabRun.textContent = lab.mode === 'running' ? '暂停下载' : (lab.mode === 'done' ? '再下一次' : '继续下载');
+    btnLabRun.disabled = (lab.mode === 'merging' || lab.mode === 'cut');
+    btnLabRun.style.opacity = btnLabRun.disabled ? '0.4' : '1';
+    btnLabCut.disabled = (lab.mode === 'merging' || lab.mode === 'done');
+    btnLabCut.style.opacity = btnLabCut.disabled ? '0.4' : '1';
+    var cutLabel = btnLabCut.firstChild;
+    if (cutLabel && cutLabel.nodeType === 3) {
+      cutLabel.textContent = lab.mode === 'cut' ? '恢复网络并续传 ' : '掐断网络试试 ';
+    }
+  }
+
+  function cutNet(){
+    if (lab.mode !== 'running' && lab.mode !== 'paused') return;
+    var avg = lab.segs.reduce(function(a, s){ return a + s.p; }, 0) / lab.segs.length;
+    lab.cutSavedMB = Math.round(avg * TOTAL_GB * 1024);
+    lab.mode = 'cut';
+    lab.speed = 0;
+    resumeMsg.style.color = '#FF8A75';
+    resumeMsg.textContent = '网络已断开：' + lab.conn + ' 条连接中断，但各段已完成的字节位置全部保留。再点「恢复网络并续传」看看。';
+    renderLab();
+  }
+  function resumeNet(){
+    lab.mode = 'running';
+    resumeMsg.style.color = '';
+    resumeMsg.textContent = '已从各段断点继续，已下载的部分没有重下' + (lab.cutSavedMB ? '（省去约 ' + lab.cutSavedMB + ' MB 重复下载）' : '') + '。';
+    clearTimeout(lab.msgT);
+    lab.msgT = setTimeout(function(){ resumeMsg.textContent = ''; }, 5500);
+    renderLab();
+  }
+
+  connPills.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var n = parseInt(btn.getAttribute('data-conn'), 10);
+      if (n === lab.conn) return;
+      var prevAvg = lab.segs.reduce(function(a, s){ return a + s.p; }, 0) / lab.segs.length;
+      connPills.forEach(function(b){ b.setAttribute('aria-pressed', String(b === btn)); });
+      lab.conn = n;
+      buildLab();
+      if (lab.mode !== 'done') {
+        for (var i = 0; i < lab.segs.length; i++) lab.segs[i].p = Math.min(0.95, prevAvg * (0.88 + ((i*13)%7)*0.04));
+      }
+      ringConn = n; buildRing(ringConn); renderRing();
+      ringSub.textContent = ringConn + ' 连接并行分段';
+      document.getElementById('fcConn').textContent = n;
+      renderLab();
+    });
+  });
+
+  btnLabRun.addEventListener('click', function(){
+    if (lab.mode === 'done') { lab.mode = 'running'; buildLab(); }
+    else if (lab.mode === 'running') { lab.mode = 'paused'; lab.speed = 0; }
+    else if (lab.mode === 'paused') { lab.mode = 'running'; }
+    renderLab();
+  });
+  btnLabCut.addEventListener('click', function(){
+    if (lab.mode === 'cut') resumeNet(); else cutNet();
+  });
+
+  buildLab();
+
+  var lLast = performance.now();
+  function labTick(now){
+    var dt = Math.min(0.5, (now - lLast) / 1000); lLast = now;
+    lab.segs.forEach(function(s){ s.ph += dt * 2.7; });
+    if (lab.mode === 'running') {
+      var all = true;
+      for (var i = 0; i < lab.segs.length; i++) {
+        var s = lab.segs[i];
+        if (s.p < 1) {
+          s.p = Math.min(1, s.p + (32 * s.k * 2.2 / (TOTAL_GB * 1024)) * dt);
+          if (s.p < 1) all = false;
+        }
+      }
+      if (all) { lab.mode = 'merging'; lab.mergeT = 0; }
+    } else if (lab.mode === 'merging') {
+      lab.mergeT += dt;
+      if (lab.mergeT > 1.5) { lab.mode = 'done'; }
+    }
+    if (lab.mode === 'running' || lab.mode === 'merging' || lab.speed > 0) renderLab();
+    requestAnimationFrame(labTick);
+  }
+  requestAnimationFrame(labTick);
+
+  /* ================= 场景筛选 ================= */
+  var filterBtns = Array.prototype.slice.call(document.querySelectorAll('#filters button[data-filter]'));
+  var cards = Array.prototype.slice.call(document.querySelectorAll('#cardsGrid .ncard'));
+  var fCount = document.getElementById('fCount');
+  filterBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var f = btn.getAttribute('data-filter');
+      filterBtns.forEach(function(b){ b.setAttribute('aria-pressed', String(b === btn)); });
+      var shown = 0;
+      cards.forEach(function(c){
+        var vis = (f === 'all' || c.getAttribute('data-cat') === f);
+        c.hidden = !vis;
+        if (vis) shown++;
+      });
+      fCount.textContent = shown + ' 个场景';
+    });
+  });
+
+  /* ================= 封面：实机截图 / 动画演示 切换 ================= */
+  document.querySelectorAll('.cover-toggle').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var box = btn.closest('.ncard-cover');
+      if (!box) return;
+      var next = box.getAttribute('data-view') === 'shot' ? 'anim' : 'shot';
+      box.setAttribute('data-view', next);
+      btn.setAttribute('aria-pressed', String(next === 'anim'));
+      btn.textContent = next === 'anim' ? '实机截图' : '动画演示';
+    });
+  });
+
+  /* ================= 详情弹窗 ================= */
+  var DETAILS = {
+    range: {
+      title: 'Range 多连接分段引擎',
+      desc: '不是盲目开线程，而是先探测、再均分、最后拼合。服务器不支持时宁可慢一点也绝不切坏文件。',
+      points: ['下载前用 Range: bytes=0-0 探测，返回 206 才分段并发', '默认 8 连接、最高 32 连接，可在设置中调整', '服务器忽略 Range 时自动回退单连接，支持 chunked 未知长度与最多 10 次重定向', '探测遇瞬时断连或 5xx 按 1、2、3 秒退避重试最多 3 次'],
+      btn: '下载 LDM 桌面端', ext: false
+    },
+    hls: {
+      title: 'HLS（m3u8）下载与合并',
+      desc: '网页直播回放、课程视频常以 m3u8 切片分发。LDM 能把它们当作一个整体任务拉下来并拼成单个视频文件。',
+      points: ['支持 master 播放列表码率选择、EXT-X-BYTERANGE 与 fMP4（EXT-X-MAP）', '支持 AES-128-CBC 分片解密', '分片并发下载，完成后合并为 .ts 或 .mp4', '支持暂停续传（跳过已完成分片），完成后自动清理临时分片目录'],
+      btn: '下载 LDM 桌面端', ext: false
+    },
+    ext: {
+      title: 'Chrome 扩展接管与媒体嗅探',
+      desc: '自带 Manifest V3 扩展（中英文界面），也兼容官方 NeatDownloadManager 扩展协议，二选一安装即可。',
+      points: ['通过 ws://127.0.0.1:10007/download 与桌面端通信，子协议 neatextension.v1', '透传 Cookie / Referer / Origin / X-* 请求头，带登录态的下载也能接', '右键菜单「用 LDM 下载」；可拖动媒体嗅探面板列出网页音视频与 m3u8', 'LDM 未运行、开关关闭或链接非 http(s) 时，自动交还浏览器原生下载'],
+      btn: '下载扩展 ZIP（解压后开发者模式加载）', ext: true
+    },
+    hash: {
+      title: 'MD5 / SHA-256 自动校验',
+      desc: '大文件下完最怕悄悄损坏。LDM 在完成后后台单遍同时算出两种哈希并自动比对期望值。',
+      points: ['新建任务时可手填期望 MD5 / SHA-256', '自动读取响应头 Content-MD5 / Digest / Repr-Digest', '不匹配时标记错误、保留文件并弹系统通知，不会静默覆盖', '右键菜单可随时「重新校验」或「重新下载」，哈希值支持悬浮查看与复制'],
+      btn: '下载 LDM 桌面端', ext: false
+    },
+    ui: {
+      title: '像系统自带工具一样的桌面体验',
+      desc: '基于 Qt5 / C++ 的无边框自绘界面，信息密度清晰，专注管理下载本身。',
+      points: ['浅色 / 深色 / 跟随系统三套主题（Linux 跟随桌面门户实时切换）', '10 格分段进度条配等宽百分比，多选 Ctrl / Shift 批量操作', '托盘下载盒图标按状态变色：下载脉动、完成闪绿、暂停灰、出错红', '单实例保护：重复启动唤醒已有窗口，支持最小化到托盘与开机自启'],
+      btn: '下载 LDM 桌面端', ext: false
+    },
+    net: {
+      title: '限速、代理与批量任务管理',
+      desc: '配置键名与官方 NDM 保持一致，从 NeatDM / NDM 迁移过来不需要重新适应。',
+      points: ['令牌桶全局限速（BandWidthLimit，精确到字节/秒）', 'HTTP 与 SOCKS5 代理，支持用户名密码认证', '同时下载任务数与单任务连接数分开设置', '首次启动自动迁移旧版 NeatDM 数据；任务持久化到 tasks.json'],
+      btn: '下载 LDM 桌面端', ext: false
+    }
+  };
+
+  var DETAIL_SHOTS = {
+    range: ['assets/shots/main-dark.png', 'LDM 桌面主窗口实机截图'],
+    hls: ['assets/shots/hls-dark.png', 'LDM 桌面端 HLS 任务实机截图'],
+    ext: ['assets/shots/ext-popup.png', 'LDM Chrome 扩展弹窗实机截图'],
+    hash: ['assets/shots/add-dialog.png', 'LDM 新建下载对话框实机截图（含校验值输入）'],
+    ui: ['assets/shots/main-light.png', 'LDM 桌面端浅色主题实机截图'],
+    net: ['assets/shots/settings-download.png', 'LDM 设置中连接数与限速实机截图']
+  };
+
+  var backdrop = document.getElementById('modalBackdrop');
+  var mTitle = document.getElementById('modalTitle');
+  var mDesc = document.getElementById('modalDesc');
+  var mList = document.getElementById('modalList');
+  var mAction = document.getElementById('modalAction');
+  var lastFocus = null;
+
+  function openModal(key){
+    var d = DETAILS[key];
+    if (!d) return;
+    lastFocus = document.activeElement;
+    mTitle.textContent = d.title;
+    mDesc.textContent = d.desc;
+    mList.innerHTML = '';
+    d.points.forEach(function(p){ var li = document.createElement('li'); li.textContent = p; mList.appendChild(li); });
+    var shot = DETAIL_SHOTS[key];
+    var shotEl = document.getElementById('modalShot');
+    if (shot) { shotEl.src = shot[0]; shotEl.alt = shot[1]; shotEl.style.display = ''; }
+    else { shotEl.style.display = 'none'; }
+    mAction.textContent = d.btn;
+    mAction.href = d.ext ? (dlBase + 'ldm-chrome-extension-3.0.0.zip') : (dlBase + asset);
+    backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('modalClose').focus();
+  }
+  function closeModal(){
+    backdrop.classList.remove('open');
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.querySelectorAll('[data-detail]').forEach(function(b){
+    b.addEventListener('click', function(){ openModal(b.getAttribute('data-detail')); });
+  });
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  document.getElementById('modalCancel').addEventListener('click', closeModal);
+  backdrop.addEventListener('click', function(e){ if (e.target === backdrop) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && backdrop.classList.contains('open')) closeModal(); });
+})();
+</script>
+
+<script>
+(function(){
+  'use strict';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var bar = document.createElement('div');
+  bar.className = 'scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(bar);
+
+  // 三栏顶部刻度线（随下滑展开）
+  var cols = Array.prototype.slice.call(document.querySelectorAll('#engage .three-cols > div'));
+  var colLines = cols.map(function(col){
+    var line = document.createElement('i');
+    line.className = 'col-line';
+    line.setAttribute('aria-hidden', 'true');
+    col.insertBefore(line, col.firstChild);
+    return line;
+  });
+
+  // 视差目标
+  var heroVisual = document.querySelector('.hero-visual');
+  var ringStage = document.querySelector('.ring-stage');
+  var fcA = document.querySelector('.fc-a');
+  var fcB = document.querySelector('.fc-b');
+  var mq = document.querySelector('.marquee-track');
+  var footH2 = document.querySelector('.footer-cta h2');
+  var engage = document.getElementById('engage');
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav a'));
+  var secs = ['lab', 'engage', 'scenes', 'download'].map(function(id){ return document.getElementById(id); });
+
+  function progressInView(el){
+    if (!el) return 0;
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || 1;
+    return Math.max(0, Math.min(1, (vh - r.top) / (vh + r.height * 0.5)));
+  }
+
+  var ticking = false;
+  function applyScroll(){
+    ticking = false;
+    var vh = window.innerHeight || 1;
+    var docH = Math.max(1, document.documentElement.scrollHeight - vh);
+    var p = Math.max(0, Math.min(1, window.scrollY / docH));
+    bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+
+    // 当前章节导航高亮
+    var activeIdx = -1;
+    for (var i = 0; i < secs.length; i++) {
+      if (secs[i] && secs[i].getBoundingClientRect().top <= 140) activeIdx = i;
+    }
+    navLinks.forEach(function(a, idx){
+      a.classList.toggle('current', idx === activeIdx);
+    });
+
+    // 三栏刻度线随下滑依次展开
+    if (engage) {
+      var ep = progressInView(engage);
+      colLines.forEach(function(line, i){
+        var lp = reduce ? 1 : Math.max(0, Math.min(1, (ep - i * 0.08) * 2.6));
+        line.style.transform = 'scaleX(' + lp.toFixed(3) + ')';
+      });
+    }
+
+    if (reduce) return;
+    // 首屏视差
+    var sy = window.scrollY;
+    if (sy < vh * 1.5) {
+      if (ringStage) ringStage.style.translate = '0px ' + (sy * 0.12).toFixed(1) + 'px';
+      if (fcA) fcA.style.translate = '0px ' + (-sy * 0.16).toFixed(1) + 'px';
+      if (fcB) fcB.style.translate = '0px ' + (-sy * 0.24).toFixed(1) + 'px';
+      if (heroVisual) heroVisual.style.rotate = (sy * 0.03).toFixed(2) + 'deg';
+    }
+    // 跑马灯跟随下滑额外推进
+    if (mq) mq.style.translate = (-(sy * 0.08) % 600).toFixed(1) + 'px 0px';
+    // 底部标题轻移
+    if (footH2) {
+      var fp = progressInView(footH2);
+      footH2.style.translate = '0px ' + ((1 - fp) * 22).toFixed(1) + 'px';
+    }
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking) { ticking = true; requestAnimationFrame(applyScroll); }
+  }, { passive: true });
+  window.addEventListener('resize', function(){
+    if (!ticking) { ticking = true; requestAnimationFrame(applyScroll); }
+  });
+  applyScroll();
+
+  // 进入视口渐入（JS 负责加初始类，无 JS / 减弱动效时内容始终完整可见）
+  if (!reduce && 'IntersectionObserver' in window) {
+    var targets = [];
+    function addAll(sel, stagger){
+      document.querySelectorAll(sel).forEach(function(el, i){
+        el.classList.add('rv');
+        el.style.transitionDelay = ((i % 3) * (stagger || 80)) + 'ms';
+        targets.push(el);
+      });
+    }
+    addAll('.lab-grid > *', 100);
+    addAll('.three-cols > div', 110);
+    addAll('.disc-head', 0);
+    document.querySelectorAll('.ncard').forEach(function(card, i){
+      var c = card.querySelector('.ncard-cover');
+      var b = card.querySelector('.ncard-body');
+      [c, b].forEach(function(el, j){
+        if (!el) return;
+        el.classList.add('rv');
+        el.style.transitionDelay = ((i % 3) * 90 + j * 80) + 'ms';
+        targets.push(el);
+      });
+    });
+    addAll('.footer-links-row, .foot-notes', 0);
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) {
+          e.target.classList.add('is-in');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    targets.forEach(function(el){ io.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>
