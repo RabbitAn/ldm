@@ -425,7 +425,7 @@
     <h1>Cut into <span class="holo">32</span> ranges.<br><em>Still one file.</em></h1>
     <p>Cross-platform downloader compatible with the official NeatDownloadManager extension. Multi-connection segments, HLS merge, resume, MD5 / SHA-256 verification. GPL-3.0, no ads.</p>
     <div class="cta">
-      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download LDM 3.0.0</a>
+      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb" data-download>Download LDM 3.0.0</a>
       <a class="textlink" href="#benchmark">See how it works ↓</a>
       <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">Source on GitHub →</a>
     </div>
@@ -778,7 +778,7 @@
       <p>Free and open source, GPL-3.0, no ads.</p>
     </div>
     <div class="cta">
-      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">Download LDM 3.0.0</a>
+      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb" data-download>Download LDM 3.0.0</a>
       <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">Source on GitHub →</a>
     </div>
   </div>
@@ -934,6 +934,13 @@
       if (sec) spy.observe(sec);
     });
   }
+
+  var dlBase = 'https://github.com/RabbitAn/ldm/releases/download/v3.0.0/';
+  var dlAsset = 'ldm_3.0.0_amd64.deb';
+  var ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) dlAsset = 'ldm-3.0.0-windows-x64-setup.exe';
+  else if (/Mac OS X|Macintosh/i.test(ua)) dlAsset = 'ldm-3.0.0-macos-x86_64.dmg';
+  document.querySelectorAll('[data-download]').forEach(function(a){ a.href = dlBase + dlAsset; });
 
   var installData = {
     linux: {

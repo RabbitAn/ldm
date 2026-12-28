@@ -425,7 +425,7 @@
     <h1>切成 <span class="holo">32</span> 段。<br><em>还是一个文件。</em></h1>
     <p>兼容官方 NeatDownloadManager 扩展的跨平台下载器。多连接分段、HLS 合并、断点续传、MD5 / SHA-256 校验。GPL-3.0，无广告。</p>
     <div class="cta">
-      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">下载 LDM 3.0.0</a>
+      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb" data-download>下载 LDM 3.0.0</a>
       <a class="textlink" href="#benchmark">看它怎么工作 ↓</a>
       <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub 源码 →</a>
     </div>
@@ -778,7 +778,7 @@
       <p>免费开源，GPL-3.0，无广告。</p>
     </div>
     <div class="cta">
-      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">下载 LDM 3.0.0</a>
+      <a class="pill" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb" data-download>下载 LDM 3.0.0</a>
       <a class="textlink" href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub 源码 →</a>
     </div>
   </div>
@@ -934,6 +934,13 @@
       if (sec) spy.observe(sec);
     });
   }
+
+  var dlBase = 'https://github.com/RabbitAn/ldm/releases/download/v3.0.0/';
+  var dlAsset = 'ldm_3.0.0_amd64.deb';
+  var ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) dlAsset = 'ldm-3.0.0-windows-x64-setup.exe';
+  else if (/Mac OS X|Macintosh/i.test(ua)) dlAsset = 'ldm-3.0.0-macos-x86_64.dmg';
+  document.querySelectorAll('[data-download]').forEach(function(a){ a.href = dlBase + dlAsset; });
 
   var installData = {
     linux: {
