@@ -58,5 +58,17 @@
   },
   "panelTypeAudio": {
     "message": "Audio"
+  },
+  "panelDownload": {
+    "message": "Download"
+  },
+  "panelSelect": {
+    "message": "Select resource"
+  },
+  "popupShowBar": {
+    "message": "Show download button on page"
+  },
+  "popupHideBar": {
+    "message": "Hide download button on page"
   }
 }

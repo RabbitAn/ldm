@@ -1,4 +1,4 @@
-// LDM Chrome 扩展内容脚本：媒体候选嗅探与页面内 Shadow DOM 面板。
+// LDM Chrome 扩展内容脚本：媒体候选嗅探与页面右侧「主按钮 + 下拉」紧凑浮条（Shadow DOM 隔离）。
 (function () {
   "use strict";
 
@@ -10,112 +10,169 @@
     ".mp3",
     ".m4a",
     ".flv",
-    ".ts",
     ".mov",
     ".aac",
     ".ogg",
     ".wav"
   ];
 
+  // 配色与官网一致：深墨蓝底 + 品牌薄荷绿强调。
   var PANEL_CSS = [
-    ":host { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; }",
+    ":host { position: fixed; right: 12px; top: 32%; z-index: 2147483647; }",
     "* { box-sizing: border-box; }",
-    ".panel {",
-    "  width: 300px;",
-    "  max-height: 320px;",
-    "  display: flex;",
-    "  flex-direction: column;",
-    "  background: #1B1D20;",
+    ".root {",
+    "  position: relative;",
     "  color: #E6E8EA;",
-    "  border-radius: 12px;",
-    "  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);",
     "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;",
-    "  font-size: 13px;",
-    "  line-height: 1.4;",
-    "  overflow: hidden;",
-    "}",
-    ".header {",
-    "  display: flex;",
-    "  align-items: center;",
-    "  gap: 8px;",
-    "  padding: 10px 12px;",
-    "  border-bottom: 1px solid rgba(255, 255, 255, 0.08);",
-    "  flex: 0 0 auto;",
-    "  cursor: grab;",
+    "  font-size: 12px;",
+    "  line-height: 1.35;",
     "  user-select: none;",
     "  -webkit-user-select: none;",
-    "  touch-action: none;",
     "}",
-    ".header.dragging { cursor: grabbing; }",
-    ".logo { display: inline-flex; width: 18px; height: 18px; color: #F4F1EA; flex: 0 0 auto; }",
-    ".logo svg { width: 18px; height: 18px; display: block; }",
-    ".title {",
-    "  flex: 1 1 auto;",
-    "  font-weight: 600;",
-    "  font-size: 13px;",
-    "  color: #E6E8EA;",
-    "  white-space: nowrap;",
+    ".bar {",
+    "  display: inline-flex;",
+    "  align-items: stretch;",
+    "  height: 34px;",
+    "  border-radius: 999px;",
+    "  background: rgba(13, 22, 30, 0.94);",
+    "  border: 1px solid rgba(62, 198, 168, 0.34);",
+    "  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.26), 0 1px 3px rgba(0, 0, 0, 0.2);",
+    "  backdrop-filter: blur(8px);",
+    "  -webkit-backdrop-filter: blur(8px);",
     "  overflow: hidden;",
-    "  text-overflow: ellipsis;",
     "}",
-    ".close {",
+    ".dl-btn {",
     "  appearance: none;",
+    "  display: inline-flex;",
+    "  align-items: center;",
+    "  gap: 7px;",
+    "  height: 100%;",
+    "  margin: 0;",
+    "  padding: 0 5px 0 12px;",
     "  border: 0;",
     "  background: transparent;",
-    "  color: #9AA0A6;",
-    "  font-size: 18px;",
+    "  color: #F4F1EA;",
+    "  font: inherit;",
+    "  font-size: 12.5px;",
+    "  font-weight: 600;",
     "  line-height: 1;",
     "  cursor: pointer;",
-    "  padding: 0 3px;",
-    "  border-radius: 4px;",
-    "  flex: 0 0 auto;",
+    "  transition: background .15s ease;",
     "}",
-    ".close:hover { color: #E6E8EA; background: rgba(255, 255, 255, 0.08); }",
-    ".toast {",
+    ".dl-btn:hover { background: rgba(62, 198, 168, 0.14); }",
+    ".dl-btn:active { background: rgba(62, 198, 168, 0.22); }",
+    ".logo { display: inline-flex; width: 19px; height: 19px; color: #F4F1EA; flex: 0 0 auto; }",
+    ".logo svg { width: 19px; height: 19px; display: block; }",
+    ".dl-text { white-space: nowrap; color: #F4F1EA; }",
+    ".count {",
+    "  display: inline-flex;",
+    "  align-items: center;",
+    "  justify-content: center;",
+    "  min-width: 18px;",
+    "  height: 17px;",
+    "  padding: 0 5px;",
+    "  border-radius: 999px;",
+    "  background: #3EC6A8;",
+    "  color: #06231B;",
+    "  font-size: 11px;",
+    "  font-weight: 700;",
+    "  font-variant-numeric: tabular-nums;",
+    "  margin-left: 1px;",
+    "}",
+    ".caret-btn {",
+    "  appearance: none;",
+    "  width: 31px;",
+    "  height: 100%;",
+    "  margin: 0;",
+    "  padding: 0;",
+    "  border: 0;",
+    "  border-left: 1px solid rgba(255, 255, 255, 0.09);",
+    "  background: transparent;",
+    "  color: rgba(244, 241, 234, 0.78);",
+    "  display: inline-flex;",
+    "  align-items: center;",
+    "  justify-content: center;",
+    "  cursor: pointer;",
+    "  transition: background .15s ease, color .15s ease;",
+    "}",
+    ".caret-btn:hover { background: rgba(62, 198, 168, 0.14); color: #3EC6A8; }",
+    ".caret-btn.open { background: rgba(62, 198, 168, 0.16); color: #3EC6A8; }",
+    ".chev { width: 13px; height: 13px; display: block; transition: transform .18s ease; }",
+    ".caret-btn.open .chev { transform: rotate(180deg); }",
+    ".menu {",
+    "  position: absolute;",
+    "  right: 0;",
+    "  bottom: calc(100% + 8px);",
+    "  width: 264px;",
+    "  max-height: 252px;",
     "  display: none;",
-    "  margin: 8px 12px 0;",
-    "  padding: 6px 8px;",
-    "  border-radius: 8px;",
-    "  font-size: 12px;",
+    "  flex-direction: column;",
+    "  background: rgba(13, 22, 30, 0.97);",
+    "  color: #E6E8EA;",
+    "  border-radius: 12px;",
+    "  border: 1px solid rgba(62, 198, 168, 0.28);",
+    "  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);",
+    "  backdrop-filter: blur(10px);",
+    "  -webkit-backdrop-filter: blur(10px);",
+    "  overflow: hidden;",
+    "  z-index: 2;",
+    "}",
+    ".menu.open { display: flex; }",
+    ".menu.below { top: calc(100% + 8px); bottom: auto; }",
+    ".menu-head {",
+    "  display: flex;",
+    "  align-items: center;",
+    "  justify-content: space-between;",
+    "  gap: 8px;",
+    "  padding: 7px 8px 7px 12px;",
+    "  border-bottom: 1px solid rgba(255, 255, 255, 0.07);",
     "  flex: 0 0 auto;",
     "}",
-    ".toast.ok {",
-    "  display: block;",
-    "  color: #E6E8EA;",
-    "  background: rgba(62, 198, 168, 0.22);",
-    "  border: 1px solid rgba(62, 198, 168, 0.5);",
+    ".menu-title { font-size: 12px; font-weight: 600; color: rgba(230, 232, 234, 0.88); white-space: nowrap; }",
+    ".close {",
+    "  appearance: none;",
+    "  width: 22px;",
+    "  height: 22px;",
+    "  margin: 0;",
+    "  padding: 0;",
+    "  border: 0;",
+    "  border-radius: 6px;",
+    "  background: transparent;",
+    "  color: #9AA0A6;",
+    "  font-size: 15px;",
+    "  line-height: 1;",
+    "  cursor: pointer;",
+    "  display: inline-flex;",
+    "  align-items: center;",
+    "  justify-content: center;",
     "}",
-    ".toast.fail {",
-    "  display: block;",
-    "  color: #FFD5D5;",
-    "  background: rgba(217, 48, 37, 0.22);",
-    "  border: 1px solid rgba(217, 48, 37, 0.5);",
-    "}",
+    ".close:hover { color: #F4F1EA; background: rgba(255, 255, 255, 0.09); }",
     ".list {",
-    "  flex: 1 1 auto;",
-    "  min-height: 0;",
-    "  max-height: 264px;",
     "  overflow-y: auto;",
-    "  padding: 8px;",
+    "  max-height: 206px;",
+    "  padding: 6px;",
     "  display: flex;",
     "  flex-direction: column;",
-    "  gap: 6px;",
+    "  gap: 4px;",
+    "  scrollbar-width: thin;",
+    "  scrollbar-color: rgba(255,255,255,0.18) transparent;",
     "}",
     ".item {",
     "  display: flex;",
     "  flex-direction: column;",
-    "  gap: 2px;",
-    "  padding: 8px 10px;",
+    "  gap: 3px;",
+    "  padding: 7px 9px;",
     "  border-radius: 8px;",
     "  background: rgba(255, 255, 255, 0.04);",
-    "  border: 1px solid rgba(255, 255, 255, 0.06);",
+    "  border: 1px solid transparent;",
     "  cursor: pointer;",
+    "  transition: background .12s ease, border-color .12s ease;",
     "}",
-    ".item:hover { background: rgba(62, 198, 168, 0.14); border-color: rgba(62, 198, 168, 0.45); }",
+    ".item:hover { background: rgba(62, 198, 168, 0.13); border-color: rgba(62, 198, 168, 0.38); }",
     ".item.sent { border-color: rgba(62, 198, 168, 0.65); }",
     ".item .name {",
     "  font-size: 12px;",
-    "  font-weight: 600;",
+    "  font-weight: 500;",
     "  color: #E6E8EA;",
     "  white-space: nowrap;",
     "  overflow: hidden;",
@@ -126,12 +183,28 @@
     "  color: #9AA0A6;",
     "  display: flex;",
     "  align-items: center;",
-    "  gap: 6px;",
+    "  gap: 7px;",
     "}",
-    ".item .type { color: #3EC6A8; font-weight: 600; }"
+    ".item .type { color: #3EC6A8; font-weight: 600; }",
+    ".toast {",
+    "  position: absolute;",
+    "  right: 0;",
+    "  bottom: calc(100% + 8px);",
+    "  z-index: 3;",
+    "  display: none;",
+    "  white-space: nowrap;",
+    "  padding: 6px 11px;",
+    "  border-radius: 999px;",
+    "  font-size: 12px;",
+    "  line-height: 1.25;",
+    "  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);",
+    "  pointer-events: none;",
+    "}",
+    ".toast.ok { display: block; background: #122B26; color: #5FE0C2; border: 1px solid rgba(62, 198, 168, 0.45); }",
+    ".toast.fail { display: block; background: #2C1618; color: #FF9D9D; border: 1px solid rgba(217, 48, 37, 0.45); }"
   ].join("\n");
 
-  // 品牌标识：LDM 字母标识，与新版图标一致
+  // 品牌标识：LDM 字母标识，与图标一致
   var LOGO_SVG =
     '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" data-logo="ldm">' +
     '<g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
@@ -139,6 +212,11 @@
     '<path d="M9.75 7.1 H11.6 C13.5 7.1 14.6 8.6 14.6 11.6 C14.6 14.6 13.5 16.1 11.6 16.1 H9.75 Z"/>' +
     '</g>' +
     '<path d="M16.5 16.1 V7.5 L18.75 12 L21 7.5 V16.1" stroke="#3EC6A8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    "</svg>";
+
+  var CHEV_SVG =
+    '<svg class="chev" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+    '<path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
     "</svg>";
 
   var isTopFrame = false;
@@ -151,15 +229,17 @@
   var candidates = [];
   var showPanel = true;
   var panelHidden = false;
-
-  var PANEL_POS_KEY = "panelPos";
-  var PANEL_MARGIN = 8;
-  var panelPos = null;
-  var panelPosApplied = false;
-  var dragState = null;
+  var menuOpen = false;
+  var preferredUrl = "";
 
   var host = null;
   var shadow = null;
+  var dlBtnEl = null;
+  var dlTextEl = null;
+  var countEl = null;
+  var caretBtnEl = null;
+  var menuEl = null;
+  var menuTitleEl = null;
   var listEl = null;
   var toastEl = null;
   var toastTimer = null;
@@ -274,14 +354,16 @@
       if (typeof performance === "undefined" || !performance.getEntriesByType) return;
       var entries = performance.getEntriesByType("resource") || [];
       for (var i = 0; i < entries.length; i++) {
-        var name = entries[i] && entries[i].name;
+        var entry = entries[i] || {};
+        var name = entry.name;
         if (!isInterceptable(name)) continue;
         if (!hasMediaExtension(name)) continue;
+        var bodySize = Number(entry.encodedBodySize) || Number(entry.transferSize) || 0;
         queueReport(name, {
           url: name,
           title: urlFileName(name),
           contentType: "",
-          size: undefined,
+          size: bodySize > 0 ? bodySize : undefined,
           kind: "resource"
         });
       }
@@ -340,12 +422,16 @@
     return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
   }
 
+  function isHlsCandidate(c) {
+    var path = urlPathname(c.url || "");
+    var ct = (c.contentType || "").toLowerCase();
+    return (path.length >= 5 && path.slice(-5) === ".m3u8") || ct.indexOf("mpegurl") >= 0;
+  }
+
   function typeLabel(candidate) {
-    var url = candidate.url || "";
+    var path = urlPathname(candidate.url || "");
     var ct = (candidate.contentType || "").toLowerCase();
-    var path = urlPathname(url);
-    if (path.length >= 5 && path.slice(-5) === ".m3u8") return t("panelTypeHls", "HLS");
-    if (ct.indexOf("mpegurl") >= 0) return t("panelTypeHls", "HLS");
+    if (isHlsCandidate(candidate)) return t("panelTypeHls", "HLS");
     if (ct.indexOf("video/") === 0) return t("panelTypeVideo", "Video");
     if (ct.indexOf("audio/") === 0) return t("panelTypeAudio", "Audio");
     if (/\.(mp4|webm|mkv|mov|flv)$/.test(path)) return t("panelTypeVideo", "Video");
@@ -353,142 +439,55 @@
     return t("panelTypeMedia", "Media");
   }
 
-  function clampPanelPosition(left, top) {
-    var rect = host ? host.getBoundingClientRect() : { width: 300, height: 200 };
-    var width = rect.width || 300;
-    var height = rect.height || 200;
-    var maxLeft = Math.max(PANEL_MARGIN, window.innerWidth - width - PANEL_MARGIN);
-    var maxTop = Math.max(PANEL_MARGIN, window.innerHeight - height - PANEL_MARGIN);
-    return {
-      left: Math.round(Math.min(Math.max(left, PANEL_MARGIN), maxLeft)),
-      top: Math.round(Math.min(Math.max(top, PANEL_MARGIN), maxTop))
-    };
+  // 排序：HLS 清单优先，其次视频，再音频；同类优先已知体积更大的完整资源。
+  function rankScore(c) {
+    if (isHlsCandidate(c)) return 3;
+    var ct = (c.contentType || "").toLowerCase();
+    var path = urlPathname(c.url || "");
+    if (ct.indexOf("video/") === 0 || /\.(mp4|webm|mkv|mov|flv)$/.test(path)) return 2;
+    return 1;
   }
 
-  function applyPanelPos() {
-    if (!host || !panelPos || panelPosApplied) return;
-    var left = Number(panelPos.left);
-    var top = Number(panelPos.top);
-    if (!isFinite(left) || !isFinite(top)) return;
-    var pos = clampPanelPosition(left, top);
-    host.style.left = pos.left + "px";
-    host.style.top = pos.top + "px";
-    host.style.right = "auto";
-    host.style.bottom = "auto";
-    panelPosApplied = true;
+  function sortedCandidates() {
+    return candidates.map(function (c, idx) {
+      return { c: c, idx: idx };
+    }).sort(function (a, b) {
+      var ra = rankScore(a.c), rb = rankScore(b.c);
+      if (ra !== rb) return rb - ra;
+      var sa = Number(a.c.size) || 0, sb = Number(b.c.size) || 0;
+      if (sa !== sb && (sa > 0 || sb > 0)) return sb - sa;
+      return a.idx - b.idx;
+    }).map(function (x) { return x.c; });
   }
 
-  function savePanelPos(left, top) {
-    panelPos = { left: Math.round(left), top: Math.round(top) };
-    try {
-      chrome.storage.local.set({ panelPos: panelPos }, function () {
-        void chrome.runtime.lastError;
-      });
-    } catch (e) {}
-  }
-
-  function loadPanelPos() {
-    try {
-      chrome.storage.local.get([PANEL_POS_KEY], function (items) {
-        if (chrome.runtime.lastError || !items) return;
-        var pos = items[PANEL_POS_KEY];
-        if (!pos || typeof pos.left !== "number" || typeof pos.top !== "number") return;
-        if (!isFinite(pos.left) || !isFinite(pos.top)) return;
-        panelPos = pos;
-        panelPosApplied = false;
-        applyPanelPos();
-      });
-    } catch (e) {}
-  }
-
-  function onHeaderPointerDown(e) {
-    if (!e || e.button !== 0 || !host) return;
-    var target = e.target;
-    if (target && target.closest && target.closest(".close")) return;
-    e.preventDefault();
-    var rect = host.getBoundingClientRect();
-    dragState = {
-      pointerId: e.pointerId,
-      header: e.currentTarget,
-      startX: e.clientX,
-      startY: e.clientY,
-      left: rect.left,
-      top: rect.top,
-      moved: false
-    };
-    // 首次拖动时从默认的 right/bottom 定位切换为 left/top 定位
-    host.style.left = Math.round(rect.left) + "px";
-    host.style.top = Math.round(rect.top) + "px";
-    host.style.right = "auto";
-    host.style.bottom = "auto";
-    if (e.currentTarget && e.currentTarget.classList) {
-      e.currentTarget.classList.add("dragging");
-    }
-    try {
-      if (e.currentTarget && e.currentTarget.setPointerCapture) {
-        e.currentTarget.setPointerCapture(e.pointerId);
+  function primaryCandidate() {
+    if (!candidates.length) return null;
+    if (preferredUrl) {
+      for (var i = 0; i < candidates.length; i++) {
+        if (candidates[i] && candidates[i].url === preferredUrl) return candidates[i];
       }
-    } catch (err) {}
-    window.addEventListener("pointermove", onHeaderPointerMove);
-    window.addEventListener("pointerup", onHeaderPointerUp);
-    window.addEventListener("pointercancel", onHeaderPointerUp);
-  }
-
-  function onHeaderPointerMove(e) {
-    if (!dragState || !host || e.pointerId !== dragState.pointerId) return;
-    var dx = e.clientX - dragState.startX;
-    var dy = e.clientY - dragState.startY;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragState.moved = true;
-    var pos = clampPanelPosition(dragState.left + dx, dragState.top + dy);
-    host.style.left = pos.left + "px";
-    host.style.top = pos.top + "px";
-    host.style.right = "auto";
-    host.style.bottom = "auto";
-    e.preventDefault();
-  }
-
-  function onHeaderPointerUp(e) {
-    if (!dragState || e.pointerId !== dragState.pointerId) return;
-    var state = dragState;
-    dragState = null;
-    window.removeEventListener("pointermove", onHeaderPointerMove);
-    window.removeEventListener("pointerup", onHeaderPointerUp);
-    window.removeEventListener("pointercancel", onHeaderPointerUp);
-    if (state.header && state.header.classList) state.header.classList.remove("dragging");
-    try {
-      if (state.header && state.header.releasePointerCapture &&
-          state.header.hasPointerCapture && state.header.hasPointerCapture(e.pointerId)) {
-        state.header.releasePointerCapture(e.pointerId);
-      }
-    } catch (err) {}
-    if (state.moved && host) {
-      var rect = host.getBoundingClientRect();
-      var pos = clampPanelPosition(rect.left, rect.top);
-      host.style.left = pos.left + "px";
-      host.style.top = pos.top + "px";
-      savePanelPos(pos.left, pos.top);
     }
+    var sorted = sortedCandidates();
+    return sorted[0] || null;
+  }
+
+  function shouldShow() {
+    return isTopFrame && !!showPanel && !panelHidden && candidates.length > 0;
   }
 
   function createPanel() {
     if (!isTopFrame) return false;
-    if (host && host.isConnected) return true;
+    if (host && host.isConnected && listEl) return true;
     if (!document.documentElement) return false;
+
     var existing = document.getElementById("ldm-panel-host");
-    if (existing && existing.shadowRoot) {
-      host = existing;
-      shadow = host.shadowRoot;
-      listEl = shadow.querySelector(".list");
-      toastEl = shadow.querySelector(".toast");
-      panelPosApplied = false;
-      return !!listEl;
-    }
+    if (existing) existing.remove();
 
     host = document.createElement("div");
     host.id = "ldm-panel-host";
     host.style.position = "fixed";
-    host.style.right = "16px";
-    host.style.bottom = "16px";
+    host.style.right = "12px";
+    host.style.top = "32%";
     host.style.zIndex = "2147483647";
     host.style.display = "none";
 
@@ -497,20 +496,24 @@
     style.textContent = PANEL_CSS;
     shadow.appendChild(style);
 
-    var panel = document.createElement("div");
-    panel.className = "panel";
+    var root = document.createElement("div");
+    root.className = "root";
 
-    var header = document.createElement("div");
-    header.className = "header";
-    header.addEventListener("pointerdown", onHeaderPointerDown);
+    // 结果提示（小胶囊气泡，自动消失，不撑开浮条）
+    var toast = document.createElement("div");
+    toast.className = "toast";
+    toast.setAttribute("role", "status");
 
-    var logo = document.createElement("span");
-    logo.className = "logo";
-    logo.innerHTML = LOGO_SVG;
+    // 下拉资源选择面板（默认收起）
+    var menu = document.createElement("div");
+    menu.className = "menu";
 
-    var title = document.createElement("span");
-    title.className = "title";
-    title.textContent = t("panelTitle", "LDM");
+    var menuHead = document.createElement("div");
+    menuHead.className = "menu-head";
+
+    var menuTitle = document.createElement("span");
+    menuTitle.className = "menu-title";
+    menuTitle.textContent = t("panelSelect", "选择资源下载");
 
     var close = document.createElement("button");
     close.type = "button";
@@ -518,90 +521,225 @@
     close.textContent = "×";
     close.title = t("panelClose", "Close");
     close.setAttribute("aria-label", t("panelClose", "Close"));
-    close.addEventListener("click", onCloseClick);
+    close.addEventListener("click", function (e) {
+      e.stopPropagation();
+      onCloseClick();
+    });
 
-    header.appendChild(logo);
-    header.appendChild(title);
-    header.appendChild(close);
-
-    var toast = document.createElement("div");
-    toast.className = "toast";
+    menuHead.appendChild(menuTitle);
+    menuHead.appendChild(close);
 
     var list = document.createElement("div");
     list.className = "list";
+    menu.appendChild(menuHead);
+    menu.appendChild(list);
 
-    panel.appendChild(header);
-    panel.appendChild(toast);
-    panel.appendChild(list);
-    shadow.appendChild(panel);
+    // 常驻胶囊条：主下载按钮 + 下拉切换按钮
+    var bar = document.createElement("div");
+    bar.className = "bar";
 
+    var dlBtn = document.createElement("button");
+    dlBtn.type = "button";
+    dlBtn.className = "dl-btn";
+
+    var logo = document.createElement("span");
+    logo.className = "logo";
+    logo.innerHTML = LOGO_SVG;
+
+    var dlText = document.createElement("span");
+    dlText.className = "dl-text";
+    dlText.textContent = t("panelDownload", "下载");
+
+    var count = document.createElement("span");
+    count.className = "count";
+
+    dlBtn.appendChild(logo);
+    dlBtn.appendChild(dlText);
+    dlBtn.appendChild(count);
+    dlBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeMenu();
+      var target = primaryCandidate();
+      if (target) onItemClick(target, null);
+    });
+
+    var caretBtn = document.createElement("button");
+    caretBtn.type = "button";
+    caretBtn.className = "caret-btn";
+    caretBtn.innerHTML = CHEV_SVG;
+    caretBtn.title = t("panelSelect", "选择资源下载");
+    caretBtn.setAttribute("aria-label", t("panelSelect", "选择资源下载"));
+    caretBtn.setAttribute("aria-expanded", "false");
+    caretBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      toggleMenu();
+    });
+
+    bar.appendChild(dlBtn);
+    bar.appendChild(caretBtn);
+
+    root.appendChild(toast);
+    root.appendChild(menu);
+    root.appendChild(bar);
+    shadow.appendChild(root);
+
+    dlBtnEl = dlBtn;
+    dlTextEl = dlText;
+    countEl = count;
+    caretBtnEl = caretBtn;
+    menuEl = menu;
+    menuTitleEl = menuTitle;
     listEl = list;
     toastEl = toast;
-    panelPosApplied = false;
+    lastListKey = "";
+
     document.documentElement.appendChild(host);
     return true;
   }
 
-  function shouldShow() {
-    return isTopFrame && !!showPanel && !panelHidden && candidates.length > 0;
+  function positionMenu() {
+    if (!host || !menuEl || !menuOpen) return;
+    var rect = host.getBoundingClientRect();
+    var estMenuHeight = Math.min(252, menuEl.offsetHeight || 252);
+    var spaceAbove = rect.top;
+    var spaceBelow = window.innerHeight - rect.bottom;
+    if (spaceAbove < estMenuHeight + 12 && spaceBelow > spaceAbove) {
+      menuEl.classList.add("below");
+    } else {
+      menuEl.classList.remove("below");
+    }
+  }
+
+  function clearToast() {
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    if (toastEl) { toastEl.className = "toast"; toastEl.textContent = ""; }
+  }
+
+  function openMenu() {
+    if (!host || !menuEl) return;
+    clearToast();
+    menuOpen = true;
+    menuEl.classList.add("open");
+    caretBtnEl.classList.add("open");
+    caretBtnEl.setAttribute("aria-expanded", "true");
+    positionMenu();
+    window.addEventListener("pointerdown", onOutsidePointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onWindowResize);
+    window.addEventListener("scroll", onWindowScroll, true);
+  }
+
+  function closeMenu() {
+    if (!menuOpen) return;
+    menuOpen = false;
+    if (menuEl) menuEl.classList.remove("open");
+    if (caretBtnEl) {
+      caretBtnEl.classList.remove("open");
+      caretBtnEl.setAttribute("aria-expanded", "false");
+    }
+    window.removeEventListener("pointerdown", onOutsidePointerDown, true);
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("resize", onWindowResize);
+    window.removeEventListener("scroll", onWindowScroll, true);
+  }
+
+  function toggleMenu() {
+    if (menuOpen) closeMenu();
+    else openMenu();
+  }
+
+  function onOutsidePointerDown(e) {
+    if (!menuOpen || !host) return;
+    var path = e && e.composedPath ? e.composedPath() : [];
+    if (path.indexOf(host) !== -1) return;
+    closeMenu();
+  }
+
+  function onKeyDown(e) {
+    if (e && (e.key === "Escape" || e.keyCode === 27)) closeMenu();
+  }
+
+  function onWindowResize() {
+    positionMenu();
+  }
+
+  function onWindowScroll(e) {
+    var path = e && e.composedPath ? e.composedPath() : [];
+    if (host && path.indexOf(host) !== -1) return;
+    if (menuOpen) closeMenu();
   }
 
   function render() {
     if (!isTopFrame) return;
     if (!shouldShow()) {
+      closeMenu();
       if (host) host.style.display = "none";
       return;
     }
     if (!createPanel()) return;
     host.style.display = "block";
-    applyPanelPos();
-    var key = candidates.map(function (c) {
+
+    countEl.textContent = String(candidates.length);
+    var target = primaryCandidate();
+    var label = t("panelDownload", "下载");
+    dlTextEl.textContent = label;
+    if (target) {
+      dlBtnEl.title = label + " · " + (target.title || urlFileName(target.url));
+    }
+    menuTitleEl.textContent = t("panelSelect", "选择资源下载");
+
+    var sorted = sortedCandidates();
+    var key = sorted.map(function (c) {
       return (c.url || "") + "\n" + (c.title || "") + "\n" +
         (c.size === undefined || c.size === null ? "" : c.size) + "\n" + (c.contentType || "");
-    }).join("\n---\n");
-    if (key === lastListKey) return;
-    lastListKey = key;
-    listEl.textContent = "";
-    for (var i = 0; i < candidates.length; i++) {
-      var cand = candidates[i];
-      if (!cand || !cand.url) continue;
-      var item = document.createElement("div");
-      item.className = "item";
-      item.setAttribute("data-url", cand.url);
+    }).join("\n---\n") + "\nSEL:" + (target ? target.url : "");
 
-      var name = document.createElement("div");
-      name.className = "name";
-      name.textContent = cand.title || urlFileName(cand.url);
+    if (key !== lastListKey) {
+      lastListKey = key;
+      listEl.textContent = "";
+      for (var i = 0; i < sorted.length; i++) {
+        (function (cand) {
+          if (!cand || !cand.url) return;
+          var item = document.createElement("div");
+          item.className = "item" + (target && cand.url === target.url ? " sent" : "");
+          item.setAttribute("data-url", cand.url);
+          item.title = cand.url;
 
-      var meta = document.createElement("div");
-      meta.className = "meta";
+          var name = document.createElement("div");
+          name.className = "name";
+          name.textContent = cand.title || urlFileName(cand.url);
 
-      var typeEl = document.createElement("span");
-      typeEl.className = "type";
-      typeEl.textContent = typeLabel(cand);
-      meta.appendChild(typeEl);
+          var meta = document.createElement("div");
+          meta.className = "meta";
 
-      var sizeText = formatSize(cand.size);
-      if (sizeText) {
-        var sizeEl = document.createElement("span");
-        sizeEl.className = "size";
-        sizeEl.textContent = sizeText;
-        meta.appendChild(sizeEl);
+          var typeEl = document.createElement("span");
+          typeEl.className = "type";
+          typeEl.textContent = typeLabel(cand);
+          meta.appendChild(typeEl);
+
+          var sizeText = formatSize(cand.size);
+          if (sizeText) {
+            var sizeEl = document.createElement("span");
+            sizeEl.className = "size";
+            sizeEl.textContent = sizeText;
+            meta.appendChild(sizeEl);
+          }
+
+          item.appendChild(name);
+          item.appendChild(meta);
+          item.addEventListener("click", function () {
+            onItemClick(cand, item);
+          });
+          listEl.appendChild(item);
+        })(sorted[i]);
       }
-
-      item.appendChild(name);
-      item.appendChild(meta);
-      item.addEventListener("click", (function (c, el) {
-        return function () {
-          onItemClick(c, el);
-        };
-      })(cand, item));
-      listEl.appendChild(item);
     }
+    if (menuOpen) positionMenu();
   }
 
   function showToast(ok) {
     if (!isTopFrame) return;
+    if (menuOpen) closeMenu();
     if (!createPanel()) return;
     if (!toastEl) return;
     toastEl.textContent = ok
@@ -620,6 +758,7 @@
 
   function onCloseClick() {
     panelHidden = true;
+    closeMenu();
     render();
     try {
       chrome.runtime.sendMessage({ type: "setPanelHidden", hidden: true }, function () {
@@ -629,7 +768,9 @@
   }
 
   function onItemClick(cand, item) {
-    if (item) item.classList.add("sent");
+    preferredUrl = cand.url;
+    if (item && item.classList) item.classList.add("sent");
+    closeMenu();
     try {
       chrome.runtime.sendMessage({
         type: "downloadMedia",
@@ -653,6 +794,7 @@
     candidates = Array.isArray(state.candidates) ? state.candidates.slice() : [];
     if (typeof state.showPanel === "boolean") showPanel = state.showPanel;
     if (typeof state.panelHidden === "boolean") panelHidden = state.panelHidden;
+    if (panelHidden || candidates.length === 0) closeMenu();
     render();
   }
 
@@ -682,15 +824,11 @@
 
   function init() {
     startObservers();
-    if (isTopFrame) {
-      requestPanelState();
-      loadPanelPos();
-    }
+    if (isTopFrame) requestPanelState();
   }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init, { once: true });
-    // document_start 时也立即尝试启动，避免等待 DOMContentLoaded 过久
     setTimeout(init, 0);
   } else {
     init();

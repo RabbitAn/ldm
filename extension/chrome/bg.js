@@ -487,9 +487,29 @@ function headerValue(headers, name) {
   return "";
 }
 
+const MIN_STANDALONE_MEDIA_BYTES = 128 * 1024;
+
+function isPlaylistUrl(url, contentType) {
+  const ct = (contentType || "").split(";")[0].trim().toLowerCase();
+  if (ct.indexOf("mpegurl") >= 0 || ct === "application/dash+xml") return true;
+  const path = neatUrlPathname(url).toLowerCase();
+  return path.slice(-5) === ".m3u8" || path.slice(-4) === ".mpd";
+}
+
+// 过滤嗅探噪声：HLS/DASH 分片（.ts/.m4s）以及过小的音效碎片，避免浮条在无关页面乱冒或列表被分片刷屏。
+function isSniffNoiseCandidate(url, contentType, size) {
+  if (isPlaylistUrl(url, contentType)) return false;
+  const path = neatUrlPathname(url).toLowerCase();
+  if (path.slice(-3) === ".ts" || path.slice(-4) === ".m4s") return true;
+  const n = Number(size);
+  if (isFinite(n) && n > 0 && n < MIN_STANDALONE_MEDIA_BYTES) return true;
+  return false;
+}
+
 function addMediaCandidate(tabId, candidate) {
   if (typeof tabId !== "number" || tabId < 0 || !candidate || !candidate.url) return false;
   if (!isInterceptableUrl(candidate.url)) return false;
+  if (isSniffNoiseCandidate(candidate.url, candidate.contentType || "", candidate.size)) return false;
   const url = neatStripHash(candidate.url);
   if (!url) return false;
   let list = mediaByTab.get(tabId);
@@ -511,6 +531,10 @@ function addMediaCandidate(tabId, candidate) {
     if (hasSize && (existing.size === undefined || existing.size === null || existing.size === "")) {
       existing.size = candidate.size;
       changed = true;
+    }
+    if (isSniffNoiseCandidate(existing.url, existing.contentType, existing.size)) {
+      list.splice(idx, 1);
+      return true;
     }
     if (title && (!existing.title || existing.title === urlBaseName(existing.url))) {
       if (existing.title !== title) {
@@ -606,8 +630,8 @@ function notifyToast(tabId, ok) {
 }
 
 async function resolvePanelTabId(message, sender) {
+  if (message && typeof message.tabId === "number" && message.tabId >= 0) return message.tabId;
   if (sender && sender.tab && typeof sender.tab.id === "number") return sender.tab.id;
-  if (message && typeof message.tabId === "number") return message.tabId;
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tabs && tabs[0] && typeof tabs[0].id === "number") return tabs[0].id;
@@ -778,6 +802,8 @@ chrome.webNavigation.onBeforeNavigate.addListener((details) => {
   if (!details || details.frameId !== 0) return;
   if (typeof details.tabId === "number" && details.tabId >= 0) {
     mediaByTab.delete(details.tabId);
+    // 同标签页跳转到新网址时重置「已关闭浮条」状态，避免关掉一次后整个标签页都不再提示
+    if (hiddenTabs.delete(details.tabId)) persistHiddenTabs();
   }
 });
 
@@ -854,7 +880,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           if (hidden) hiddenTabs.add(tabId);
           else hiddenTabs.delete(tabId);
           await persistHiddenTabs();
-          if (!hidden) pushPanelState(tabId);
+          pushPanelState(tabId);
         }
         sendResponse({ ok: true, hidden: hidden });
       })
@@ -864,13 +890,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.type === "getState") {
-    getActiveMediaCount()
-      .then((mediaCount) => {
+    chrome.tabs.query({ active: true, currentWindow: true })
+      .then((tabs) => {
+        const tab = tabs && tabs[0];
+        const tabId = tab && typeof tab.id === "number" ? tab.id : null;
         sendResponse({
           connected: !!connected,
           waiting: !!waiting,
           showPanel: !!showPanel,
-          mediaCount: mediaCount,
+          mediaCount: tabId !== null ? mediaCandidatesForTab(tabId).length : 0,
+          panelHidden: tabId !== null ? hiddenTabs.has(tabId) : false,
+          tabId: tabId,
         });
       })
       .catch(() => {
@@ -879,6 +909,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           waiting: !!waiting,
           showPanel: !!showPanel,
           mediaCount: 0,
+          panelHidden: false,
+          tabId: null,
         });
       });
     return true;

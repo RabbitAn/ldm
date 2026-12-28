@@ -44,6 +44,14 @@
     $("status-text").textContent = connected ? t("popupConnected") : t("popupDisconnected");
     $("waiting-row").classList.toggle("hidden", !waiting);
     $("media-count").textContent = formatMediaCount(mediaCount);
+    var barBtn = $("bar-toggle-btn");
+    barToggleTabId = (state && typeof state.tabId === "number") ? state.tabId : null;
+    var canToggleBar = !!(state && state.showPanel !== false && mediaCount > 0 && state.tabId !== null && state.tabId !== undefined);
+    barBtn.classList.toggle("hidden", !canToggleBar);
+    if (canToggleBar) {
+      barBtn.textContent = state.panelHidden ? t("popupShowBar") : t("popupHideBar");
+      barBtn.setAttribute("data-hidden", state.panelHidden ? "1" : "0");
+    }
   }
 
   function refresh() {
@@ -87,6 +95,22 @@
 
   chrome.runtime.onMessage.addListener(function (message) {
     if (message && message.type === "state") refresh();
+  });
+
+  var barToggleTabId = null;
+  var barToggleBtn = $("bar-toggle-btn");
+  barToggleBtn.addEventListener("click", function () {
+    var currentlyHidden = barToggleBtn.getAttribute("data-hidden") === "1";
+    try {
+      chrome.runtime.sendMessage({ type: "setPanelHidden", hidden: !currentlyHidden, tabId: barToggleTabId }, function () {
+        void chrome.runtime.lastError;
+        if (currentlyHidden) {
+          window.close();
+        } else {
+          refresh();
+        }
+      });
+    } catch (e) {}
   });
 
   applyStaticText();

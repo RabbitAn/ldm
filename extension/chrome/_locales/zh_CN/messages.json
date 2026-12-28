@@ -58,5 +58,17 @@
   },
   "panelTypeAudio": {
     "message": "音频"
+  },
+  "panelDownload": {
+    "message": "下载"
+  },
+  "panelSelect": {
+    "message": "选择资源下载"
+  },
+  "popupShowBar": {
+    "message": "在页面显示下载按钮"
+  },
+  "popupHideBar": {
+    "message": "隐藏页面下载按钮"
   }
 }
