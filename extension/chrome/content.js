@@ -1,4 +1,4 @@
-// LDM Chrome 扩展内容脚本：媒体候选嗅探与页面右侧「主按钮 + 下拉」紧凑浮条（Shadow DOM 隔离）。
+// LDM Chrome 扩展内容脚本：媒体候选嗅探与视频左上角「主按钮 + 下拉」紧凑浮条（Shadow DOM 隔离）。
 (function () {
   "use strict";
 
@@ -18,7 +18,7 @@
 
   // 配色与官网一致：深墨蓝底 + 品牌薄荷绿强调。
   var PANEL_CSS = [
-    ":host { position: fixed; right: 12px; top: 32%; z-index: 2147483647; }",
+    ":host { position: fixed; left: 12px; top: 12px; z-index: 2147483647; }",
     "* { box-sizing: border-box; }",
     ".root {",
     "  position: relative;",
@@ -101,8 +101,8 @@
     ".caret-btn.open .chev { transform: rotate(180deg); }",
     ".menu {",
     "  position: absolute;",
-    "  right: 0;",
-    "  bottom: calc(100% + 8px);",
+    "  left: 0;",
+    "  top: calc(100% + 8px);",
     "  width: 264px;",
     "  max-height: 252px;",
     "  display: none;",
@@ -118,7 +118,7 @@
     "  z-index: 2;",
     "}",
     ".menu.open { display: flex; }",
-    ".menu.below { top: calc(100% + 8px); bottom: auto; }",
+    ".menu.above { bottom: calc(100% + 8px); top: auto; }",
     ".menu-head {",
     "  display: flex;",
     "  align-items: center;",
@@ -188,8 +188,8 @@
     ".item .type { color: #3EC6A8; font-weight: 600; }",
     ".toast {",
     "  position: absolute;",
-    "  right: 0;",
-    "  bottom: calc(100% + 8px);",
+    "  left: 0;",
+    "  top: calc(100% + 8px);",
     "  z-index: 3;",
     "  display: none;",
     "  white-space: nowrap;",
@@ -200,6 +200,7 @@
     "  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);",
     "  pointer-events: none;",
     "}",
+    ".toast.above { bottom: calc(100% + 8px); top: auto; }",
     ".toast.ok { display: block; background: #122B26; color: #5FE0C2; border: 1px solid rgba(62, 198, 168, 0.45); }",
     ".toast.fail { display: block; background: #2C1618; color: #FF9D9D; border: 1px solid rgba(217, 48, 37, 0.45); }"
   ].join("\n");
@@ -486,8 +487,9 @@
     host = document.createElement("div");
     host.id = "ldm-panel-host";
     host.style.position = "fixed";
-    host.style.right = "12px";
-    host.style.top = "32%";
+    host.style.left = "12px";
+    host.style.top = "12px";
+    host.style.right = "auto";
     host.style.zIndex = "2147483647";
     host.style.display = "none";
 
@@ -597,16 +599,88 @@
     return true;
   }
 
+  // 选择用于锚定浮条的视频：优先与主候选 URL 直接匹配，其次取屏幕内可见面积最大的 <video>
+  function pickAnchorVideo() {
+    if (!document.querySelectorAll) return null;
+    var list = document.querySelectorAll("video");
+    var primary = primaryCandidate();
+    var targetUrl = primary && primary.url ? neatStripHashLocal(primary.url) : "";
+    var best = null;
+    var bestScore = 0;
+    var vw = window.innerWidth || 0;
+    var vh = window.innerHeight || 0;
+    for (var i = 0; i < list.length && i < 40; i++) {
+      var v = list[i];
+      if (!v || !v.getBoundingClientRect) continue;
+      var r = v.getBoundingClientRect();
+      if (r.width < 160 || r.height < 90) continue;
+      var visW = Math.min(r.right, vw) - Math.max(r.left, 0);
+      var visH = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+      if (visW < 140 || visH < 56) continue;
+      try {
+        var st = window.getComputedStyle(v);
+        if (st && (st.display === "none" || st.visibility === "hidden" || st.opacity === "0")) continue;
+      } catch (e) {}
+      var score = visW * visH;
+      if (targetUrl) {
+        var src = "";
+        try { src = v.currentSrc || v.src || ""; } catch (e2) {}
+        if (src && (neatStripHashLocal(src) === targetUrl || src === targetUrl)) score += 1e12;
+      }
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return best;
+  }
+
+  function neatStripHashLocal(u) {
+    var s = String(u || "");
+    var idx = s.indexOf("#");
+    return idx >= 0 ? s.slice(0, idx) : s;
+  }
+
+  function positionHost() {
+    if (!host || host.style.display === "none") return;
+    var vw = window.innerWidth || 800;
+    var vh = window.innerHeight || 600;
+    var left = 12;
+    var top = 12;
+    var v = pickAnchorVideo();
+    if (v) {
+      var r = v.getBoundingClientRect();
+      // 贴在视频画面内部左上角（内缩 12px）；视频上沿滚出屏幕时贴在视口顶边跟随
+      left = Math.max(8, Math.round(r.left + 12));
+      top = Math.max(8, Math.round(r.top + 12));
+    }
+    left = Math.max(8, Math.min(left, vw - 140));
+    top = Math.max(8, Math.min(top, vh - 44));
+    host.style.left = left + "px";
+    host.style.top = top + "px";
+    host.style.right = "auto";
+    if (menuOpen) positionMenu();
+  }
+
+  var posRafPending = false;
+  function schedulePositionHost() {
+    if (posRafPending) return;
+    posRafPending = true;
+    var raf = window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+    raf(function () {
+      posRafPending = false;
+      positionHost();
+    });
+  }
+
   function positionMenu() {
     if (!host || !menuEl || !menuOpen) return;
     var rect = host.getBoundingClientRect();
-    var estMenuHeight = Math.min(252, menuEl.offsetHeight || 252);
+    var estMenuHeight = Math.min(252, menuEl.offsetHeight || 200);
     var spaceAbove = rect.top;
     var spaceBelow = window.innerHeight - rect.bottom;
-    if (spaceAbove < estMenuHeight + 12 && spaceBelow > spaceAbove) {
-      menuEl.classList.add("below");
+    // 浮条在视频左上角，下拉默认向下展开；下方空间不够才向上翻
+    if (spaceBelow < estMenuHeight + 12 && spaceAbove > spaceBelow) {
+      menuEl.classList.add("above");
     } else {
-      menuEl.classList.remove("below");
+      menuEl.classList.remove("above");
     }
   }
 
@@ -625,8 +699,7 @@
     positionMenu();
     window.addEventListener("pointerdown", onOutsidePointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onWindowResize);
-    window.addEventListener("scroll", onWindowScroll, true);
+    window.addEventListener("scroll", onMenuAutoCloseScroll, true);
   }
 
   function closeMenu() {
@@ -639,8 +712,7 @@
     }
     window.removeEventListener("pointerdown", onOutsidePointerDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
-    window.removeEventListener("resize", onWindowResize);
-    window.removeEventListener("scroll", onWindowScroll, true);
+    window.removeEventListener("scroll", onMenuAutoCloseScroll, true);
   }
 
   function toggleMenu() {
@@ -660,13 +732,30 @@
   }
 
   function onWindowResize() {
-    positionMenu();
+    positionHost();
   }
 
-  function onWindowScroll(e) {
+  function onWindowScroll() {
+    schedulePositionHost();
+  }
+
+  function onMenuAutoCloseScroll(e) {
     var path = e && e.composedPath ? e.composedPath() : [];
     if (host && path.indexOf(host) !== -1) return;
     if (menuOpen) closeMenu();
+  }
+
+  var anchorTrackStarted = false;
+  function startAnchorTracking() {
+    if (anchorTrackStarted || !isTopFrame) return;
+    anchorTrackStarted = true;
+    window.addEventListener("scroll", onWindowScroll, true);
+    window.addEventListener("resize", onWindowResize, true);
+    document.addEventListener("fullscreenchange", schedulePositionHost, true);
+    // 兜底跟随页面布局变化（如播放器容器缩放、展开推荐栏等）
+    setInterval(function () {
+      if (host && host.style.display !== "none") positionHost();
+    }, 1000);
   }
 
   function render() {
@@ -678,6 +767,7 @@
     }
     if (!createPanel()) return;
     host.style.display = "block";
+    positionHost();
 
     countEl.textContent = String(candidates.length);
     var target = primaryCandidate();
@@ -746,6 +836,8 @@
       ? t("panelSent", "Sent to LDM")
       : t("panelFailed", "LDM not connected");
     toastEl.className = "toast " + (ok ? "ok" : "fail");
+    var hrect = host ? host.getBoundingClientRect() : { bottom: 0, top: 0 };
+    if (hrect.bottom + 48 > window.innerHeight && hrect.top > 56) toastEl.classList.add("above");
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       toastTimer = null;
@@ -824,7 +916,10 @@
 
   function init() {
     startObservers();
-    if (isTopFrame) requestPanelState();
+    if (isTopFrame) {
+      startAnchorTracking();
+      requestPanelState();
+    }
   }
 
   if (document.readyState === "loading") {
