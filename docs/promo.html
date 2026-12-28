@@ -385,6 +385,38 @@
   html[lang="en"] h1 .sub-line{font-size:50px}
   @media(max-width:1100px){ html[lang="en"] h1{font-size:54px} html[lang="en"] h1 .sub-line{font-size:40px} }
   @media(max-width:560px){ html[lang="en"] h1{font-size:31px; white-space:nowrap} html[lang="en"] h1 .sub-line{font-size:21px; white-space:nowrap} html[lang="en"] .top-right a{padding:0 9px} }
+
+  .ncard-btns{justify-content:flex-start}
+  /* 平台平铺下载 */
+  .dl-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:24px; position:relative; margin-bottom:26px}
+  .dl-card{position:relative; background:var(--surface); border:1px solid var(--line); padding:26px 26px 24px; display:flex; flex-direction:column; transition:border-color .2s}
+  .dl-card.is-current{border-color:var(--mint); box-shadow:inset 0 0 0 1px rgba(62,198,168,.18)}
+  .dl-head{display:flex; align-items:center; gap:12px; margin-bottom:6px}
+  .dl-os-ic{width:34px; height:34px; display:flex; align-items:center; justify-content:center; color:var(--mint); flex-shrink:0}
+  .dl-card h3{font-size:23px; font-weight:500; margin:0; color:#fff; letter-spacing:-.01em}
+  .dl-cur{margin-left:auto; font-size:11px; color:var(--ink-mint); background:var(--mint); border-radius:50px; padding:4px 10px; font-weight:600; white-space:nowrap}
+  .dl-meta{font-size:13px; color:var(--soft); margin:0 0 20px; font-weight:300; min-height:20px}
+  .dl-sel-lab{display:block; font-size:12px; color:var(--muted); margin-bottom:8px}
+  .dl-select, .dl-static-pkg{width:100%; height:44px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background-color:#0D1720; color:#F4F7F6; font-size:13.5px; padding:0 38px 0 14px; box-sizing:border-box}
+  .dl-select{appearance:none; -webkit-appearance:none; cursor:pointer; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%233EC6A8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center}
+  .dl-select:hover, .dl-select:focus{border-color:var(--mint); outline:none}
+  .dl-select option{background:#101B26; color:#F4F7F6}
+  .dl-static-pkg{display:flex; align-items:center; color:rgba(255,255,255,.82)}
+  .dl-btn{width:100%; justify-content:center; margin-top:16px; font-size:15px; padding:13px 18px; box-sizing:border-box}
+  .dl-file{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:11.5px; color:var(--muted)}
+  .dl-file code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; color:rgba(255,255,255,.72); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .dl-file a{color:var(--mint); text-decoration:none; white-space:nowrap; flex-shrink:0}
+  .dl-file a:hover{text-decoration:underline}
+  .dl-extra-row{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; position:relative; padding:20px 22px; border:1px solid var(--line); background:rgba(16,27,38,.72); border-radius:12px; margin-bottom:14px}
+  .dl-ext-left{display:flex; align-items:center; flex-wrap:wrap; gap:12px 16px}
+  .dl-ext-title{font-size:15px; font-weight:500; color:#fff}
+  .dl-ext-desc{font-size:12.5px; color:var(--soft); font-weight:300}
+  .dl-ext-right{display:flex; align-items:center; flex-wrap:wrap; gap:18px}
+  .dl-ext-right .rel-link{font-size:13.5px; color:var(--soft); text-decoration:none}
+  .dl-ext-right .rel-link:hover{color:var(--mint)}
+  .dl-ext-note{position:relative; font-size:12px; color:var(--muted); margin:0 0 26px; line-height:1.7}
+  .dl-ext-note code{font-family:ui-monospace,monospace; font-size:11px; color:rgba(255,255,255,.72)}
+  @media(max-width:960px){ .dl-grid{grid-template-columns:1fr; gap:18px} .dl-meta{min-height:0} }
 </style>
 </head>
 <body id="top">
@@ -590,22 +622,9 @@
             <div class="cover-stage cover-shot">
               <img src="assets/shots/main-dark.png" alt="LDM 桌面主窗口实机截图：多个任务的分段进度条、连接速度与下载状态" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>Range 并行分段推进</span><b>1–32 连接</b></div>
-              <div class="an-tracks">
-              <div class="an-track"><i style="--d:3.00s;--t:-0.00s"></i></div>
-              <div class="an-track"><i style="--d:3.45s;--t:-0.37s"></i></div>
-              <div class="an-track"><i style="--d:3.90s;--t:-0.74s"></i></div>
-              <div class="an-track"><i style="--d:4.35s;--t:-1.11s"></i></div>
-              <div class="an-track"><i style="--d:3.00s;--t:-1.48s"></i></div>
-              <div class="an-track"><i style="--d:3.45s;--t:-1.85s"></i></div>
-              <div class="an-track"><i style="--d:3.90s;--t:-2.22s"></i></div>
-              <div class="an-track"><i style="--d:4.35s;--t:-2.59s"></i></div>
-              </div>
-              <div class="an-foot"><span>各段独立偏移下载</span><span>合并后拼回原文件</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>Range 多连接引擎</h3><span class="ncard-tag-inline">下载引擎</span></div>
@@ -615,7 +634,7 @@
               <button type="button" class="pill-o" data-detail="range">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+              
             </div>
           </div>
         </article>
@@ -625,14 +644,9 @@
             <div class="cover-stage cover-shot">
               <img src="assets/shots/hls-dark.png" alt="LDM 桌面主窗口实机截图：HLS 流媒体分片下载与合并任务" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>m3u8 分片并发拉取</span><b>AES-128 解密</b></div>
-              <div class="an-ts"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i><i style="--k:17"></i><i style="--k:18"></i><i style="--k:19"></i><i style="--k:20"></i><i style="--k:21"></i><i style="--k:22"></i><i style="--k:23"></i></div>
-              <div class="an-merge"><i></i></div>
-              <div class="an-foot"><span>分片依次解密拼接</span><span>.ts / .mp4 合并输出</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>HLS 下载与合并</h3><span class="ncard-tag-inline">流媒体</span></div>
@@ -642,7 +656,7 @@
               <button type="button" class="pill-o" data-detail="hls">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+              
             </div>
           </div>
         </article>
@@ -652,13 +666,9 @@
             <div class="cover-stage cover-shot shot-contain">
               <img src="assets/shots/ext-popup.png" alt="LDM 浏览器扩展弹窗实机截图：已连接 LDM、接管浏览器下载开关与媒体候选数量" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>浏览器下载接管链路</span><b>已连接</b></div>
-              <div class="an-flow"><span class="nd">浏览器</span><i class="ln"></i><span class="nd">MV3 扩展</span><i class="ln"></i><span class="nd on">LDM</span></div>
-              <div class="an-foot"><span>Cookie / Referer 透传</span><span>ws://127.0.0.1:10007</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>浏览器接管与嗅探</h3><span class="ncard-tag-inline">浏览器扩展</span></div>
@@ -668,7 +678,7 @@
               <button type="button" class="pill-o" data-detail="ext">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">下扩展</a>
+              
             </div>
           </div>
         </article>
@@ -678,17 +688,9 @@
             <div class="cover-stage cover-shot shot-contain">
               <img src="assets/shots/add-dialog.png" alt="LDM 新建下载对话框实机截图：可填写期望 MD5 / SHA-256 校验值与连接数" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>单遍后台计算摘要</span><b>MD5 · SHA-256</b></div>
-              <div class="an-hash">
-                <span style="--t:0s">9f2a44c1 e08b7d19 a92c55d0</span>
-                <span style="--t:.5s">c41d08e7 b3f29a64 10ff55e2</span>
-                <span style="--t:1s">7d19b3f2 44c155d0 8e7a92c5</span>
-              </div>
-              <div class="an-hashrow"><span>与服务器 Digest 自动比对</span><span class="an-badge">自动校验</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>MD5 / SHA-256 校验</h3><span class="ncard-tag-inline">安全与管理</span></div>
@@ -698,7 +700,7 @@
               <button type="button" class="pill-o" data-detail="hash">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+              
             </div>
           </div>
         </article>
@@ -708,19 +710,9 @@
             <div class="cover-stage cover-shot">
               <img src="assets/shots/main-light.png" alt="LDM 桌面主窗口浅色主题实机截图：与深色主题可切换" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>三套界面主题 · 托盘状态同步</span><b>Qt5 / C++</b></div>
-              <div class="an-win">
-                <div class="an-win-bar">LDM 下载管理器</div>
-                <div class="an-win-body">
-                  <div class="an-win-row"><span>任务 A</span><i style="width:80%"></i></div>
-                  <div class="an-win-row"><span>任务 B</span><i style="width:55%"></i></div>
-                </div>
-              </div>
-              <div class="an-foot"><span>浅色 / 深色 / 跟随系统</span><span>10 格分段进度</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>原生桌面体验</h3><span class="ncard-tag-inline">安全与管理</span></div>
@@ -730,7 +722,7 @@
               <button type="button" class="pill-o" data-detail="ui">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+              
             </div>
           </div>
         </article>
@@ -740,13 +732,9 @@
             <div class="cover-stage cover-shot shot-contain">
               <img src="assets/shots/settings-download.png" alt="LDM 设置对话框实机截图：每任务最大连接数、同时下载任务数与全局限速设置" loading="lazy" />
             </div>
-            <div class="cover-stage cover-anim" aria-hidden="true">
-              <div class="an-head"><span>令牌桶限速 · 按字节每秒控制</span><b>带宽可控</b></div>
-              <div class="an-rate"><b style="--t:-0.00s"></b><b style="--t:-0.23s"></b><b style="--t:-0.46s"></b><b style="--t:-0.69s"></b><b style="--t:-0.92s"></b><b style="--t:-1.15s"></b><b style="--t:-1.38s"></b><b style="--t:-1.61s"></b><b style="--t:-1.84s"></b><b style="--t:-2.07s"></b><span class="an-cap"><span>限速线</span></span></div>
-              <div class="an-foot"><span>全局限速与单任务连接数分开设</span><span>HTTP / SOCKS5</span></div>
-            </div>
-            <span class="cover-note">动画演示 · 示意模型</span>
-            <button type="button" class="cover-toggle" data-cover-toggle aria-pressed="false">动画演示</button>
+            
+            
+            
           </div>
           <div class="ncard-body">
             <div class="ncard-title-row"><h3>限速、代理与批量</h3><span class="ncard-tag-inline">下载引擎</span></div>
@@ -756,7 +744,7 @@
               <button type="button" class="pill-o" data-detail="net">了解详情
                 <span class="cir"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>
               </button>
-              <a class="btn-grad" data-os-dl href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+              
             </div>
           </div>
         </article>
@@ -769,23 +757,69 @@
     <div class="footer-aurora"></div>
     <div class="wrap">
       <h2>现在，把带宽跑满。</h2>
-      <div class="footer-links-row">
-        <div class="fl-left">
-          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-windows-x64-setup.exe">Windows .exe</a>
-          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-macos-x86_64.dmg">macOS .dmg</a>
-          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">Linux .deb</a>
-          <a href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">Chrome 扩展</a>
-          <a href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>
+      <div class="dl-grid" id="dlGrid">
+        <!-- Windows -->
+        <div class="dl-card corners" data-os-card="win">
+          <div class="dl-head">
+            <span class="dl-os-ic" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.7 4.2L21 3V11.5H11.7V4.2ZM3 12.6H10.5V19.6L3 18.5V12.6ZM11.7 12.6H21V21L11.7 19.8V12.6Z"/></svg></span>
+            <h3>Windows</h3>
+            <span class="dl-cur" data-cur-for="win" hidden>当前设备</span>
+          </div>
+          <p class="dl-meta">Windows 10 / 11 · 64 位（x86_64）</p>
+          <label class="dl-sel-lab" for="pkgSelWin">下载类型</label>
+          <select class="dl-select" id="pkgSelWin" data-pkg-select="win"></select>
+          <a class="btn-grad dl-btn" data-pkg-btn="win" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-windows-x64-setup.exe">下载</a>
+          <div class="dl-file"><code id="pkgFileWin"></code><a id="pkgShaWin" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-windows-x64-setup.exe.sha256" download>SHA-256</a></div>
         </div>
-        <a class="back-top" href="#top">回到顶部
-          <span class="c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg></span>
-        </a>
+
+        <!-- macOS -->
+        <div class="dl-card corners" data-os-card="mac">
+          <div class="dl-head">
+            <span class="dl-os-ic" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M16.36 12.76c.02 2.5 2.2 3.33 2.22 3.34-.02.06-.35 1.2-1.16 2.28-.7.93-1.43 1.86-2.58 1.88-1.13.02-1.49-.67-2.78-.67-1.29 0-1.7.65-2.76.69-1.11.04-1.95-1-2.66-1.93-1.44-1.9-2.54-5.37-1.06-7.72.74-1.17 2.05-1.91 3.47-1.93 1.09-.02 2.12.73 2.78.73.66 0 1.91-.9 3.22-.77.55.02 2.08.22 3.07 1.67-.08.05-1.83 1.07-1.81 3.19l.05 1.24zM13.97 6.9c.59-.72.99-1.72.88-2.72-.85.03-1.88.57-2.49 1.29-.55.63-1.03 1.64-.9 2.61.95.07 1.92-.48 2.51-1.18z"/></svg></span>
+            <h3>macOS</h3>
+            <span class="dl-cur" data-cur-for="mac" hidden>当前设备</span>
+          </div>
+          <p class="dl-meta">macOS · x86_64（M 系列经 Rosetta 2 运行）</p>
+          <span class="dl-sel-lab" id="macPkgLab">安装镜像格式</span>
+          <div class="dl-static-pkg" aria-labelledby="macPkgLab">DMG 磁盘镜像 · .dmg</div>
+          <a class="btn-grad dl-btn" data-pkg-btn="mac" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-macos-x86_64.dmg">下载 macOS 版</a>
+          <div class="dl-file"><code id="pkgFileMac">ldm-3.0.0-macos-x86_64.dmg</code><a id="pkgShaMac" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-3.0.0-macos-x86_64.dmg.sha256" download>SHA-256</a></div>
+        </div>
+
+        <!-- Linux -->
+        <div class="dl-card corners" data-os-card="linux">
+          <div class="dl-head">
+            <span class="dl-os-ic" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12.5 15H17"/></svg></span>
+            <h3>Linux</h3>
+            <span class="dl-cur" data-cur-for="linux" hidden>当前设备</span>
+          </div>
+          <p class="dl-meta">Ubuntu / Debian 等 · x86_64（需 Qt5 5.15 运行库）</p>
+          <label class="dl-sel-lab" for="pkgSelLinux">下载类型</label>
+          <select class="dl-select" id="pkgSelLinux" data-pkg-select="linux"></select>
+          <a class="btn-grad dl-btn" data-pkg-btn="linux" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb">下载</a>
+          <div class="dl-file"><code id="pkgFileLinux">ldm_3.0.0_amd64.deb</code><a id="pkgShaLinux" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm_3.0.0_amd64.deb.sha256" download>SHA-256</a></div>
+        </div>
       </div>
 
+      <div class="dl-extra-row">
+        <div class="dl-ext-left">
+          <span class="dl-ext-title">Chrome 扩展</span>
+          <span class="dl-ext-desc">接管浏览器下载 · 媒体嗅探 · MV3</span>
+          <a class="pill-o" id="dlExtZip" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">下载扩展 ZIP</a>
+        </div>
+        <div class="dl-ext-right">
+          <a class="rel-link" href="https://github.com/RabbitAn/ldm/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>
+          <a class="back-top" href="#top">回到顶部
+            <span class="c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg></span>
+          </a>
+        </div>
+      </div>
+      <p class="dl-ext-note"><span data-note="ext"></span></p>
+
       <div class="foot-notes">
-        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Windows：</strong>未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限，另有免安装 ZIP 可选。</p>
-        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">macOS：</strong>ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行 <code>xattr -dr com.apple.quarantine /Applications/ldm.app</code>。</p>
-        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Chrome 扩展：</strong>未上架商店，解压后在 <code>chrome://extensions</code> 开启开发者模式加载。自带扩展与官方 NDM 扩展装一个即可。</p>
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Windows：</strong><span data-note="win"></span></p>
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">macOS：</strong><span data-note="mac"></span></p>
+        <p><strong style="color:rgba(255,255,255,.8); font-weight:400">Linux：</strong><span data-note="linux"></span></p>
       </div>
 
       <div class="foot-copy">
@@ -820,7 +854,7 @@
   'use strict';
 
   /* ---------- 中英双语：浏览器语言自动识别 + 手动切换 ---------- */
-  var EN = {"下载原理": "How it works", "核心能力": "Features", "场景与功能": "Scenes", "安装下载": "Download", "Chrome 扩展": "Chrome Extension", "把大文件，拆开下。": "Split big files.", "分段并行，断点续传。": "Parallel. Resumable.", "LDM 是跨平台开源下载管理器：先用": "LDM is a cross-platform, open-source download manager. It probes with ", "探测服务器能否分段，再把文件切成最多 32 段同时拉取、拼回原样；支持 HLS 流媒体合并、MD5 / SHA-256 校验与浏览器接管。GPL-3.0 开源，没有广告。": " to check range support, then splits the file into up to 32 segments downloaded at once and stitched back byte-for-byte. Includes HLS merging, MD5 / SHA-256 verification and browser takeover. GPL-3.0 open source, ad-free.", "跨平台支持 · v3.0.0": "Cross-platform · v3.0.0", "免费下载 LDM": "Download LDM Free", "探索下载原理": "Explore how it works", "8 连接并行分段": "8 parallel connections", "268.4 MB/s（示意）": "268.4 MB/s (demo)", "连接": " conns", "127.0.0.1:10007 · 浏览器扩展已连接": "127.0.0.1:10007 · Browser extension connected", "HLS 分片下载中 · AES-128 解密": "HLS download · AES-128 decrypt", "6.0 GB · 服务器每连接限速 32 MB/s（模型假设）": "6.0 GB · Server caps each connection at 32 MB/s (model assumption)", "正在并行下载 · 已完成 0%": "Downloading in parallel · 0% done", "原理演示模型，非实测速度。每个分段写入预分配临时文件的独立区间，并各自记录已完成偏移。": "Concept model, not benchmark speeds. Each segment writes to its own slice of a pre-allocated temp file and records its own byte offset.", "切得越细，": "Slice finer,", "拉得越快。": "download faster.", "服务器限制单条连接的速度，就多用几条一起拉。拨动下面的连接档位，看同一个文件被拆成不同数量的区间并行推进。试着中途掐断网络——恢复后每段从自己刚才停下的字节接着下，不从头重来。": "When a server throttles a single connection, open more of them. Switch connection presets below to see one file split into different numbers of ranges moving in parallel. Try cutting the network mid-download: once restored, every segment resumes from the exact byte where it stopped.", "1 连接": "1 conn", "8（默认）": "8 (default)", "暂停下载": "Pause", "掐断网络试试": "Cut network", "软件默认单任务 8 连接、上限 32；下载失败自动重试最多 5 次。若服务器忽略 Range 返回 200，LDM 会自动回退为单连接，保证兼容。": "Defaults to 8 connections per task (max 32), with up to 5 automatic retries on failure. If a server ignores Range and returns 200, LDM automatically falls back to a single connection.", "快是本能，稳是日常。": "Fast by instinct. Solid by design.", "分段级续传，崩溃也不慌": "Segment-level resume, crash-safe", "暂停、拔网线、软件异常退出或重启电脑后，每个分段从自己的已完成偏移继续，而不是整份重下。任务状态持久化在": "After pausing, unplugging the cable, a crash or a reboot, every segment picks up from its own saved byte offset instead of starting over. Task state is persisted in ", "，令牌桶限速按字节每秒精确控制。": ", and token-bucket throttling controls bandwidth down to exact bytes per second.", "HLS 流媒体直接下成文件": "HLS streams saved as one file", "支持 m3u8 码率选择、": "Supports m3u8 bitrate selection, ", "、fMP4 分片与 AES-128-CBC 解密。分片并发下载后合并为": ", fMP4 segments and AES-128-CBC decryption. Segments download in parallel and merge into ", "或": " or ", "，自动清理临时目录，可暂停续传。": ", then temp folders are cleaned up automatically. Pause and resume supported.", "浏览器接管，哈希验货": "Browser takeover & hash check", "自带 Chrome 扩展并兼容官方 NDM 扩展协议，Cookie / Referer 原样透传，内置网页媒体嗅探面板。下载完成单遍计算 MD5 / SHA-256，自动比对服务器 Digest，不符即标错通知。": "Comes with a Chrome extension and speaks the official NDM extension protocol, passing Cookie and Referer headers through unchanged, with a built-in page media sniffer panel. On completion it computes MD5 / SHA-256 in a single pass and compares against the server Digest, flagging and notifying on any mismatch.", "不止于快，": "Beyond speed,", "每个场景都有准备。": "ready for every case.", "功能场景": "Scenarios", "全部": "All", "下载引擎": "Engine", "流媒体": "Media", "浏览器扩展": "Browser", "安全与管理": "Security", "6 个场景": "6 scenarios", "Range 并行分段推进": "Range segments advancing in parallel", "1–32 连接": "1–32 connections", "各段独立偏移下载": "Independent byte offsets", "合并后拼回原文件": "Stitched back losslessly", "动画演示 · 示意模型": "Animation · illustrative model", "动画演示": "Demo", "实机截图": "Screenshot", "Range 多连接引擎": "Range Engine", "大文件带宽总跑不满？先探测 Range，再把文件切成多段同时拉。": "Bandwidth never maxed out on big files? Probe Range first, then pull many segments at once.", "连接可调": " connections", "默认 8 连接": "8 by default", "了解详情": "Details", "下载": "Download", "m3u8 分片并发拉取": "Concurrent m3u8 segment fetch", "AES-128 解密": "AES-128 decrypt", "分片依次解密拼接": "Segments decrypted and joined in order", ".ts / .mp4 合并输出": "Merged to .ts / .mp4", "HLS 下载与合并": "HLS & Merge", "遇到 m3u8 直播回放或课程视频，解密合并成单个 .ts / .mp4 文件。": "For m3u8 replays or course videos, decrypts and merges segments into one .ts / .mp4 file.", "解密": " decryption", "浏览器下载接管链路": "Browser download handoff", "已连接": "Connected", "浏览器": "Browser", "MV3 扩展": "MV3 Ext", "Cookie / Referer 透传": "Cookie / Referer pass-through", "浏览器接管与嗅探": "Takeover & Sniffer", "浏览器里点下载自动转给 LDM，网页里的音视频也能揪出来。": "Clicks in the browser go straight to LDM, and embedded audio/video on the page can be sniffed out.", "扩展": " extension", "兼容 NDM 扩展": "NDM-compatible", "下扩展": "Download", "单遍后台计算摘要": "Single-pass background hashing", "与服务器 Digest 自动比对": "Auto-compared with server Digest", "自动校验": "Auto verify", "MD5 / SHA-256 校验": "MD5 / SHA-256 Check", "大文件最怕悄悄损坏，下完后台单遍算哈希，自动比对服务器摘要。": "Silent corruption is the worst enemy of big downloads. Hashes are computed once in the background and matched against server digests.", "单遍": "Single-pass", "后台计算": " in background", "自动比对 Digest": "Digest auto-match", "三套界面主题 · 托盘状态同步": "Three UI themes · tray status sync", "LDM 下载管理器": "LDM Download Manager", "任务 A": "Task A", "任务 B": "Task B", "浅色 / 深色 / 跟随系统": "Light / Dark / System", "10 格分段进度": "10-cell segment bar", "原生桌面体验": "Desktop Experience", "三套主题随系统切换，10 格分段进度，像系统自带工具一样管任务。": "Three themes following your OS, a 10-cell segment bar, and task management that feels built into the system.", "套主题": " themes", "令牌桶限速 · 按字节每秒控制": "Token-bucket throttle · bytes per second", "带宽可控": "Controlled bandwidth", "限速线": "Speed cap", "全局限速与单任务连接数分开设": "Global speed cap and per-task connections set separately", "限速、代理与批量": "Throttle & Proxy", "要控速、走代理，或一次排一大批任务，按字节每秒精确调度。": "Cap bandwidth, route through a proxy, or queue a large batch of tasks — scheduled down to exact bytes per second.", "令牌桶限速": "Token-bucket cap", "现在，把带宽跑满。": "Now saturate your bandwidth.", "回到顶部": "Back to top", "Windows：": "Windows: ", "未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限，另有免安装 ZIP 可选。": "Not code-signed. If SmartScreen appears on first run, click \"More info → Run anyway\". The installer needs no admin rights; a portable ZIP is also available.", "macOS：": "macOS: ", "ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行": "Ad-hoc signed, not notarized. x86_64 only (Apple Silicon needs Rosetta 2). Right-click → Open on first launch, or run: ", "。": "", "Chrome 扩展：": "Chrome Extension: ", "未上架商店，解压后在": "Not on the Chrome Web Store. Unzip it, open ", "开启开发者模式加载。自带扩展与官方 NDM 扩展装一个即可。": ", enable Developer mode and load it unpacked. Install either our extension or the official NDM extension — not both.", "LDM 3.0.0 · GPL-3.0 开源 · 第三方兼容实现，与官方 Neat Download Manager 无隶属关系": "LDM 3.0.0 · GPL-3.0 open source · A third-party compatible implementation, not affiliated with Neat Download Manager", "下载 LDM 3.0.0": "Download LDM 3.0.0", "知道了": "Got it", "页面导航": "Page navigation", "分段并行下载实时示意": "Live illustration of parallel segment download", "LDM 特性跑马灯": "LDM feature marquee", "各下载分段实时进度": "Live progress of download segments", "选择并发连接数": "Choose number of parallel connections", "按场景筛选功能": "Filter features by scenario", "LDM 桌面主窗口实机截图：多个任务的分段进度条、连接速度与下载状态": "LDM desktop main window screenshot: segment progress bars, connection speeds and download states", "LDM 桌面主窗口实机截图：HLS 流媒体分片下载与合并任务": "LDM desktop screenshot: HLS segment download and merge task", "LDM 浏览器扩展弹窗实机截图：已连接 LDM、接管浏览器下载开关与媒体候选数量": "LDM browser extension popup screenshot: connected to LDM, download takeover toggle and media candidates count", "LDM 新建下载对话框实机截图：可填写期望 MD5 / SHA-256 校验值与连接数": "LDM new download dialog screenshot: expected MD5 / SHA-256 and connection count inputs", "LDM 桌面主窗口浅色主题实机截图：与深色主题可切换": "LDM desktop main window in light theme screenshot, switchable with dark theme", "LDM 设置对话框实机截图：每任务最大连接数、同时下载任务数与全局限速设置": "LDM settings dialog screenshot: max connections per task, concurrent tasks and global speed limit", "关闭详情": "Close details"};
+  var EN = {"下载原理": "How it works", "核心能力": "Features", "场景与功能": "Scenes", "安装下载": "Download", "Chrome 扩展": "Chrome Extension", "把大文件，拆开下。": "Split big files.", "分段并行，断点续传。": "Parallel. Resumable.", "LDM 是跨平台开源下载管理器：先用": "LDM is a cross-platform, open-source download manager. It probes with ", "探测服务器能否分段，再把文件切成最多 32 段同时拉取、拼回原样；支持 HLS 流媒体合并、MD5 / SHA-256 校验与浏览器接管。GPL-3.0 开源，没有广告。": " to check range support, then splits the file into up to 32 segments downloaded at once and stitched back byte-for-byte. Includes HLS merging, MD5 / SHA-256 verification and browser takeover. GPL-3.0 open source, ad-free.", "跨平台支持 · v3.0.0": "Cross-platform · v3.0.0", "免费下载 LDM": "Download LDM Free", "探索下载原理": "Explore how it works", "8 连接并行分段": "8 parallel connections", "268.4 MB/s（示意）": "268.4 MB/s (demo)", "连接": " conns", "127.0.0.1:10007 · 浏览器扩展已连接": "127.0.0.1:10007 · Browser extension connected", "HLS 分片下载中 · AES-128 解密": "HLS download · AES-128 decrypt", "6.0 GB · 服务器每连接限速 32 MB/s（模型假设）": "6.0 GB · Server caps each connection at 32 MB/s (model assumption)", "正在并行下载 · 已完成 0%": "Downloading in parallel · 0% done", "原理演示模型，非实测速度。每个分段写入预分配临时文件的独立区间，并各自记录已完成偏移。": "Concept model, not benchmark speeds. Each segment writes to its own slice of a pre-allocated temp file and records its own byte offset.", "切得越细，": "Slice finer,", "拉得越快。": "download faster.", "服务器限制单条连接的速度，就多用几条一起拉。拨动下面的连接档位，看同一个文件被拆成不同数量的区间并行推进。试着中途掐断网络——恢复后每段从自己刚才停下的字节接着下，不从头重来。": "When a server throttles a single connection, open more of them. Switch connection presets below to see one file split into different numbers of ranges moving in parallel. Try cutting the network mid-download: once restored, every segment resumes from the exact byte where it stopped.", "1 连接": "1 conn", "8（默认）": "8 (default)", "暂停下载": "Pause", "掐断网络试试": "Cut network", "软件默认单任务 8 连接、上限 32；下载失败自动重试最多 5 次。若服务器忽略 Range 返回 200，LDM 会自动回退为单连接，保证兼容。": "Defaults to 8 connections per task (max 32), with up to 5 automatic retries on failure. If a server ignores Range and returns 200, LDM automatically falls back to a single connection.", "快是本能，稳是日常。": "Fast by instinct. Solid by design.", "分段级续传，崩溃也不慌": "Segment-level resume, crash-safe", "暂停、拔网线、软件异常退出或重启电脑后，每个分段从自己的已完成偏移继续，而不是整份重下。任务状态持久化在": "After pausing, unplugging the cable, a crash or a reboot, every segment picks up from its own saved byte offset instead of starting over. Task state is persisted in ", "，令牌桶限速按字节每秒精确控制。": ", and token-bucket throttling controls bandwidth down to exact bytes per second.", "HLS 流媒体直接下成文件": "HLS streams saved as one file", "支持 m3u8 码率选择、": "Supports m3u8 bitrate selection, ", "、fMP4 分片与 AES-128-CBC 解密。分片并发下载后合并为": ", fMP4 segments and AES-128-CBC decryption. Segments download in parallel and merge into ", "或": " or ", "，自动清理临时目录，可暂停续传。": ", then temp folders are cleaned up automatically. Pause and resume supported.", "浏览器接管，哈希验货": "Browser takeover & hash check", "自带 Chrome 扩展并兼容官方 NDM 扩展协议，Cookie / Referer 原样透传，内置网页媒体嗅探面板。下载完成单遍计算 MD5 / SHA-256，自动比对服务器 Digest，不符即标错通知。": "Comes with a Chrome extension and speaks the official NDM extension protocol, passing Cookie and Referer headers through unchanged, with a built-in page media sniffer panel. On completion it computes MD5 / SHA-256 in a single pass and compares against the server Digest, flagging and notifying on any mismatch.", "不止于快，": "Beyond speed,", "每个场景都有准备。": "ready for every case.", "功能场景": "Scenarios", "全部": "All", "下载引擎": "Engine", "流媒体": "Media", "浏览器扩展": "Browser", "安全与管理": "Security", "6 个场景": "6 scenarios", "Range 并行分段推进": "Range segments advancing in parallel", "1–32 连接": "1–32 connections", "各段独立偏移下载": "Independent byte offsets", "合并后拼回原文件": "Stitched back losslessly", "动画演示 · 示意模型": "Animation · illustrative model", "动画演示": "Demo", "实机截图": "Screenshot", "Range 多连接引擎": "Range Engine", "大文件带宽总跑不满？先探测 Range，再把文件切成多段同时拉。": "Bandwidth never maxed out on big files? Probe Range first, then pull many segments at once.", "连接可调": " connections", "默认 8 连接": "8 by default", "了解详情": "Details", "下载": "Download", "m3u8 分片并发拉取": "Concurrent m3u8 segment fetch", "AES-128 解密": "AES-128 decrypt", "分片依次解密拼接": "Segments decrypted and joined in order", ".ts / .mp4 合并输出": "Merged to .ts / .mp4", "HLS 下载与合并": "HLS & Merge", "遇到 m3u8 直播回放或课程视频，解密合并成单个 .ts / .mp4 文件。": "For m3u8 replays or course videos, decrypts and merges segments into one .ts / .mp4 file.", "解密": " decryption", "浏览器下载接管链路": "Browser download handoff", "已连接": "Connected", "浏览器": "Browser", "MV3 扩展": "MV3 Ext", "Cookie / Referer 透传": "Cookie / Referer pass-through", "浏览器接管与嗅探": "Takeover & Sniffer", "浏览器里点下载自动转给 LDM，网页里的音视频也能揪出来。": "Clicks in the browser go straight to LDM, and embedded audio/video on the page can be sniffed out.", "扩展": " extension", "兼容 NDM 扩展": "NDM-compatible", "下扩展": "Download", "单遍后台计算摘要": "Single-pass background hashing", "与服务器 Digest 自动比对": "Auto-compared with server Digest", "自动校验": "Auto verify", "MD5 / SHA-256 校验": "MD5 / SHA-256 Check", "大文件最怕悄悄损坏，下完后台单遍算哈希，自动比对服务器摘要。": "Silent corruption is the worst enemy of big downloads. Hashes are computed once in the background and matched against server digests.", "单遍": "Single-pass", "后台计算": " in background", "自动比对 Digest": "Digest auto-match", "三套界面主题 · 托盘状态同步": "Three UI themes · tray status sync", "LDM 下载管理器": "LDM Download Manager", "任务 A": "Task A", "任务 B": "Task B", "浅色 / 深色 / 跟随系统": "Light / Dark / System", "10 格分段进度": "10-cell segment bar", "原生桌面体验": "Desktop Experience", "三套主题随系统切换，10 格分段进度，像系统自带工具一样管任务。": "Three themes following your OS, a 10-cell segment bar, and task management that feels built into the system.", "套主题": " themes", "令牌桶限速 · 按字节每秒控制": "Token-bucket throttle · bytes per second", "带宽可控": "Controlled bandwidth", "限速线": "Speed cap", "全局限速与单任务连接数分开设": "Global speed cap and per-task connections set separately", "限速、代理与批量": "Throttle & Proxy", "要控速、走代理，或一次排一大批任务，按字节每秒精确调度。": "Cap bandwidth, route through a proxy, or queue a large batch of tasks — scheduled down to exact bytes per second.", "令牌桶限速": "Token-bucket cap", "现在，把带宽跑满。": "Now saturate your bandwidth.", "回到顶部": "Back to top", "Windows：": "Windows: ", "未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限，另有免安装 ZIP 可选。": "Not code-signed. If SmartScreen appears on first run, click \"More info → Run anyway\". The installer needs no admin rights; a portable ZIP is also available.", "macOS：": "macOS: ", "ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行": "Ad-hoc signed, not notarized. x86_64 only (Apple Silicon needs Rosetta 2). Right-click → Open on first launch, or run: ", "。": "", "Chrome 扩展：": "Chrome Extension: ", "未上架商店，解压后在": "Not on the Chrome Web Store. Unzip it, open ", "开启开发者模式加载。自带扩展与官方 NDM 扩展装一个即可。": ", enable Developer mode and load it unpacked. Install either our extension or the official NDM extension — not both.", "LDM 3.0.0 · GPL-3.0 开源 · 第三方兼容实现，与官方 Neat Download Manager 无隶属关系": "LDM 3.0.0 · GPL-3.0 open source · A third-party compatible implementation, not affiliated with Neat Download Manager", "下载 LDM 3.0.0": "Download LDM 3.0.0", "知道了": "Got it", "页面导航": "Page navigation", "分段并行下载实时示意": "Live illustration of parallel segment download", "LDM 特性跑马灯": "LDM feature marquee", "各下载分段实时进度": "Live progress of download segments", "选择并发连接数": "Choose number of parallel connections", "按场景筛选功能": "Filter features by scenario", "LDM 桌面主窗口实机截图：多个任务的分段进度条、连接速度与下载状态": "LDM desktop main window screenshot: segment progress bars, connection speeds and download states", "LDM 桌面主窗口实机截图：HLS 流媒体分片下载与合并任务": "LDM desktop screenshot: HLS segment download and merge task", "LDM 浏览器扩展弹窗实机截图：已连接 LDM、接管浏览器下载开关与媒体候选数量": "LDM browser extension popup screenshot: connected to LDM, download takeover toggle and media candidates count", "LDM 新建下载对话框实机截图：可填写期望 MD5 / SHA-256 校验值与连接数": "LDM new download dialog screenshot: expected MD5 / SHA-256 and connection count inputs", "LDM 桌面主窗口浅色主题实机截图：与深色主题可切换": "LDM desktop main window in light theme screenshot, switchable with dark theme", "LDM 设置对话框实机截图：每任务最大连接数、同时下载任务数与全局限速设置": "LDM settings dialog screenshot: max connections per task, concurrent tasks and global speed limit", "关闭详情": "Close details", "当前设备": "Your device", "下载 macOS 版": "Download for macOS", "Windows 10 / 11 · 64 位（x86_64）": "Windows 10 / 11 · 64-bit (x86_64)", "macOS · x86_64（M 系列经 Rosetta 2 运行）": "macOS · x86_64 (Apple Silicon via Rosetta 2)", "Ubuntu / Debian 等 · x86_64（需 Qt5 5.15 运行库）": "Ubuntu / Debian, etc. · x86_64 (requires Qt5 5.15 libs)", "下载类型": "Package type", "安装镜像格式": "Image format", "DMG 磁盘镜像 · .dmg": "DMG disk image · .dmg", "下载扩展 ZIP": "Download Extension ZIP", "接管浏览器下载 · 媒体嗅探 · MV3": "Browser download takeover · media sniffer · MV3", "Linux：": "Linux: "};
   var DETAILS_EN = {"range": {"title": "Range Multi-Connection Engine", "desc": "Not blind thread spawning: probe first, split evenly, then stitch. When a server cannot segment, LDM would rather be slower than corrupt your file.", "points": ["Probes with Range: bytes=0-0 before downloading and only splits when the server replies 206", "8 connections by default, up to 32, adjustable in Settings", "Falls back to a single connection when Range is ignored; supports chunked unknown lengths and up to 10 redirects", "Retries probe requests on transient drops or 5xx with 1, 2, 3s backoff, up to 3 times"], "btn": "Download LDM Desktop", "ext": false}, "hls": {"title": "HLS (m3u8) Download & Merge", "desc": "Live replays and course videos are often sliced into m3u8 playlists. LDM treats them as one task and pulls them together into a single video file.", "points": ["Master playlist bitrate selection, EXT-X-BYTERANGE and fMP4 (EXT-X-MAP) support", "AES-128-CBC segment decryption", "Concurrent segment downloads, merged into .ts or .mp4 when complete", "Pause and resume by skipping finished segments; temporary segment folders are cleaned up automatically"], "btn": "Download LDM Desktop", "ext": false}, "ext": {"title": "Chrome Takeover & Media Sniffer", "desc": "Ships with its own Manifest V3 extension (Chinese and English UI), and is compatible with the official NeatDownloadManager extension protocol — install just one.", "points": ["Talks to the desktop app over ws://127.0.0.1:10007/download with subprotocol neatextension.v1", "Passes Cookie / Referer / Origin / X-* headers through, so signed-in downloads work too", "Right-click menu \"Download with LDM\"; draggable media sniffer panel lists audio, video and m3u8 on the page", "Hands downloads back to the browser when LDM is not running, the toggle is off, or the link is not http(s)"], "btn": "Download Extension ZIP (load unpacked in Developer mode)", "ext": true}, "hash": {"title": "Automatic MD5 / SHA-256 Verification", "desc": "Silent corruption is the last thing you want after a big download. On completion LDM computes both hashes in one background pass and compares them with expected values.", "points": ["Enter expected MD5 / SHA-256 manually when creating a task", "Reads Content-MD5 / Digest / Repr-Digest response headers automatically", "On mismatch, marks the task as failed, keeps the file and sends a system notification — never silently overwrites", "\"Verify again\" and \"Download again\" from the context menu; hover to view and copy hash values"], "btn": "Download LDM Desktop", "ext": false}, "ui": {"title": "Desktop Experience Like a Native Tool", "desc": "A Qt5 / C++ custom-drawn frameless interface with clear information density, focused on download management itself.", "points": ["Light, Dark and Follow System themes (live portal switching on Linux desktops)", "10-cell segment progress bars with monospaced percentages; Ctrl / Shift multi-select batch actions", "Tray box icon changes with state: pulsing while downloading, green flash on completion, grey when paused, red on error", "Single-instance guard: launching again wakes the existing window; supports minimize to tray and launch at login"], "btn": "Download LDM Desktop", "ext": false}, "net": {"title": "Rate Limit, Proxy & Batch Management", "desc": "Config keys match official NDM, so migrating from NeatDM / NDM takes no relearning.", "points": ["Token-bucket global rate limit (BandWidthLimit, exact to bytes per second)", "HTTP and SOCKS5 proxies with username/password authentication", "Concurrent download tasks and connections per task configured separately", "Migrates legacy NeatDM data on first launch; persists tasks to tasks.json"], "btn": "Download LDM Desktop", "ext": false}};
   var DETAIL_SHOTS_ALT_EN = {"assets/shots/main-dark.png": "LDM desktop main window screenshot", "assets/shots/hls-dark.png": "LDM desktop HLS task screenshot", "assets/shots/ext-popup.png": "LDM Chrome extension popup screenshot", "assets/shots/add-dialog.png": "LDM new download dialog screenshot (with checksum input)", "assets/shots/main-light.png": "LDM desktop light theme screenshot", "assets/shots/settings-download.png": "LDM settings connection and rate limit screenshot"};
   var STATIC_TEXTS = [], STATIC_ATTRS = [];
@@ -828,9 +862,9 @@
     var SKIP_IDS = { ringSub:1, ringSpeed:1, ringPct:1, labStateText:1, fCount:1, resumeMsg:1, btnLabRun:1, btnLabCut:1, modalTitle:1, modalDesc:1 };
     function skipEl(el){
       while (el && el.nodeType === 1) {
-        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.classList.contains('cover-toggle') || el.classList.contains('lang-switch') || el.id === 'mqTrack') return true;
+        if (el.tagName === 'SELECT' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.classList.contains('cover-toggle') || el.classList.contains('lang-switch') || el.id === 'mqTrack') return true;
         if (SKIP_IDS[el.id]) return true;
-        if (el.hasAttribute('data-os-label') || el.hasAttribute('data-lang-toggle')) return true;
+        if (el.hasAttribute('data-os-label') || el.hasAttribute('data-lang-toggle') || el.hasAttribute('data-note')) return true;
         el = el.parentNode;
       }
       return false;
@@ -912,19 +946,124 @@
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ---------- 平台识别下载 ---------- */
+  /* ---------- 平台下载平铺 + 包类型下拉 + OS 自动识别 ---------- */
   var dlBase = 'https://github.com/RabbitAn/ldm/releases/download/v3.0.0/';
   var ua = navigator.userAgent || '';
-  var asset = 'ldm_3.0.0_amd64.deb', osKey = 'deb';
-  if (/Windows/i.test(ua)) { asset = 'ldm-3.0.0-windows-x64-setup.exe'; osKey = 'win'; }
-  else if (/Mac OS X|Macintosh/i.test(ua)) { asset = 'ldm-3.0.0-macos-x86_64.dmg'; osKey = 'mac'; }
-  function updateOsLabels(){
-    document.querySelectorAll('[data-os-dl]').forEach(function(a){ a.href = dlBase + asset; });
-    var name = osKey === 'win' ? t('Windows 安装版') : (osKey === 'mac' ? 'macOS' : 'Linux .deb');
-    var prefix = LANG === 'zh' ? '免费下载 ' : 'Download for ';
-    document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = prefix + name; });
+  var osKey = 'linux';
+  if (/Windows/i.test(ua)) osKey = 'win';
+  else if (/Mac OS X|Macintosh/i.test(ua)) osKey = 'mac';
+  var asset = osKey === 'win' ? 'ldm-3.0.0-windows-x64-setup.exe' : (osKey === 'mac' ? 'ldm-3.0.0-macos-x86_64.dmg' : 'ldm_3.0.0_amd64.deb');
+
+  var PKGS = {
+    win: [
+      { id: 'setup', file: 'ldm-3.0.0-windows-x64-setup.exe', short: '.exe',
+        opt: { zh: '安装版 .exe（推荐，无需管理员权限）', en: 'Installer .exe (recommended, no admin needed)' },
+        btn: { zh: '下载安装版', en: 'Download Installer' } },
+      { id: 'zip', file: 'ldm-3.0.0-windows-x64.zip', short: '.zip',
+        opt: { zh: '便携免安装 .zip', en: 'Portable ZIP (no install)' },
+        btn: { zh: '下载便携版', en: 'Download ZIP' } }
+    ],
+    mac: [
+      { id: 'dmg', file: 'ldm-3.0.0-macos-x86_64.dmg', short: '.dmg',
+        opt: { zh: 'DMG 磁盘镜像', en: 'DMG Disk Image' },
+        btn: { zh: '下载 macOS 版', en: 'Download for macOS' } }
+    ],
+    linux: [
+      { id: 'deb', file: 'ldm_3.0.0_amd64.deb', short: '.deb',
+        opt: { zh: '.deb 安装包（Debian / Ubuntu 系）', en: '.deb package (Debian / Ubuntu)' },
+        btn: { zh: '下载 .deb 包', en: 'Download .deb' } },
+      { id: 'tgz', file: 'ldm-3.0.0-linux-x86_64.tar.gz', short: '.tar.gz',
+        opt: { zh: '.tar.gz 免 root 安装 / 直接运行包', en: '.tar.gz (no-root install or run directly)' },
+        btn: { zh: '下载 .tar.gz 包', en: 'Download .tar.gz' } }
+    ]
+  };
+  var pkgChoice = { win: 'setup', mac: 'dmg', linux: 'deb' };
+
+  function currentPkg(osk){
+    var list = PKGS[osk];
+    for (var i = 0; i < list.length; i++) if (list[i].id === pkgChoice[osk]) return list[i];
+    return list[0];
   }
-  updateOsLabels();
+
+  function renderPkgSelects(){
+    document.querySelectorAll('[data-pkg-select]').forEach(function(sel){
+      var osk = sel.getAttribute('data-pkg-select');
+      var keep = pkgChoice[osk];
+      sel.innerHTML = '';
+      PKGS[osk].forEach(function(p){
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.opt[LANG] || p.opt.zh;
+        if (p.id === keep) o.selected = true;
+        sel.appendChild(o);
+      });
+    });
+  }
+
+  function renderPkgCards(){
+    ['win', 'mac', 'linux'].forEach(function(osk){
+      var p = currentPkg(osk);
+      var url = dlBase + p.file;
+      var btn = document.querySelector('[data-pkg-btn="' + osk + '"]');
+      if (btn) { btn.href = url; btn.textContent = p.btn[LANG] || p.btn.zh; }
+      var fEl = document.getElementById(osk === 'win' ? 'pkgFileWin' : (osk === 'mac' ? 'pkgFileMac' : 'pkgFileLinux'));
+      if (fEl) fEl.textContent = p.file;
+      var sEl = document.getElementById(osk === 'win' ? 'pkgShaWin' : (osk === 'mac' ? 'pkgShaMac' : 'pkgShaLinux'));
+      if (sEl) { sEl.href = url + '.sha256'; sEl.setAttribute('download', p.file + '.sha256'); }
+    });
+    document.querySelectorAll('[data-cur-for]').forEach(function(b){
+      b.hidden = b.getAttribute('data-cur-for') !== osKey;
+      b.textContent = LANG === 'zh' ? '当前设备' : 'Your device';
+    });
+    document.querySelectorAll('[data-os-card]').forEach(function(c){
+      c.classList.toggle('is-current', c.getAttribute('data-os-card') === osKey);
+    });
+  }
+
+  function updateOsLabels(){
+    var p = currentPkg(osKey);
+    document.querySelectorAll('[data-os-dl]').forEach(function(a){
+      if (a.id !== 'modalAction') a.href = dlBase + p.file;
+    });
+    var prefix = LANG === 'zh' ? '免费下载 LDM' : 'Download LDM Free';
+    document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = prefix + ' · ' + p.short; });
+  }
+
+  var NOTES_HTML = {
+    win: {
+      zh: '未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限；便携版解压即用。',
+      en: 'Not code-signed. If SmartScreen appears on first run, click "More info → Run anyway". The installer needs no admin rights; the portable ZIP runs as-is after extraction.'
+    },
+    mac: {
+      zh: 'ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行 <code>xattr -dr com.apple.quarantine /Applications/ldm.app</code>',
+      en: 'Ad-hoc signed, not notarized. x86_64 only (Apple Silicon needs Rosetta 2). Right-click → Open on first launch, or run: <code>xattr -dr com.apple.quarantine /Applications/ldm.app</code>'
+    },
+    linux: {
+      zh: '<code>.deb</code> 用 <code>sudo dpkg -i</code> 或软件中心安装；<code>.tar.gz</code> 解压后运行 <code>./install.sh</code> 可免 root 安装到当前用户目录（<code>~/.local</code>），也可直接运行其中的 <code>ldm</code>。',
+      en: 'Install <code>.deb</code> with <code>sudo dpkg -i</code> or your software center. For <code>.tar.gz</code>, extract and run <code>./install.sh</code> to install into <code>~/.local</code> without root, or run the included <code>ldm</code> directly.'
+    },
+    ext: {
+      zh: '扩展未上架商店：解压 ZIP 后，在 <code>chrome://extensions</code> 开启「开发者模式」加载。自带扩展与官方 NDM 扩展二选一安装即可。',
+      en: 'Extension is not on the Chrome Web Store: after unzipping, open <code>chrome://extensions</code>, turn on Developer mode and load the unpacked folder. Install either our extension or the official NDM extension, not both.'
+    }
+  };
+  function renderFootNotes(){
+    document.querySelectorAll('[data-note]').forEach(function(el){
+      var k = el.getAttribute('data-note');
+      el.innerHTML = NOTES_HTML[k][LANG] || NOTES_HTML[k].zh;
+    });
+  }
+
+  document.querySelectorAll('[data-pkg-select]').forEach(function(sel){
+    sel.addEventListener('change', function(){
+      pkgChoice[sel.getAttribute('data-pkg-select')] = sel.value;
+      renderPkgCards();
+      updateOsLabels();
+    });
+  });
+  renderPkgSelects();
+  renderPkgCards();
+  renderFootNotes();
 
   /* ---------- 跑马灯内容（双份无缝滚动） ---------- */
   var mqTrack = document.getElementById('mqTrack');
@@ -1197,24 +1336,6 @@
   });
 
   /* ================= 封面：实机截图 / 动画演示 切换 ================= */
-  function refreshCoverToggles(){
-    document.querySelectorAll('.cover-toggle').forEach(function(btn){
-      var box = btn.closest('.ncard-cover');
-      var isAnim = box && box.getAttribute('data-view') === 'anim';
-      btn.textContent = isAnim ? (LANG === 'zh' ? '实机截图' : 'Screenshot') : (LANG === 'zh' ? '动画演示' : 'Demo');
-    });
-  }
-  document.querySelectorAll('.cover-toggle').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      var box = btn.closest('.ncard-cover');
-      if (!box) return;
-      var next = box.getAttribute('data-view') === 'shot' ? 'anim' : 'shot';
-      box.setAttribute('data-view', next);
-      btn.setAttribute('aria-pressed', String(next === 'anim'));
-      refreshCoverToggles();
-    });
-  });
-
   /* ================= 详情弹窗 ================= */
   var DETAILS = {
     range: {
@@ -1290,6 +1411,9 @@
     mAction.href = d.ext ? (dlBase + 'ldm-chrome-extension-3.0.0.zip') : (dlBase + asset);
   }
   function refreshLangDynamic(){
+    renderPkgSelects();
+    renderPkgCards();
+    renderFootNotes();
     updateOsLabels();
     renderMarquee();
     ringSub.textContent = ringConn + (LANG === 'zh' ? ' 连接并行分段' : ' connections');
@@ -1297,7 +1421,6 @@
     renderLab();
     if (resumeMsg && lab.msgFn) resumeMsg.textContent = lab.msgFn();
     refreshFilterCount();
-    refreshCoverToggles();
     if (activeModalKey && backdrop.classList.contains('open')) fillModal(activeModalKey);
   }
   function openModal(key){
@@ -1438,7 +1561,7 @@
         targets.push(el);
       });
     });
-    addAll('.footer-links-row, .foot-notes', 0);
+    addAll('.dl-grid, .dl-extra-row, .foot-notes', 0);
     var io = new IntersectionObserver(function(entries){
       entries.forEach(function(e){
         if (e.isIntersecting) {
