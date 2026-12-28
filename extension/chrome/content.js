@@ -18,7 +18,7 @@
 
   // 配色与官网一致：深墨蓝底 + 品牌薄荷绿强调。
   var PANEL_CSS = [
-    ":host { position: fixed; left: 12px; top: 12px; z-index: 2147483647; }",
+    ":host { position: absolute; left: 0; top: 0; z-index: 2147483647; }",
     "* { box-sizing: border-box; }",
     ".root {",
     "  position: relative;",
@@ -486,9 +486,9 @@
 
     host = document.createElement("div");
     host.id = "ldm-panel-host";
-    host.style.position = "fixed";
-    host.style.left = "12px";
-    host.style.top = "12px";
+    host.style.position = "absolute";
+    host.style.left = "0px";
+    host.style.top = "0px";
     host.style.right = "auto";
     host.style.zIndex = "2147483647";
     host.style.display = "none";
@@ -617,22 +617,22 @@
 
   function refreshLocalVideos(force) {
     var now = Date.now();
-    if (!force && now - lastVideoCollectAt < 1500) return;
+    if (!force && now - lastVideoCollectAt < 1000) return;
     lastVideoCollectAt = now;
-    var out = [];
-    collectVideosInRoot(document, out, 0);
-    cachedLocalVideos = out;
+    var found = [];
+    collectVideosInRoot(document, found, 0);
+    var visible = [];
+    for (var i = 0; i < found.length; i++) {
+      if (isVisibleVideo(found[i])) visible.push(found[i]);
+    }
+    cachedLocalVideos = visible;
   }
 
+  // 判断是否为有效视频元素（布局尺寸与 CSS 可见性即可，不要求当前在视口内，保证滚动时锚点不丢失）
   function isVisibleVideo(v) {
     if (!v || !v.isConnected || !v.getBoundingClientRect) return false;
     var r = v.getBoundingClientRect();
     if (r.width < 120 || r.height < 68) return false;
-    var vw = window.innerWidth || 0;
-    var vh = window.innerHeight || 0;
-    var visW = Math.min(r.right, vw) - Math.max(r.left, 0);
-    var visH = Math.min(r.bottom, vh) - Math.max(r.top, 0);
-    if (visW < 96 || visH < 48) return false;
     try {
       var st = window.getComputedStyle(v);
       if (st && (st.display === "none" || st.visibility === "hidden")) return false;
@@ -658,7 +658,7 @@
       var r = v.getBoundingClientRect();
       var visW = Math.min(r.right, vw) - Math.max(r.left, 0);
       var visH = Math.min(r.bottom, vh) - Math.max(r.top, 0);
-      var area = visW * visH;
+      var area = Math.max(0, visW) * Math.max(0, visH) + r.width * r.height * 0.001;
       if (area > bestArea) {
         bestArea = area;
         var src = "";
@@ -671,7 +671,7 @@
 
   // 跨 iframe 视频坐标上报：子框架无法直接拿到跨域 frameElement，
   // 通过 window.parent.postMessage 逐级换算 iframe 偏移并转发，最终在顶层汇总。
-  var remoteVideoEntries = []; // { key, left, top, width, height, src, ts }
+  var remoteVideoEntries = []; // { key: iframeEl, relLeft, relTop, width, height, src, ts }
 
   function postLocalVideoToParent() {
     if (!isTopFrame && window.parent && window.parent !== window) {
@@ -745,25 +745,33 @@
       return;
     }
 
-    // 顶层：记录来自该 iframe 的视频矩形
+    // 顶层：只存视频相对该 iframe 内容区的偏移，位置在每帧用 iframe 实时矩形换算
     var now = Date.now();
+    var relLeft = left - (fr.left + (owner.clientLeft || 0));
+    var relTop = top - (fr.top + (owner.clientTop || 0));
     var found = false;
     for (var k = 0; k < remoteVideoEntries.length; k++) {
       if (remoteVideoEntries[k].key === owner) {
-        remoteVideoEntries[k] = { key: owner, left: left, top: top, width: rc.width, height: rc.height, src: d.src || "", ts: now };
+        remoteVideoEntries[k] = { key: owner, relLeft: relLeft, relTop: relTop, width: rc.width, height: rc.height, src: d.src || "", ts: now };
         found = true;
         break;
       }
     }
-    if (!found) remoteVideoEntries.push({ key: owner, left: left, top: top, width: rc.width, height: rc.height, src: d.src || "", ts: now });
+    if (!found) remoteVideoEntries.push({ key: owner, relLeft: relLeft, relTop: relTop, width: rc.width, height: rc.height, src: d.src || "", ts: now });
     schedulePositionHost();
   }
 
+  var anchorCandRef = null;
+  var anchorTargetUrlCache = "";
+
   function getAnchorRectInTop() {
     var now = Date.now();
-    var targetUrl = "";
-    var primary = primaryCandidate();
-    if (primary && primary.url) targetUrl = neatStripHashLocal(primary.url);
+    if (candidates !== anchorCandRef) {
+      anchorCandRef = candidates;
+      var primary = primaryCandidate();
+      anchorTargetUrlCache = (primary && primary.url) ? neatStripHashLocal(primary.url) : "";
+    }
+    var targetUrl = anchorTargetUrlCache;
     var vw = window.innerWidth || 0;
     var vh = window.innerHeight || 0;
     var best = null;
@@ -772,8 +780,8 @@
     function consider(rect, src) {
       var visW = Math.min(rect.left + rect.width, vw) - Math.max(rect.left, 0);
       var visH = Math.min(rect.top + rect.height, vh) - Math.max(rect.top, 0);
-      if (visW < 96 || visH < 48) return;
-      var score = visW * visH;
+      // 不拒绝滚出视口的视频：评分 = URL 匹配 > 视口内可见面积 > 元素自身面积；锚点全程锁定文档左上角不跳变
+      var score = Math.max(0, visW) * Math.max(0, visH) + rect.width * rect.height * 0.01;
       if (targetUrl && src) {
         var clean = neatStripHashLocal(src);
         if (clean === targetUrl || src === targetUrl) score += 1e12;
@@ -786,7 +794,7 @@
 
     for (var i = 0; i < cachedLocalVideos.length; i++) {
       var v = cachedLocalVideos[i];
-      if (!isVisibleVideo(v)) continue;
+      if (!v.isConnected) continue;
       var r = v.getBoundingClientRect();
       var src = "";
       try { src = v.currentSrc || v.src || ""; } catch (e) {}
@@ -796,32 +804,97 @@
     var kept = [];
     for (var j = 0; j < remoteVideoEntries.length; j++) {
       var ent = remoteVideoEntries[j];
-      if (now - ent.ts > 3000 || !ent.key || !ent.key.isConnected) continue;
+      if (now - ent.ts > 5000 || !ent.key || !ent.key.isConnected) continue;
+      var fr2 = ent.key.getBoundingClientRect();
+      if (fr2.width < 10 || fr2.height < 10) continue;
       kept.push(ent);
-      consider({ left: ent.left, top: ent.top, width: ent.width, height: ent.height }, ent.src);
+      var liveLeft = fr2.left + (ent.key.clientLeft || 0) + ent.relLeft;
+      var liveTop = fr2.top + (ent.key.clientTop || 0) + ent.relTop;
+      consider({ left: liveLeft, top: liveTop, width: ent.width, height: ent.height }, ent.src);
     }
     remoteVideoEntries = kept;
     return best;
+  }
+
+  var absBaseDocLeft = null;
+  var absBaseDocTop = null;
+  var lastHostLeftStyle = null;
+  var lastHostTopStyle = null;
+  var lastHostPosMode = "";
+
+  function measureAbsOrigin() {
+    if (!host) return;
+    var prevLeft = host.style.left;
+    var prevTop = host.style.top;
+    host.style.left = "0px";
+    host.style.top = "0px";
+    var r = host.getBoundingClientRect();
+    absBaseDocLeft = r.left + (window.pageXOffset || 0);
+    absBaseDocTop = r.top + (window.pageYOffset || 0);
+    lastHostLeftStyle = null;
+    lastHostTopStyle = null;
+    host.style.left = prevLeft;
+    host.style.top = prevTop;
   }
 
   function positionHost() {
     if (!host || host.style.display === "none") return;
     var vw = window.innerWidth || 800;
     var vh = window.innerHeight || 600;
-    var left = 12;
-    var top = 12;
     refreshLocalVideos(false);
     var r = getAnchorRectInTop();
+
     if (r) {
-      left = Math.max(8, Math.round(r.left + 12));
-      top = Math.max(8, Math.round(r.top + 12));
+      // 视频锚定：用 position:absolute 放在文档坐标上，页面滚动时由浏览器合成器与视频一起移动，零 JS 跟随延迟
+      var docX = r.left + (window.pageXOffset || 0) + 12;
+      var docY = r.top + (window.pageYOffset || 0) + 12;
+      if (lastHostPosMode !== "absolute" || absBaseDocLeft === null) {
+        host.style.position = "absolute";
+        lastHostPosMode = "absolute";
+        measureAbsOrigin();
+      }
+      var styleLeft = Math.round((docX - absBaseDocLeft) * 10) / 10;
+      var styleTop = Math.round((docY - absBaseDocTop) * 10) / 10;
+      if (styleLeft !== lastHostLeftStyle || styleTop !== lastHostTopStyle) {
+        lastHostLeftStyle = styleLeft;
+        lastHostTopStyle = styleTop;
+        host.style.left = styleLeft + "px";
+        host.style.top = styleTop + "px";
+      }
+    } else {
+      // 无可见视频（纯音频/接口嗅探）兜底：视口左上角固定胶囊
+      var fx = 12;
+      var fy = 12;
+      fx = Math.max(8, Math.min(fx, vw - 140));
+      fy = Math.max(8, Math.min(fy, vh - 44));
+      if (lastHostPosMode !== "fixed") {
+        host.style.position = "fixed";
+        lastHostPosMode = "fixed";
+        lastHostLeftStyle = null;
+        lastHostTopStyle = null;
+      }
+      if (lastHostLeftStyle !== fx || lastHostTopStyle !== fy) {
+        lastHostLeftStyle = fx;
+        lastHostTopStyle = fy;
+        host.style.left = fx + "px";
+        host.style.top = fy + "px";
+      }
     }
-    left = Math.max(8, Math.min(left, vw - 140));
-    top = Math.max(8, Math.min(top, vh - 44));
-    host.style.left = left + "px";
-    host.style.top = top + "px";
-    host.style.right = "auto";
-    if (menuOpen) positionMenu();
+  }
+
+  // 轻量布局巡检：跟随 CSS 动画、吸顶容器尺寸变化等（滚动本身由文档流天然同步）
+  var layoutRafId = 0;
+  function layoutWatchTick() {
+    layoutRafId = 0;
+    if (!isTopFrame || document.hidden || !host || host.style.display === "none") return;
+    positionHost();
+    layoutRafId = window.requestAnimationFrame(layoutWatchTick);
+  }
+
+  function startFollowLoop() {
+    if (!isTopFrame || layoutRafId || document.hidden) return;
+    if (!window.requestAnimationFrame) return;
+    layoutRafId = window.requestAnimationFrame(layoutWatchTick);
   }
 
   var posRafPending = false;
@@ -899,18 +972,28 @@
   function onWindowResize() {
     refreshLocalVideos(true);
     postLocalVideoToParent();
-    if (isTopFrame) schedulePositionHost();
+    if (isTopFrame) {
+      absBaseDocLeft = null;
+      lastHostPosMode = "";
+      positionHost();
+    }
   }
 
-  var lastScrollReport = 0;
+  var childReportRaf = 0;
+  var lastChildScrollAt = 0;
+
   function onWindowScroll() {
-    if (isTopFrame) schedulePositionHost();
-    var now = Date.now();
-    if (!isTopFrame && now - lastScrollReport > 80) {
-      lastScrollReport = now;
+    if (isTopFrame) { return; } // 文档流 absolute 定位随页面原生滚动，无需 JS 逐帧干预
+    if (!window.requestAnimationFrame) { postLocalVideoToParent(); return; }
+    lastChildScrollAt = performance.now();
+    if (childReportRaf) return;
+    function step() {
       refreshLocalVideos(false);
       postLocalVideoToParent();
+      if (performance.now() - lastChildScrollAt < 260) childReportRaf = window.requestAnimationFrame(step);
+      else childReportRaf = 0;
     }
+    childReportRaf = window.requestAnimationFrame(step);
   }
 
   function onMenuAutoCloseScroll(e) {
@@ -924,6 +1007,9 @@
     if (anchorTrackStarted) return;
     anchorTrackStarted = true;
     window.addEventListener("message", onFrameVideoMessage, false);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && isTopFrame) { positionHost(); startFollowLoop(); }
+    }, false);
     window.addEventListener("scroll", onWindowScroll, true);
     window.addEventListener("resize", onWindowResize, true);
     document.addEventListener("fullscreenchange", onAnyAnchorEvent, true);
@@ -932,15 +1018,16 @@
     setInterval(function () {
       refreshLocalVideos(false);
       postLocalVideoToParent();
-      if (isTopFrame) {
-        broadcastVideoQuery();
-        if (host && host.style.display !== "none") positionHost();
-      }
+      if (isTopFrame) broadcastVideoQuery();
     }, 800);
   }
 
   function onAnyAnchorEvent() {
-    if (isTopFrame) schedulePositionHost();
+    if (isTopFrame) {
+      absBaseDocLeft = null;
+      lastHostPosMode = "";
+      positionHost();
+    }
   }
 
   function render() {
@@ -952,8 +1039,9 @@
     }
     if (!createPanel()) return;
     host.style.display = "block";
-    if (!anchorTrackStarted) broadcastVideoQuery();
+    broadcastVideoQuery();
     positionHost();
+    startFollowLoop();
 
     countEl.textContent = String(candidates.length);
     var target = primaryCandidate();
