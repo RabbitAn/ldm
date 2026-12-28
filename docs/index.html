@@ -367,6 +367,24 @@
     .marquee-track{animation:none !important}
     *,*::before,*::after{transition:none !important}
   }
+
+  /* 语言切换 */
+  .lang-switch{display:inline-flex; align-items:center; border:1px solid rgba(255,255,255,.22); border-radius:50px; padding:2px; margin-left:14px}
+  .lang-switch button{background:transparent; border:0; color:rgba(255,255,255,.78); font:500 12px/1 Inter,"Noto Sans SC",sans-serif; height:26px; padding:0 11px; border-radius:50px; cursor:pointer; transition:background .15s,color .15s}
+  .lang-switch button[aria-pressed="true"]{background:var(--mint); color:var(--ink-mint); font-weight:600}
+  .lang-switch button:hover{color:#fff}
+  .lang-switch button[aria-pressed="true"]:hover{color:var(--ink-mint)}
+  @media(max-width:820px){ .lang-switch{margin-left:6px} }
+  @media(max-width:480px){ .top-right a.gh{display:none} .lang-switch{margin-left:8px} }
+  html[lang="en"] .fc-row{white-space:nowrap}
+  html[lang="en"] .ncard-title-row h3{font-size:18.5px; letter-spacing:-.01em}
+  html[lang="en"] .ncard-tag-inline{padding:3px 8px}
+  html[lang="en"] .ncard-spec{font-size:12.5px}
+  html[lang="en"] .filters button{padding:0 14px}
+  html[lang="en"] h1{font-size:68px}
+  html[lang="en"] h1 .sub-line{font-size:50px}
+  @media(max-width:1100px){ html[lang="en"] h1{font-size:54px} html[lang="en"] h1 .sub-line{font-size:40px} }
+  @media(max-width:560px){ html[lang="en"] h1{font-size:31px; white-space:nowrap} html[lang="en"] h1 .sub-line{font-size:21px; white-space:nowrap} html[lang="en"] .top-right a{padding:0 9px} }
 </style>
 </head>
 <body id="top">
@@ -401,7 +419,10 @@
         GitHub
       </a>
       <a class="ext" href="https://github.com/RabbitAn/ldm/releases/download/v3.0.0/ldm-chrome-extension-3.0.0.zip">Chrome 扩展</a>
-      <a href="en/index.html">English</a>
+      <div class="lang-switch" role="group" aria-label="Language / 语言">
+        <button type="button" data-set-lang="zh" aria-pressed="true">中文</button>
+        <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+      </div>
     </div>
   </div>
 </header>
@@ -771,7 +792,7 @@
         <div>LDM 3.0.0 · GPL-3.0 开源 · 第三方兼容实现，与官方 Neat Download Manager 无隶属关系</div>
         <div class="links">
           <a href="#scenes">功能场景</a>
-          <a href="en/index.html">English</a>
+          <a href="?lang=en" data-lang-toggle>English</a>
           <a href="https://github.com/RabbitAn/ldm" target="_blank" rel="noopener">GitHub</a>
         </div>
       </div>
@@ -797,23 +818,125 @@
 <script>
 (function(){
   'use strict';
+
+  /* ---------- 中英双语：浏览器语言自动识别 + 手动切换 ---------- */
+  var EN = {"下载原理": "How it works", "核心能力": "Features", "场景与功能": "Scenes", "安装下载": "Download", "Chrome 扩展": "Chrome Extension", "把大文件，拆开下。": "Split big files.", "分段并行，断点续传。": "Parallel. Resumable.", "LDM 是跨平台开源下载管理器：先用": "LDM is a cross-platform, open-source download manager. It probes with ", "探测服务器能否分段，再把文件切成最多 32 段同时拉取、拼回原样；支持 HLS 流媒体合并、MD5 / SHA-256 校验与浏览器接管。GPL-3.0 开源，没有广告。": " to check range support, then splits the file into up to 32 segments downloaded at once and stitched back byte-for-byte. Includes HLS merging, MD5 / SHA-256 verification and browser takeover. GPL-3.0 open source, ad-free.", "跨平台支持 · v3.0.0": "Cross-platform · v3.0.0", "免费下载 LDM": "Download LDM Free", "探索下载原理": "Explore how it works", "8 连接并行分段": "8 parallel connections", "268.4 MB/s（示意）": "268.4 MB/s (demo)", "连接": " conns", "127.0.0.1:10007 · 浏览器扩展已连接": "127.0.0.1:10007 · Browser extension connected", "HLS 分片下载中 · AES-128 解密": "HLS download · AES-128 decrypt", "6.0 GB · 服务器每连接限速 32 MB/s（模型假设）": "6.0 GB · Server caps each connection at 32 MB/s (model assumption)", "正在并行下载 · 已完成 0%": "Downloading in parallel · 0% done", "原理演示模型，非实测速度。每个分段写入预分配临时文件的独立区间，并各自记录已完成偏移。": "Concept model, not benchmark speeds. Each segment writes to its own slice of a pre-allocated temp file and records its own byte offset.", "切得越细，": "Slice finer,", "拉得越快。": "download faster.", "服务器限制单条连接的速度，就多用几条一起拉。拨动下面的连接档位，看同一个文件被拆成不同数量的区间并行推进。试着中途掐断网络——恢复后每段从自己刚才停下的字节接着下，不从头重来。": "When a server throttles a single connection, open more of them. Switch connection presets below to see one file split into different numbers of ranges moving in parallel. Try cutting the network mid-download: once restored, every segment resumes from the exact byte where it stopped.", "1 连接": "1 conn", "8（默认）": "8 (default)", "暂停下载": "Pause", "掐断网络试试": "Cut network", "软件默认单任务 8 连接、上限 32；下载失败自动重试最多 5 次。若服务器忽略 Range 返回 200，LDM 会自动回退为单连接，保证兼容。": "Defaults to 8 connections per task (max 32), with up to 5 automatic retries on failure. If a server ignores Range and returns 200, LDM automatically falls back to a single connection.", "快是本能，稳是日常。": "Fast by instinct. Solid by design.", "分段级续传，崩溃也不慌": "Segment-level resume, crash-safe", "暂停、拔网线、软件异常退出或重启电脑后，每个分段从自己的已完成偏移继续，而不是整份重下。任务状态持久化在": "After pausing, unplugging the cable, a crash or a reboot, every segment picks up from its own saved byte offset instead of starting over. Task state is persisted in ", "，令牌桶限速按字节每秒精确控制。": ", and token-bucket throttling controls bandwidth down to exact bytes per second.", "HLS 流媒体直接下成文件": "HLS streams saved as one file", "支持 m3u8 码率选择、": "Supports m3u8 bitrate selection, ", "、fMP4 分片与 AES-128-CBC 解密。分片并发下载后合并为": ", fMP4 segments and AES-128-CBC decryption. Segments download in parallel and merge into ", "或": " or ", "，自动清理临时目录，可暂停续传。": ", then temp folders are cleaned up automatically. Pause and resume supported.", "浏览器接管，哈希验货": "Browser takeover & hash check", "自带 Chrome 扩展并兼容官方 NDM 扩展协议，Cookie / Referer 原样透传，内置网页媒体嗅探面板。下载完成单遍计算 MD5 / SHA-256，自动比对服务器 Digest，不符即标错通知。": "Comes with a Chrome extension and speaks the official NDM extension protocol, passing Cookie and Referer headers through unchanged, with a built-in page media sniffer panel. On completion it computes MD5 / SHA-256 in a single pass and compares against the server Digest, flagging and notifying on any mismatch.", "不止于快，": "Beyond speed,", "每个场景都有准备。": "ready for every case.", "功能场景": "Scenarios", "全部": "All", "下载引擎": "Engine", "流媒体": "Media", "浏览器扩展": "Browser", "安全与管理": "Security", "6 个场景": "6 scenarios", "Range 并行分段推进": "Range segments advancing in parallel", "1–32 连接": "1–32 connections", "各段独立偏移下载": "Independent byte offsets", "合并后拼回原文件": "Stitched back losslessly", "动画演示 · 示意模型": "Animation · illustrative model", "动画演示": "Demo", "实机截图": "Screenshot", "Range 多连接引擎": "Range Engine", "大文件带宽总跑不满？先探测 Range，再把文件切成多段同时拉。": "Bandwidth never maxed out on big files? Probe Range first, then pull many segments at once.", "连接可调": " connections", "默认 8 连接": "8 by default", "了解详情": "Details", "下载": "Download", "m3u8 分片并发拉取": "Concurrent m3u8 segment fetch", "AES-128 解密": "AES-128 decrypt", "分片依次解密拼接": "Segments decrypted and joined in order", ".ts / .mp4 合并输出": "Merged to .ts / .mp4", "HLS 下载与合并": "HLS & Merge", "遇到 m3u8 直播回放或课程视频，解密合并成单个 .ts / .mp4 文件。": "For m3u8 replays or course videos, decrypts and merges segments into one .ts / .mp4 file.", "解密": " decryption", "浏览器下载接管链路": "Browser download handoff", "已连接": "Connected", "浏览器": "Browser", "MV3 扩展": "MV3 Ext", "Cookie / Referer 透传": "Cookie / Referer pass-through", "浏览器接管与嗅探": "Takeover & Sniffer", "浏览器里点下载自动转给 LDM，网页里的音视频也能揪出来。": "Clicks in the browser go straight to LDM, and embedded audio/video on the page can be sniffed out.", "扩展": " extension", "兼容 NDM 扩展": "NDM-compatible", "下扩展": "Download", "单遍后台计算摘要": "Single-pass background hashing", "与服务器 Digest 自动比对": "Auto-compared with server Digest", "自动校验": "Auto verify", "MD5 / SHA-256 校验": "MD5 / SHA-256 Check", "大文件最怕悄悄损坏，下完后台单遍算哈希，自动比对服务器摘要。": "Silent corruption is the worst enemy of big downloads. Hashes are computed once in the background and matched against server digests.", "单遍": "Single-pass", "后台计算": " in background", "自动比对 Digest": "Digest auto-match", "三套界面主题 · 托盘状态同步": "Three UI themes · tray status sync", "LDM 下载管理器": "LDM Download Manager", "任务 A": "Task A", "任务 B": "Task B", "浅色 / 深色 / 跟随系统": "Light / Dark / System", "10 格分段进度": "10-cell segment bar", "原生桌面体验": "Desktop Experience", "三套主题随系统切换，10 格分段进度，像系统自带工具一样管任务。": "Three themes following your OS, a 10-cell segment bar, and task management that feels built into the system.", "套主题": " themes", "令牌桶限速 · 按字节每秒控制": "Token-bucket throttle · bytes per second", "带宽可控": "Controlled bandwidth", "限速线": "Speed cap", "全局限速与单任务连接数分开设": "Global speed cap and per-task connections set separately", "限速、代理与批量": "Throttle & Proxy", "要控速、走代理，或一次排一大批任务，按字节每秒精确调度。": "Cap bandwidth, route through a proxy, or queue a large batch of tasks — scheduled down to exact bytes per second.", "令牌桶限速": "Token-bucket cap", "现在，把带宽跑满。": "Now saturate your bandwidth.", "回到顶部": "Back to top", "Windows：": "Windows: ", "未做代码签名，首次运行如遇 SmartScreen，请点「更多信息 → 仍要运行」。安装版无需管理员权限，另有免安装 ZIP 可选。": "Not code-signed. If SmartScreen appears on first run, click \"More info → Run anyway\". The installer needs no admin rights; a portable ZIP is also available.", "macOS：": "macOS: ", "ad-hoc 签名未公证，仅 x86_64（M 系列需 Rosetta 2）。首次右键打开，或终端执行": "Ad-hoc signed, not notarized. x86_64 only (Apple Silicon needs Rosetta 2). Right-click → Open on first launch, or run: ", "。": "", "Chrome 扩展：": "Chrome Extension: ", "未上架商店，解压后在": "Not on the Chrome Web Store. Unzip it, open ", "开启开发者模式加载。自带扩展与官方 NDM 扩展装一个即可。": ", enable Developer mode and load it unpacked. Install either our extension or the official NDM extension — not both.", "LDM 3.0.0 · GPL-3.0 开源 · 第三方兼容实现，与官方 Neat Download Manager 无隶属关系": "LDM 3.0.0 · GPL-3.0 open source · A third-party compatible implementation, not affiliated with Neat Download Manager", "下载 LDM 3.0.0": "Download LDM 3.0.0", "知道了": "Got it", "页面导航": "Page navigation", "分段并行下载实时示意": "Live illustration of parallel segment download", "LDM 特性跑马灯": "LDM feature marquee", "各下载分段实时进度": "Live progress of download segments", "选择并发连接数": "Choose number of parallel connections", "按场景筛选功能": "Filter features by scenario", "LDM 桌面主窗口实机截图：多个任务的分段进度条、连接速度与下载状态": "LDM desktop main window screenshot: segment progress bars, connection speeds and download states", "LDM 桌面主窗口实机截图：HLS 流媒体分片下载与合并任务": "LDM desktop screenshot: HLS segment download and merge task", "LDM 浏览器扩展弹窗实机截图：已连接 LDM、接管浏览器下载开关与媒体候选数量": "LDM browser extension popup screenshot: connected to LDM, download takeover toggle and media candidates count", "LDM 新建下载对话框实机截图：可填写期望 MD5 / SHA-256 校验值与连接数": "LDM new download dialog screenshot: expected MD5 / SHA-256 and connection count inputs", "LDM 桌面主窗口浅色主题实机截图：与深色主题可切换": "LDM desktop main window in light theme screenshot, switchable with dark theme", "LDM 设置对话框实机截图：每任务最大连接数、同时下载任务数与全局限速设置": "LDM settings dialog screenshot: max connections per task, concurrent tasks and global speed limit", "关闭详情": "Close details"};
+  var DETAILS_EN = {"range": {"title": "Range Multi-Connection Engine", "desc": "Not blind thread spawning: probe first, split evenly, then stitch. When a server cannot segment, LDM would rather be slower than corrupt your file.", "points": ["Probes with Range: bytes=0-0 before downloading and only splits when the server replies 206", "8 connections by default, up to 32, adjustable in Settings", "Falls back to a single connection when Range is ignored; supports chunked unknown lengths and up to 10 redirects", "Retries probe requests on transient drops or 5xx with 1, 2, 3s backoff, up to 3 times"], "btn": "Download LDM Desktop", "ext": false}, "hls": {"title": "HLS (m3u8) Download & Merge", "desc": "Live replays and course videos are often sliced into m3u8 playlists. LDM treats them as one task and pulls them together into a single video file.", "points": ["Master playlist bitrate selection, EXT-X-BYTERANGE and fMP4 (EXT-X-MAP) support", "AES-128-CBC segment decryption", "Concurrent segment downloads, merged into .ts or .mp4 when complete", "Pause and resume by skipping finished segments; temporary segment folders are cleaned up automatically"], "btn": "Download LDM Desktop", "ext": false}, "ext": {"title": "Chrome Takeover & Media Sniffer", "desc": "Ships with its own Manifest V3 extension (Chinese and English UI), and is compatible with the official NeatDownloadManager extension protocol — install just one.", "points": ["Talks to the desktop app over ws://127.0.0.1:10007/download with subprotocol neatextension.v1", "Passes Cookie / Referer / Origin / X-* headers through, so signed-in downloads work too", "Right-click menu \"Download with LDM\"; draggable media sniffer panel lists audio, video and m3u8 on the page", "Hands downloads back to the browser when LDM is not running, the toggle is off, or the link is not http(s)"], "btn": "Download Extension ZIP (load unpacked in Developer mode)", "ext": true}, "hash": {"title": "Automatic MD5 / SHA-256 Verification", "desc": "Silent corruption is the last thing you want after a big download. On completion LDM computes both hashes in one background pass and compares them with expected values.", "points": ["Enter expected MD5 / SHA-256 manually when creating a task", "Reads Content-MD5 / Digest / Repr-Digest response headers automatically", "On mismatch, marks the task as failed, keeps the file and sends a system notification — never silently overwrites", "\"Verify again\" and \"Download again\" from the context menu; hover to view and copy hash values"], "btn": "Download LDM Desktop", "ext": false}, "ui": {"title": "Desktop Experience Like a Native Tool", "desc": "A Qt5 / C++ custom-drawn frameless interface with clear information density, focused on download management itself.", "points": ["Light, Dark and Follow System themes (live portal switching on Linux desktops)", "10-cell segment progress bars with monospaced percentages; Ctrl / Shift multi-select batch actions", "Tray box icon changes with state: pulsing while downloading, green flash on completion, grey when paused, red on error", "Single-instance guard: launching again wakes the existing window; supports minimize to tray and launch at login"], "btn": "Download LDM Desktop", "ext": false}, "net": {"title": "Rate Limit, Proxy & Batch Management", "desc": "Config keys match official NDM, so migrating from NeatDM / NDM takes no relearning.", "points": ["Token-bucket global rate limit (BandWidthLimit, exact to bytes per second)", "HTTP and SOCKS5 proxies with username/password authentication", "Concurrent download tasks and connections per task configured separately", "Migrates legacy NeatDM data on first launch; persists tasks to tasks.json"], "btn": "Download LDM Desktop", "ext": false}};
+  var DETAIL_SHOTS_ALT_EN = {"assets/shots/main-dark.png": "LDM desktop main window screenshot", "assets/shots/hls-dark.png": "LDM desktop HLS task screenshot", "assets/shots/ext-popup.png": "LDM Chrome extension popup screenshot", "assets/shots/add-dialog.png": "LDM new download dialog screenshot (with checksum input)", "assets/shots/main-light.png": "LDM desktop light theme screenshot", "assets/shots/settings-download.png": "LDM settings connection and rate limit screenshot"};
+  var STATIC_TEXTS = [], STATIC_ATTRS = [];
+  (function collectStatic(){
+    var SKIP_IDS = { ringSub:1, ringSpeed:1, ringPct:1, labStateText:1, fCount:1, resumeMsg:1, btnLabRun:1, btnLabCut:1, modalTitle:1, modalDesc:1 };
+    function skipEl(el){
+      while (el && el.nodeType === 1) {
+        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.classList.contains('cover-toggle') || el.classList.contains('lang-switch') || el.id === 'mqTrack') return true;
+        if (SKIP_IDS[el.id]) return true;
+        if (el.hasAttribute('data-os-label') || el.hasAttribute('data-lang-toggle')) return true;
+        el = el.parentNode;
+      }
+      return false;
+    }
+    var tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = tw.nextNode())) {
+      var k = n.nodeValue.replace(/\s+/g, ' ').trim();
+      if (!k) continue;
+      if (skipEl(n.parentNode)) continue;
+      STATIC_TEXTS.push({ node: n, orig: n.nodeValue, key: k });
+    }
+    document.querySelectorAll('[alt],[aria-label]').forEach(function(el){
+      ['alt', 'aria-label'].forEach(function(a){
+        var v = el.getAttribute(a);
+        if (v && EN[v]) STATIC_ATTRS.push({ el: el, attr: a, orig: v });
+      });
+    });
+  })();
+
+  function initialLang(){
+    var q = new URLSearchParams(location.search).get('lang');
+    if (q === 'en' || q === 'zh') {
+      try { localStorage.setItem('ldm-lang', q); } catch (e) {}
+      return q;
+    }
+    try {
+      var saved = localStorage.getItem('ldm-lang');
+      if (saved === 'en' || saved === 'zh') return saved;
+    } catch (e) {}
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+    return String(nav).toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+  }
+  var LANG = initialLang();
+  function t(zh){ return LANG === 'en' && Object.prototype.hasOwnProperty.call(EN, zh) ? EN[zh] : zh; }
+
+  function setLang(lang, persist){
+    LANG = (lang === 'en') ? 'en' : 'zh';
+    document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+    document.title = LANG === 'zh' ? 'LDM — 把大文件，拆开下。' : 'LDM — Split Big Files. Multi-Connection Download Manager';
+    var md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute('content', LANG === 'zh'
+      ? 'LDM 跨平台开源下载管理器：Range 探测后最多 32 连接分段并发，分段级断点续传，HLS 下载合并与 MD5/SHA-256 校验，兼容官方 NeatDownloadManager 扩展。Windows / macOS / Linux，GPL-3.0。'
+      : 'LDM is an open-source cross-platform download manager: up to 32 parallel segments after Range probing, segment-level resume, HLS merge, MD5/SHA-256 verification and NeatDownloadManager extension compatibility. GPL-3.0.');
+    STATIC_TEXTS.forEach(function(it){
+      var v = LANG === 'zh' ? it.orig : (Object.prototype.hasOwnProperty.call(EN, it.key) ? EN[it.key] : it.orig);
+      if (it.node.nodeValue !== v) it.node.nodeValue = v;
+    });
+    STATIC_ATTRS.forEach(function(it){
+      it.el.setAttribute(it.attr, LANG === 'zh' ? it.orig : EN[it.orig]);
+    });
+    document.querySelectorAll('[data-set-lang]').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-set-lang') === LANG));
+    });
+    document.querySelectorAll('[data-lang-toggle]').forEach(function(a){
+      a.textContent = LANG === 'zh' ? 'English' : '中文';
+      a.href = '?lang=' + (LANG === 'zh' ? 'en' : 'zh');
+    });
+    if (persist) {
+      try { localStorage.setItem('ldm-lang', LANG); } catch (e) {}
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('lang', LANG);
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch (e) {}
+    }
+    refreshLangDynamic();
+  }
+
+  document.querySelectorAll('[data-set-lang]').forEach(function(b){
+    b.addEventListener('click', function(){ setLang(b.getAttribute('data-set-lang'), true); });
+  });
+  document.querySelectorAll('[data-lang-toggle]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      setLang(LANG === 'zh' ? 'en' : 'zh', true);
+    });
+  });
+
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- 平台识别下载 ---------- */
   var dlBase = 'https://github.com/RabbitAn/ldm/releases/download/v3.0.0/';
   var ua = navigator.userAgent || '';
-  var asset = 'ldm_3.0.0_amd64.deb', osName = 'Linux .deb';
-  if (/Windows/i.test(ua)) { asset = 'ldm-3.0.0-windows-x64-setup.exe'; osName = 'Windows 安装版'; }
-  else if (/Mac OS X|Macintosh/i.test(ua)) { asset = 'ldm-3.0.0-macos-x86_64.dmg'; osName = 'macOS 版'; }
-  document.querySelectorAll('[data-os-dl]').forEach(function(a){ a.href = dlBase + asset; });
-  document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = '免费下载 ' + osName; });
+  var asset = 'ldm_3.0.0_amd64.deb', osKey = 'deb';
+  if (/Windows/i.test(ua)) { asset = 'ldm-3.0.0-windows-x64-setup.exe'; osKey = 'win'; }
+  else if (/Mac OS X|Macintosh/i.test(ua)) { asset = 'ldm-3.0.0-macos-x86_64.dmg'; osKey = 'mac'; }
+  function updateOsLabels(){
+    document.querySelectorAll('[data-os-dl]').forEach(function(a){ a.href = dlBase + asset; });
+    var name = osKey === 'win' ? t('Windows 安装版') : (osKey === 'mac' ? 'macOS' : 'Linux .deb');
+    var prefix = LANG === 'zh' ? '免费下载 ' : 'Download for ';
+    document.querySelectorAll('[data-os-label]').forEach(function(el){ el.textContent = prefix + name; });
+  }
+  updateOsLabels();
 
   /* ---------- 跑马灯内容（双份无缝滚动） ---------- */
-  var mqItems = ['MULTI-CONNECTION ENGINE', '分段级断点续传', 'HLS AUTO MERGE', 'MD5 / SHA-256 校验', 'COMPATIBLE WITH NEAT EXTENSION', '跨平台开源 · GPL-3.0'];
   var mqTrack = document.getElementById('mqTrack');
   var iconSvg = '<svg class="mq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/></svg>';
-  var halfHtml = mqItems.map(function(t){ return '<span class="mq-item">' + t + iconSvg + '</span>'; }).join('');
-  mqTrack.innerHTML = halfHtml + halfHtml;
+  function renderMarquee(){
+    var items = LANG === 'zh'
+      ? ['MULTI-CONNECTION ENGINE', '分段级断点续传', 'HLS AUTO MERGE', 'MD5 / SHA-256 校验', 'COMPATIBLE WITH NEAT EXTENSION', '跨平台开源 · GPL-3.0']
+      : ['MULTI-CONNECTION ENGINE', 'SEGMENT-LEVEL RESUME', 'HLS AUTO MERGE', 'MD5 / SHA-256 VERIFIED', 'COMPATIBLE WITH NEAT EXTENSION', 'CROSS-PLATFORM · GPL-3.0'];
+    var halfHtml = items.map(function(txt){ return '<span class="mq-item">' + txt + iconSvg + '</span>'; }).join('');
+    mqTrack.innerHTML = halfHtml + halfHtml;
+  }
+  renderMarquee();
 
   /* ================= 首屏：霓虹分段环 ================= */
   var R = 162, CIRC = 2 * Math.PI * R;
@@ -822,7 +945,7 @@
   var ringSub = document.getElementById('ringSub');
   var ringSpeed = document.getElementById('ringSpeed');
   var ringConn = 8;
-  var ringP = 0.68, ringDir = 1;
+  var ringP = 0.08, ringHold = 0;
   var ringPaths = [];
 
   function buildRing(n){
@@ -852,21 +975,32 @@
       rp.el.setAttribute('stroke-dasharray', (rp.len * localP).toFixed(2) + ' 2000');
     }
     ringPct.textContent = Math.round(ringP * 100);
-    ringSpeed.textContent = (ringConn * 31.5 + Math.sin(Date.now()/600)*14).toFixed(1) + ' MB/s（示意）';
+    ringSpeed.textContent = ringP >= 1
+      ? (LANG === 'zh' ? '合并校验中…' : 'Merging & verifying…')
+      : (ringConn * 31.5 + Math.sin(Date.now()/600)*14).toFixed(1) + (LANG === 'zh' ? ' MB/s（示意）' : ' MB/s (demo)');
   }
   buildRing(ringConn);
   renderRing();
 
   var fcBarB = document.getElementById('fcBarB'), fcPctB = document.getElementById('fcPctB');
-  var hlsP = 0.68;
+  var hlsP = 0.68, hlsHold = 0;
   var rLast = performance.now();
   function heroAnim(now){
     var dt = Math.min(0.5, (now - rLast) / 1000); rLast = now;
-    ringP += ringDir * dt * 0.022;
-    if (ringP > 0.96) { ringP = 0.96; ringDir = -1; }
-    if (ringP < 0.56) { ringP = 0.56; ringDir = 1; }
-    hlsP += dt * 0.018;
-    if (hlsP > 1) hlsP = 0.24;
+    if (ringHold > 0) {
+      ringHold -= dt;
+      if (ringHold <= 0) { ringHold = 0; ringP = 0.0; }
+    } else {
+      ringP += dt * 0.085;
+      if (ringP >= 1) { ringP = 1; ringHold = 1.8; }
+    }
+    if (hlsHold > 0) {
+      hlsHold -= dt;
+      if (hlsHold <= 0) { hlsHold = 0; hlsP = 0.06; }
+    } else {
+      hlsP += dt * 0.06;
+      if (hlsP >= 1) { hlsP = 1; hlsHold = 1.4; }
+    }
     fcBarB.style.width = (hlsP * 100).toFixed(1) + '%';
     fcPctB.textContent = Math.round(hlsP * 100) + '%';
     renderRing();
@@ -928,31 +1062,32 @@
       s.fg.style.width = (s.p * 100).toFixed(2) + '%';
       if (lab.mode === 'done' || lab.mode === 'merging') s.lb.textContent = '';
       else if (lab.conn === 1 || lab.conn <= 4) s.lb.textContent = s.range + ' · ' + Math.round(s.p * 100) + '%';
-      else { s.lb.textContent = ''; s.lb.parentNode.title = '分段 ' + (i+1) + '：' + s.range + '，已完成 ' + (s.p*100).toFixed(1) + '%'; }
+      else { s.lb.textContent = ''; s.lb.parentNode.title = (LANG === 'zh' ? '分段 ' + (i+1) + '：' + s.range + '，已完成 ' : 'Segment ' + (i+1) + ': ' + s.range + ', ') + (s.p*100).toFixed(1) + '%' + (LANG === 'zh' ? '' : ' done'); }
       if (lab.mode === 'running' && s.p < 1) sp += 32 * s.k * (0.92 + 0.16 * Math.sin(s.ph));
     }
     lab.speed += (sp - lab.speed) * 0.3;
     if (lab.mode !== 'running' && lab.speed < 0.15) lab.speed = 0;
     labSpeedNum.textContent = (lab.mode === 'running' || lab.mode === 'paused') ? lab.speed.toFixed(1) : '0.0';
     var avg = sum / lab.segs.length;
-    labStateText.textContent = lab.mode === 'running' ? ('正在并行下载 · 已完成 ' + Math.round(avg * 100) + '%')
-      : lab.mode === 'paused' ? ('已暂停 · 进度已保存 ' + Math.round(avg * 100) + '%')
-      : lab.mode === 'cut' ? '网络中断 · 断点偏移已落盘'
-      : lab.mode === 'merging' ? '所有分段到齐 · 正在按顺序合并…'
-      : '合并完成 · SHA-256 校验就绪';
+    var pctTxt = Math.round(avg * 100) + '%';
+    labStateText.textContent = lab.mode === 'running' ? (LANG === 'zh' ? '正在并行下载 · 已完成 ' + pctTxt : 'Downloading in parallel · ' + pctTxt + ' done')
+      : lab.mode === 'paused' ? (LANG === 'zh' ? '已暂停 · 进度已保存 ' + pctTxt : 'Paused · saved at ' + pctTxt)
+      : lab.mode === 'cut' ? (LANG === 'zh' ? '网络中断 · 断点偏移已落盘' : 'Connection lost · offsets saved to disk')
+      : lab.mode === 'merging' ? (LANG === 'zh' ? '所有分段到齐 · 正在按顺序合并…' : 'All segments ready · merging in order…')
+      : (LANG === 'zh' ? '合并完成 · SHA-256 校验就绪' : 'Merge complete · ready for SHA-256 check');
     labTag.textContent = lab.mode === 'cut' ? 'CONNECTION LOST' : (lab.mode === 'done' ? 'COMPLETE' : '206 Partial Content');
     labTag.style.color = lab.mode === 'cut' ? '#FF7A63' : '';
     labTag.style.borderColor = lab.mode === 'cut' ? 'rgba(255,122,99,.5)' : '';
     labBox.dataset.mode = lab.mode;
 
-    btnLabRun.textContent = lab.mode === 'running' ? '暂停下载' : (lab.mode === 'done' ? '再下一次' : '继续下载');
+    btnLabRun.textContent = lab.mode === 'running' ? t('暂停下载') : (lab.mode === 'done' ? (LANG === 'zh' ? '再下一次' : 'Retry') : (LANG === 'zh' ? '继续下载' : 'Resume'));
     btnLabRun.disabled = (lab.mode === 'merging' || lab.mode === 'cut');
     btnLabRun.style.opacity = btnLabRun.disabled ? '0.4' : '1';
     btnLabCut.disabled = (lab.mode === 'merging' || lab.mode === 'done');
     btnLabCut.style.opacity = btnLabCut.disabled ? '0.4' : '1';
     var cutLabel = btnLabCut.firstChild;
     if (cutLabel && cutLabel.nodeType === 3) {
-      cutLabel.textContent = lab.mode === 'cut' ? '恢复网络并续传 ' : '掐断网络试试 ';
+      cutLabel.textContent = (lab.mode === 'cut' ? (LANG === 'zh' ? '恢复网络并续传 ' : 'Resume network ') : (LANG === 'zh' ? '掐断网络试试 ' : 'Cut network '));
     }
   }
 
@@ -963,15 +1098,26 @@
     lab.mode = 'cut';
     lab.speed = 0;
     resumeMsg.style.color = '#FF8A75';
-    resumeMsg.textContent = '网络已断开：' + lab.conn + ' 条连接中断，但各段已完成的字节位置全部保留。再点「恢复网络并续传」看看。';
+    lab.msgFn = function(){
+      return LANG === 'zh'
+        ? ('网络已断开：' + lab.conn + ' 条连接中断，但各段已完成的字节位置全部保留。再点「恢复网络并续传」看看。')
+        : ('Network cut: ' + lab.conn + ' connections dropped, but every segment keeps its downloaded byte offset. Click "Resume network" to continue.');
+    };
+    resumeMsg.textContent = lab.msgFn();
     renderLab();
   }
   function resumeNet(){
     lab.mode = 'running';
     resumeMsg.style.color = '';
-    resumeMsg.textContent = '已从各段断点继续，已下载的部分没有重下' + (lab.cutSavedMB ? '（省去约 ' + lab.cutSavedMB + ' MB 重复下载）' : '') + '。';
+    var savedMB = lab.cutSavedMB;
+    lab.msgFn = function(){
+      return LANG === 'zh'
+        ? ('已从各段断点继续，已下载的部分没有重下' + (savedMB ? '（省去约 ' + savedMB + ' MB 重复下载）' : '') + '。')
+        : ('Resumed from each segment\'s saved offset — nothing downloaded twice' + (savedMB ? ' (~' + savedMB + ' MB of repeat traffic saved)' : '') + '.');
+    };
+    resumeMsg.textContent = lab.msgFn();
     clearTimeout(lab.msgT);
-    lab.msgT = setTimeout(function(){ resumeMsg.textContent = ''; }, 5500);
+    lab.msgT = setTimeout(function(){ resumeMsg.textContent = ''; lab.msgFn = null; }, 5500);
     renderLab();
   }
 
@@ -987,7 +1133,7 @@
         for (var i = 0; i < lab.segs.length; i++) lab.segs[i].p = Math.min(0.95, prevAvg * (0.88 + ((i*13)%7)*0.04));
       }
       ringConn = n; buildRing(ringConn); renderRing();
-      ringSub.textContent = ringConn + ' 连接并行分段';
+      ringSub.textContent = ringConn + (LANG === 'zh' ? ' 连接并行分段' : ' connections');
       document.getElementById('fcConn').textContent = n;
       renderLab();
     });
@@ -1032,21 +1178,32 @@
   var filterBtns = Array.prototype.slice.call(document.querySelectorAll('#filters button[data-filter]'));
   var cards = Array.prototype.slice.call(document.querySelectorAll('#cardsGrid .ncard'));
   var fCount = document.getElementById('fCount');
+  var curFilter = 'all';
+  function refreshFilterCount(){
+    var shown = 0;
+    cards.forEach(function(c){
+      var vis = (curFilter === 'all' || c.getAttribute('data-cat') === curFilter);
+      c.hidden = !vis;
+      if (vis) shown++;
+    });
+    fCount.textContent = LANG === 'zh' ? (shown + ' 个场景') : (shown + (shown === 1 ? ' scenario' : ' scenarios'));
+  }
   filterBtns.forEach(function(btn){
     btn.addEventListener('click', function(){
-      var f = btn.getAttribute('data-filter');
+      curFilter = btn.getAttribute('data-filter');
       filterBtns.forEach(function(b){ b.setAttribute('aria-pressed', String(b === btn)); });
-      var shown = 0;
-      cards.forEach(function(c){
-        var vis = (f === 'all' || c.getAttribute('data-cat') === f);
-        c.hidden = !vis;
-        if (vis) shown++;
-      });
-      fCount.textContent = shown + ' 个场景';
+      refreshFilterCount();
     });
   });
 
   /* ================= 封面：实机截图 / 动画演示 切换 ================= */
+  function refreshCoverToggles(){
+    document.querySelectorAll('.cover-toggle').forEach(function(btn){
+      var box = btn.closest('.ncard-cover');
+      var isAnim = box && box.getAttribute('data-view') === 'anim';
+      btn.textContent = isAnim ? (LANG === 'zh' ? '实机截图' : 'Screenshot') : (LANG === 'zh' ? '动画演示' : 'Demo');
+    });
+  }
   document.querySelectorAll('.cover-toggle').forEach(function(btn){
     btn.addEventListener('click', function(){
       var box = btn.closest('.ncard-cover');
@@ -1054,7 +1211,7 @@
       var next = box.getAttribute('data-view') === 'shot' ? 'anim' : 'shot';
       box.setAttribute('data-view', next);
       btn.setAttribute('aria-pressed', String(next === 'anim'));
-      btn.textContent = next === 'anim' ? '实机截图' : '动画演示';
+      refreshCoverToggles();
     });
   });
 
@@ -1114,20 +1271,40 @@
   var mAction = document.getElementById('modalAction');
   var lastFocus = null;
 
-  function openModal(key){
-    var d = DETAILS[key];
+  var activeModalKey = null;
+  function fillModal(key){
+    var d = (LANG === 'en' ? DETAILS_EN[key] : null) || DETAILS[key];
     if (!d) return;
-    lastFocus = document.activeElement;
     mTitle.textContent = d.title;
     mDesc.textContent = d.desc;
     mList.innerHTML = '';
     d.points.forEach(function(p){ var li = document.createElement('li'); li.textContent = p; mList.appendChild(li); });
     var shot = DETAIL_SHOTS[key];
     var shotEl = document.getElementById('modalShot');
-    if (shot) { shotEl.src = shot[0]; shotEl.alt = shot[1]; shotEl.style.display = ''; }
-    else { shotEl.style.display = 'none'; }
+    if (shot) {
+      shotEl.src = shot[0];
+      shotEl.alt = LANG === 'en' ? (DETAIL_SHOTS_ALT_EN[shot[0]] || shot[1]) : shot[1];
+      shotEl.style.display = '';
+    } else { shotEl.style.display = 'none'; }
     mAction.textContent = d.btn;
     mAction.href = d.ext ? (dlBase + 'ldm-chrome-extension-3.0.0.zip') : (dlBase + asset);
+  }
+  function refreshLangDynamic(){
+    updateOsLabels();
+    renderMarquee();
+    ringSub.textContent = ringConn + (LANG === 'zh' ? ' 连接并行分段' : ' connections');
+    renderRing();
+    renderLab();
+    if (resumeMsg && lab.msgFn) resumeMsg.textContent = lab.msgFn();
+    refreshFilterCount();
+    refreshCoverToggles();
+    if (activeModalKey && backdrop.classList.contains('open')) fillModal(activeModalKey);
+  }
+  function openModal(key){
+    if (!DETAILS[key]) return;
+    lastFocus = document.activeElement;
+    activeModalKey = key;
+    fillModal(key);
     backdrop.classList.add('open');
     document.body.style.overflow = 'hidden';
     document.getElementById('modalClose').focus();
@@ -1144,6 +1321,9 @@
   document.getElementById('modalCancel').addEventListener('click', closeModal);
   backdrop.addEventListener('click', function(e){ if (e.target === backdrop) closeModal(); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && backdrop.classList.contains('open')) closeModal(); });
+
+  /* 应用初始语言（含静态节点与所有动态组件） */
+  setLang(LANG, false);
 })();
 </script>
 
