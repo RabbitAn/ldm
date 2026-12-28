@@ -77,6 +77,10 @@ int main(int argc, char** argv)
     check("箭杆与箭头连接处为米白（无缺口）",
           shaft.red() > 200 && shaft.green() > 190 && shaft.blue() > 170,
           shaft.name());
+    const QColor tip = idleImg.pixelColor(32, 32);
+    check("箭杆与 V 尖连接处为米白（无缺口）",
+          tip.red() > 200 && tip.green() > 190 && tip.blue() > 170,
+          tip.name());
     const QColor boxFace = idleImg.pixelColor(40, 47);
     check("盒体右面为青绿",
           boxFace.red() < 120 && boxFace.green() > 90 && boxFace.blue() > 80,

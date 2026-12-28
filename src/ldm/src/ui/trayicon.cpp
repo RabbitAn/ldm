@@ -145,7 +145,7 @@ QIcon makeTrayIcon(int phase, TrayState state)
     p.drawPath(rim);
 
     // 6. 米白箭头（箭杆必须到 y=31，避免与箭头 V 尖之间出现缺口）
-    QLinearGradient arrowGrad(0, 8, 0, 33);
+    QLinearGradient arrowGrad(0, 7, 0, 34);
     arrowGrad.setColorAt(0, kArrowTop);
     arrowGrad.setColorAt(1, kArrowBottom);
     QPainterPath arrow;
