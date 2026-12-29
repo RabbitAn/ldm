@@ -37,9 +37,10 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 $oldPath = $env:Path
 try {
     $archive = Join-Path $work $archiveName
+    $tagName = "OpenSSL_" + ($version -replace '\.', '_')
     $urls = @(
-        "https://github.com/openssl/openssl/releases/download/OpenSSL_$version/$archiveName",
-        "https://www.openssl.org/source/$archiveName"
+        "https://www.openssl.org/source/$archiveName",
+        "https://github.com/openssl/openssl/releases/download/$tagName/$archiveName"
     )
     $downloaded = $false
     foreach ($url in $urls) {
@@ -71,15 +72,25 @@ try {
     $perl = (Get-Command perl.exe -ErrorAction Stop).Source
 
     if (-not (Get-Command nasm.exe -ErrorAction SilentlyContinue)) {
+        # Standard Chocolatey NASM installer puts nasm.exe in C:\Program Files\NASM (not on process PATH)
+        foreach ($candidateDir in @("$env:ProgramFiles\NASM", "${env:ProgramFiles(x86)}\NASM")) {
+            if (Test-Path (Join-Path $candidateDir "nasm.exe")) {
+                $env:Path = "$candidateDir;" + $env:Path
+                break
+            }
+        }
+    }
+    if (-not (Get-Command nasm.exe -ErrorAction SilentlyContinue)) {
         choco install nasm -y --no-progress
         if ($LASTEXITCODE -ne 0) { throw "Failed to install NASM via Chocolatey" }
+        foreach ($candidateDir in @("$env:ProgramFiles\NASM", "${env:ProgramFiles(x86)}\NASM", "C:\ProgramData\chocolatey\bin")) {
+            if (Test-Path (Join-Path $candidateDir "nasm.exe")) {
+                $env:Path = "$candidateDir;" + $env:Path
+            }
+        }
     }
-    $nasm = Get-Command nasm.exe -ErrorAction SilentlyContinue
-    if (-not $nasm) {
-        $found = Get-ChildItem -Path "C:\tools", "C:\ProgramData\chocolatey" -Recurse -Filter "nasm.exe" -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        if (-not $found) { throw "nasm.exe not found after Chocolatey installation" }
-        $env:Path = "$($found.DirectoryName);" + $env:Path
+    if (-not (Get-Command nasm.exe -ErrorAction SilentlyContinue)) {
+        throw "nasm.exe not found after Chocolatey installation (checked Program Files\NASM and chocolatey\bin)"
     }
 
     $buildDir = Join-Path $work "build"
