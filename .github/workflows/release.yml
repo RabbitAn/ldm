@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
     inputs:
       tag:
@@ -71,6 +74,10 @@ jobs:
           aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg qttools -O C:\Qt
           Add-Content -Path $env:GITHUB_PATH -Value 'C:\Qt\5.15.2\msvc2019_64\bin' -Encoding Ascii
 
+      - name: 准备 OpenSSL 1.1 运行库（Qt 5.15 HTTPS 必需）
+        shell: pwsh
+        run: pwsh -File packaging\windows\prepare_openssl.ps1 -OutputDir dist\openssl-runtime
+
       - name: 构建
         shell: pwsh
         run: |
@@ -113,6 +120,13 @@ jobs:
               New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
               Copy-Item $src $dest
             }
+          }
+
+          # Qt 5.15 在运行时动态加载 OpenSSL 1.1，windeployqt 不会自动部署；必须放在 ldm.exe 同级目录
+          foreach ($dll in @("libssl-1_1-x64.dll", "libcrypto-1_1-x64.dll")) {
+            $src = Join-Path (Get-Location) "dist\openssl-runtime\$dll"
+            if (-not (Test-Path $src)) { throw "缺少 OpenSSL 1.1 运行库：$src" }
+            Copy-Item $src (Join-Path $stage $dll) -Force
           }
 
           $readme = @'
@@ -166,6 +180,75 @@ jobs:
             $path = Join-Path (Get-Location) "dist\$name"
             $hash = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLower()
             Set-Content -Path "$path.sha256" -Value "$hash  $name" -Encoding ASCII
+          }
+
+      - name: HTTPS 冒烟测试（干净 PATH 验证绿色包与安装包）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = (Get-Location).Path
+          $zipPath = Join-Path $root "dist\ldm-3.0.0-windows-x64.zip"
+          $setupPath = Join-Path $root "dist\ldm-3.0.0-windows-x64-setup.exe"
+          $verifyRoot = Join-Path $env:TEMP ("ldm-https-verify-" + [Guid]::NewGuid().ToString("N"))
+          $zipDir = Join-Path $verifyRoot "zip"
+          $setupDir = Join-Path $verifyRoot "setup"
+          New-Item -ItemType Directory -Path $zipDir, $setupDir -Force | Out-Null
+
+          function Invoke-Proc([string]$exe, [string]$argLine, [int]$timeoutMs) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $exe
+            $psi.Arguments = $argLine
+            $psi.WorkingDirectory = Split-Path $exe
+            $psi.UseShellExecute = $false
+            $p = [System.Diagnostics.Process]::Start($psi)
+            if (-not $p.WaitForExit($timeoutMs)) {
+              $p.Kill()
+              throw "进程超时退出：$exe"
+            }
+            return $p.ExitCode
+          }
+
+          Expand-Archive -Path $zipPath -DestinationPath $zipDir -Force
+          $zipAppDir = Join-Path $zipDir "ldm-3.0.0-windows-x64"
+          $installCode = Invoke-Proc $setupPath ("/S /D=" + $setupDir) 120000
+          if ($installCode -ne 0) { throw "NSIS 静默安装失败，退出码 $installCode" }
+
+          $oldPath = $env:Path
+          $oldAppData = $env:APPDATA
+          $oldLocal = $env:LOCALAPPDATA
+          # 移除系统 OpenSSL（Runner 自带的是 OpenSSL 3.x）与 Qt bin，确保只使用随包 DLL
+          $env:Path = "$env:WINDIR\System32;$env:WINDIR"
+          try {
+            $cases = @(
+              @{ Name = "zip"; Dir = $zipAppDir },
+              @{ Name = "setup"; Dir = $setupDir }
+            )
+            foreach ($c in $cases) {
+              foreach ($dll in @("libssl-1_1-x64.dll", "libcrypto-1_1-x64.dll")) {
+                if (-not (Test-Path (Join-Path $c.Dir $dll))) { throw "包内缺少 $dll：$($c.Dir)" }
+              }
+              $prof = Join-Path $verifyRoot "$($c.Name)-profile"
+              $outDir = Join-Path $verifyRoot "$($c.Name)-out"
+              New-Item -ItemType Directory -Force -Path "$prof\roaming", "$prof\local", $outDir | Out-Null
+              $env:APPDATA = "$prof\roaming"
+              $env:LOCALAPPDATA = "$prof\local"
+
+              $exe = Join-Path $c.Dir "ldm.exe"
+              $url = "https://raw.githubusercontent.com/RabbitAn/ldm/master/LICENSE"
+              $argLine = '--headless --quit-when-done --connections 1 --dir "' + $outDir + '" --file ldm-tls-smoke.txt "' + $url + '"'
+              $code = Invoke-Proc $exe $argLine 90000
+              $outFile = Join-Path $outDir "ldm-tls-smoke.txt"
+              if (-not (Test-Path $outFile)) { throw "HTTPS 下载未产出目标文件（$($c.Name)，退出码 $code）" }
+              $text = [System.IO.File]::ReadAllText($outFile)
+              if ($text.Length -lt 10000 -or $text -notmatch 'GNU GENERAL PUBLIC LICENSE') {
+                throw "HTTPS 下载内容校验失败（$($c.Name)，大小 $($text.Length)）"
+              }
+              Write-Host "HTTPS 冒烟测试通过（$($c.Name)）：$($text.Length) 字节"
+            }
+          } finally {
+            $env:Path = $oldPath
+            $env:APPDATA = $oldAppData
+            $env:LOCALAPPDATA = $oldLocal
           }
 
       - name: 上传 Windows 产物
@@ -246,6 +329,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name != 'pull_request'
     needs: [build-linux, build-windows, build-macos, build-extension]
     runs-on: ubuntu-22.04
     steps:

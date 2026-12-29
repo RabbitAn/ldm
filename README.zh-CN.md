@@ -138,7 +138,7 @@ LDM 3.0.0 是 Loofah Download Manager 的正式名称，同时兼容从 Loofah 2
 
 ## 构建
 
-依赖：Qt 5.15（Core / Gui / Widgets / Network / Concurrent，Linux 另需 DBus，含 Qt SVG 图片插件）、g++（C++17）、qmake 与 `make`（Windows 为 `nmake`）。AES-128-CBC 已内置实现，不再依赖 OpenSSL。
+依赖：Qt 5.15（Core / Gui / Widgets / Network / Concurrent，Linux 另需 DBus，含 Qt SVG 图片插件）、g++（C++17）、qmake 与 `make`（Windows 为 `nmake`）。AES-128-CBC 解密已内置实现，不再调用 OpenSSL 做分片解密；但 **Windows 上 Qt 5.15 的 HTTPS/TLS 网络栈仍需在运行时加载 OpenSSL 1.1 的 `libssl-1_1-x64.dll` 与 `libcrypto-1_1-x64.dll`**（OpenSSL 3.x 的 `libssl-3-x64.dll` 不兼容）。
 
 ### Linux
 
@@ -180,6 +180,13 @@ windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\
 ```
 
 确保 `platforms\qwindows.dll`、`imageformats\qsvg.dll`、`Qt5Svg.dll` 与 `styles\qwindowsvistastyle.dll` 存在（发布工作流会在缺失时从 Qt 安装目录复制）。
+
+`windeployqt` 不会部署 OpenSSL 1.1。在 MSVC x64 开发环境（Developer PowerShell）中运行 `packaging/windows/prepare_openssl.ps1` 构建并取出运行库，再把两个 DLL 放到 `ldm.exe` 同级目录（否则所有 HTTPS 下载都会报 `TLS initialization failed`）：
+
+```powershell
+pwsh -File packaging\windows\prepare_openssl.ps1 -OutputDir dist\openssl-runtime
+Copy-Item dist\openssl-runtime\libssl-1_1-x64.dll, dist\openssl-runtime\libcrypto-1_1-x64.dll <stage>
+```
 
 ### macOS（Qt 5.15.2 clang_64，x86_64）
 
@@ -261,10 +268,10 @@ Windows 下可执行文件为 `build\ldm.exe`；macOS 下运行 `build/ldm.app/C
 | `src/ldm/package_deb.sh` | 生成 `dist/ldm_<版本>_<架构>.deb` 及 `.sha256`（仅用 `ar`/`tar`，不依赖 `dpkg-deb`）。支持 `VERSION`（默认 `3.0.0`）、`ARCH`（默认 `amd64`）、`DIST_DIR`。 |
 | `extension/package_extension.sh` | 将 `extension/chrome/` 打包为 `dist/ldm-chrome-extension-3.0.0.zip` 及 `.sha256`，ZIP 根目录为 `manifest.json`。支持 `DIST_DIR`。 |
 
-Windows 与 macOS 产物由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在 `v*` tag 推送或手动 `workflow_dispatch`（`tag` 输入）时构建：
+Windows 与 macOS 产物由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在 `v*` tag 推送、手动 `workflow_dispatch`（`tag` 输入）或向 `master` 提交 PR 时构建（PR 只构建验证并运行 HTTPS 冒烟测试，不执行 `publish` 发布）：
 
 - Linux（`ubuntu-22.04`）：安装 Qt5 开发包、构建，运行 `package_deb.sh` 与 `package.sh`，上传 `.deb`、`.tar.gz` 与 `.sha256`。
-- Windows（`windows-2022`）：MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`，qmake/nmake 构建，`windeployqt` 部署，生成绿色包 `ldm-3.0.0-windows-x64.zip` 与 NSIS 安装程序 `ldm-3.0.0-windows-x64-setup.exe`（脚本 [`packaging/windows/ldm.nsi`](packaging/windows/ldm.nsi)），两者各生成 `.sha256`。
+- Windows（`windows-2022`）：MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`，qmake/nmake 构建，`windeployqt` 部署并附带 OpenSSL 1.1 运行库，生成绿色包 `ldm-3.0.0-windows-x64.zip` 与 NSIS 安装程序 `ldm-3.0.0-windows-x64-setup.exe`（脚本 [`packaging/windows/ldm.nsi`](packaging/windows/ldm.nsi)），两者各生成 `.sha256`，并在无外部 OpenSSL PATH 环境下对两者分别做 HTTPS 下载冒烟测试。
 - macOS（`macos-15-intel`）：Qt 5.15.2 `clang_64`，qmake/make，`macdeployqt`，ad-hoc `codesign`，生成 `ldm-3.0.0-macos-x86_64.dmg` 及 `.sha256`。
 - 扩展（`ubuntu-22.04`）：运行 `extension/package_extension.sh` 并上传 ZIP 及 `.sha256`。
 - 发布 job：下载全部产物并用 `gh release upload --clobber` 上传到 GitHub Release。

@@ -128,7 +128,7 @@ LDM 3.0.0 is the final name of Loofah Download Manager and supports upgrading fr
 
 ## Build
 
-Requirements: Qt 5.15 (Core / Gui / Widgets / Network / Concurrent; DBus on Linux; SVG image plugin), a C++17 compiler, qmake and `make` (or `nmake` on Windows). AES-128-CBC is implemented in-tree, so OpenSSL is no longer required.
+Requirements: Qt 5.15 (Core / Gui / Widgets / Network / Concurrent; DBus on Linux; SVG image plugin), a C++17 compiler, qmake and `make` (or `nmake` on Windows). AES-128-CBC decryption is implemented in-tree and does not call OpenSSL, but **HTTPS in Qt 5.15 on Windows still loads OpenSSL 1.1 (`libssl-1_1-x64.dll` and `libcrypto-1_1-x64.dll`) at runtime** (OpenSSL 3.x `libssl-3-x64.dll` is not ABI-compatible).
 
 ### Linux
 
@@ -170,6 +170,13 @@ windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\
 ```
 
 Ensure `platforms\qwindows.dll`, `imageformats\qsvg.dll`, `Qt5Svg.dll` and `styles\qwindowsvistastyle.dll` are present (the release workflow copies any missing ones from the Qt installation).
+
+`windeployqt` does not deploy OpenSSL 1.1. In an MSVC x64 Developer PowerShell, run `packaging/windows/prepare_openssl.ps1` to build and copy the two runtime DLLs next to `ldm.exe` (otherwise every HTTPS download fails with `TLS initialization failed`):
+
+```powershell
+pwsh -File packaging\windows\prepare_openssl.ps1 -OutputDir dist\openssl-runtime
+Copy-Item dist\openssl-runtime\libssl-1_1-x64.dll, dist\openssl-runtime\libcrypto-1_1-x64.dll <stage>
+```
 
 ### macOS (Qt 5.15.2 clang_64, x86_64)
 
@@ -251,10 +258,10 @@ Run from `src/ldm` (or repo root for the extension):
 | `src/ldm/package_deb.sh` | Builds (if needed) and produces `dist/ldm_<version>_<arch>.deb` (+ `.sha256`) using `ar`/`tar` (no `dpkg-deb` dependency). Supports `VERSION` (default `3.0.0`), `ARCH` (default `amd64`), `DIST_DIR`. |
 | `extension/package_extension.sh` | Zips `extension/chrome/` into `dist/ldm-chrome-extension-3.0.0.zip` (+ `.sha256`); ZIP root is `manifest.json`. Supports `DIST_DIR`. |
 
-Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on tags `v*` (or manual `workflow_dispatch` with a `tag` input):
+Windows and macOS artifacts are produced by [`.github/workflows/release.yml`](.github/workflows/release.yml) on tags `v*`, manual `workflow_dispatch` with a `tag` input, or pull requests targeting `master` (PR runs build and smoke-test packages only and skip `publish`):
 
 - Linux (`ubuntu-22.04`): installs Qt5 dev packages, builds, runs `package_deb.sh` and `package.sh`, uploads `.deb`, `.tar.gz` and `.sha256`.
-- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt`, creates the portable ZIP (`ldm-3.0.0-windows-x64.zip`) and the NSIS installer from [`packaging/windows/ldm.nsi`](packaging/windows/ldm.nsi) (`ldm-3.0.0-windows-x64-setup.exe`), plus `.sha256` for both.
+- Windows (`windows-2022`): MSVC 2019 x64 + Qt 5.15.2 `msvc2019_64`, builds with qmake/nmake, deploys with `windeployqt` plus the OpenSSL 1.1 runtime DLLs, creates the portable ZIP (`ldm-3.0.0-windows-x64.zip`) and the NSIS installer from [`packaging/windows/ldm.nsi`](packaging/windows/ldm.nsi) (`ldm-3.0.0-windows-x64-setup.exe`), plus `.sha256` for both. Both the extracted ZIP and the NSIS-installed app are smoke-tested over HTTPS with external OpenSSL removed from `PATH`.
 - macOS (`macos-15-intel`): Qt 5.15.2 `clang_64`, qmake/make, `macdeployqt`, ad-hoc `codesign`, creates `ldm-3.0.0-macos-x86_64.dmg` (+ `.sha256`).
 - Extension (`ubuntu-22.04`): runs `extension/package_extension.sh` and uploads the ZIP (+ `.sha256`).
 - Publish job: downloads all artifacts and uploads them to the GitHub Release with `gh release upload --clobber`.
