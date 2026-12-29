@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布到的 Release tag（例如 v3.0.0）'
+        description: '要发布到的 Release tag（例如 v3.0.1）'
         required: true
-        default: 'v3.0.0'
+        default: 'v3.0.1'
 
 permissions:
   contents: write
@@ -136,7 +136,7 @@ jobs:
               双击 ldm.exe 即可运行，可将本目录移动到任意位置。
 
           安装程序：
-              运行 ldm-3.0.0-windows-x64-setup.exe
+              运行 ldm-3.0.1-windows-x64-setup.exe
               默认安装到 %LOCALAPPDATA%\Programs\LDM，无需管理员权限。
 
           卸载：
@@ -148,7 +148,7 @@ jobs:
           '@
           Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
 
-          $zipName = "ldm-3.0.0-windows-x64"
+          $zipName = "ldm-3.0.1-windows-x64"
           $zipStage = Join-Path (Get-Location) "dist\zip-stage"
           if (Test-Path $zipStage) { Remove-Item -Recurse -Force $zipStage }
           $zipRoot = Join-Path $zipStage $zipName
@@ -168,13 +168,13 @@ jobs:
           if (-not (Test-Path $makensis)) { $makensis = "makensis" }
 
           $absStage = (Resolve-Path "dist\win-stage").Path
-          $absOut = Join-Path (Get-Location) "dist\ldm-3.0.0-windows-x64-setup.exe"
-          & $makensis /DVERSION=3.0.0 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\ldm.nsi"
+          $absOut = Join-Path (Get-Location) "dist\ldm-3.0.1-windows-x64-setup.exe"
+          & $makensis /DVERSION=3.0.1 "/DSTAGE_DIR=$absStage" "/DOUTFILE=$absOut" "packaging\windows\ldm.nsi"
           if ($LASTEXITCODE -ne 0) { throw "makensis 失败" }
 
           $names = @(
-            "ldm-3.0.0-windows-x64.zip",
-            "ldm-3.0.0-windows-x64-setup.exe"
+            "ldm-3.0.1-windows-x64.zip",
+            "ldm-3.0.1-windows-x64-setup.exe"
           )
           foreach ($name in $names) {
             $path = Join-Path (Get-Location) "dist\$name"
@@ -187,8 +187,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $root = (Get-Location).Path
-          $zipPath = Join-Path $root "dist\ldm-3.0.0-windows-x64.zip"
-          $setupPath = Join-Path $root "dist\ldm-3.0.0-windows-x64-setup.exe"
+          $zipPath = Join-Path $root "dist\ldm-3.0.1-windows-x64.zip"
+          $setupPath = Join-Path $root "dist\ldm-3.0.1-windows-x64-setup.exe"
           $verifyRoot = Join-Path $env:TEMP ("ldm-https-verify-" + [Guid]::NewGuid().ToString("N"))
           $zipDir = Join-Path $verifyRoot "zip"
           $setupDir = Join-Path $verifyRoot "setup"
@@ -209,7 +209,7 @@ jobs:
           }
 
           Expand-Archive -Path $zipPath -DestinationPath $zipDir -Force
-          $zipAppDir = Join-Path $zipDir "ldm-3.0.0-windows-x64"
+          $zipAppDir = Join-Path $zipDir "ldm-3.0.1-windows-x64"
           $installCode = Invoke-Proc $setupPath ("/S /D=" + $setupDir) 120000
           if ($installCode -ne 0) { throw "NSIS 静默安装失败，退出码 $installCode" }
 
@@ -256,10 +256,10 @@ jobs:
         with:
           name: windows
           path: |
-            dist/ldm-3.0.0-windows-x64.zip
-            dist/ldm-3.0.0-windows-x64.zip.sha256
-            dist/ldm-3.0.0-windows-x64-setup.exe
-            dist/ldm-3.0.0-windows-x64-setup.exe.sha256
+            dist/ldm-3.0.1-windows-x64.zip
+            dist/ldm-3.0.1-windows-x64.zip.sha256
+            dist/ldm-3.0.1-windows-x64-setup.exe
+            dist/ldm-3.0.1-windows-x64-setup.exe.sha256
           if-no-files-found: error
 
   build-macos:
@@ -299,16 +299,16 @@ jobs:
           ln -s /Applications "$stage/Applications"
           hdiutil create -volname LDM -srcfolder "$stage" -ov -format UDZO build/ldm.dmg
           mkdir -p ../../dist
-          cp build/ldm.dmg ../../dist/ldm-3.0.0-macos-x86_64.dmg
-          (cd ../../dist && shasum -a 256 ldm-3.0.0-macos-x86_64.dmg > ldm-3.0.0-macos-x86_64.dmg.sha256)
+          cp build/ldm.dmg ../../dist/ldm-3.0.1-macos-x86_64.dmg
+          (cd ../../dist && shasum -a 256 ldm-3.0.1-macos-x86_64.dmg > ldm-3.0.1-macos-x86_64.dmg.sha256)
 
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
           name: macos
           path: |
-            dist/ldm-3.0.0-macos-x86_64.dmg
-            dist/ldm-3.0.0-macos-x86_64.dmg.sha256
+            dist/ldm-3.0.1-macos-x86_64.dmg
+            dist/ldm-3.0.1-macos-x86_64.dmg.sha256
           if-no-files-found: error
 
   build-extension:
@@ -324,8 +324,8 @@ jobs:
         with:
           name: extension
           path: |
-            dist/ldm-chrome-extension-3.0.0.zip
-            dist/ldm-chrome-extension-3.0.0.zip.sha256
+            dist/ldm-chrome-extension-3.0.1.zip
+            dist/ldm-chrome-extension-3.0.1.zip.sha256
           if-no-files-found: error
 
   publish:

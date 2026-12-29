@@ -1,7 +1,7 @@
 ; LDM Windows 安装程序脚本（NSIS，Unicode）
 ; 用法：
-;   makensis /DVERSION=3.0.0 /DSTAGE_DIR=<绝对路径>\dist\win-stage ^
-;            /DOUTFILE=<绝对路径>\dist\ldm-3.0.0-windows-x64-setup.exe ^
+;   makensis /DVERSION=3.0.1 /DSTAGE_DIR=<绝对路径>\dist\win-stage ^
+;            /DOUTFILE=<绝对路径>\dist\ldm-3.0.1-windows-x64-setup.exe ^
 ;            packaging\windows\ldm.nsi
 ; 安装到当前用户目录（无需管理员权限），卸载保留 %APPDATA%\LDM 用户数据。
 
@@ -11,7 +11,7 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "3.0.0"
+  !define VERSION "3.0.1"
 !endif
 !ifndef STAGE_DIR
   !define STAGE_DIR "..\..\dist\win-stage"

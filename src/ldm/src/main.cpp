@@ -48,7 +48,7 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
     QCoreApplication::setApplicationName(QStringLiteral("ldm"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("3.0.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("3.0.1"));
 #if defined(Q_OS_LINUX)
     QGuiApplication::setDesktopFileName(QStringLiteral("ldm"));
 #endif
