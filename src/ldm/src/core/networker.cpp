@@ -111,6 +111,21 @@ void NetWorker::start()
     connect(m_reply, &QNetworkReply::finished, this, &NetWorker::onFinished);
 }
 
+static QString replyErrorText(const QNetworkReply* reply)
+{
+    const QString err = reply->errorString();
+    if (err == QLatin1String("TLS initialization failed")) {
+#ifdef Q_OS_WIN
+        return QStringLiteral(
+            "TLS 初始化失败：缺少 OpenSSL 1.1 运行库（libssl-1_1-x64.dll / libcrypto-1_1-x64.dll），"
+            "请将这两个 DLL 放到 ldm.exe 所在目录，或使用包含 OpenSSL 的完整安装包");
+#else
+        return QStringLiteral("TLS 初始化失败：OpenSSL 运行库不可用，请确认系统已安装 OpenSSL");
+#endif
+    }
+    return err;
+}
+
 static qint64 parseContentRangeTotal(const QByteArray& cr)
 {
     // 形如 "bytes 0-0/12345" 或 "bytes 0-0/*"
@@ -269,7 +284,7 @@ void NetWorker::onFinished()
         if (!m_probeEmitted) {
             QString err;
             if (m_reply->error() != QNetworkReply::NoError)
-                err = m_reply->errorString();
+                err = replyErrorText(m_reply);
             else
                 err = QStringLiteral("未收到响应");
             m_probeEmitted = true;
@@ -288,7 +303,7 @@ void NetWorker::onFinished()
         return;
     }
     if (m_reply->error() != QNetworkReply::NoError) {
-        const QString err = m_reply->errorString();
+        const QString err = replyErrorText(m_reply);
         cleanup();
         emit done(false, false, err);
         return;

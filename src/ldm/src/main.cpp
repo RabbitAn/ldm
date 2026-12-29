@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QCommandLineParser>
 #include <QLocalServer>
+#include <QSslSocket>
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QStandardPaths>
@@ -47,13 +48,15 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("LDM"));
     QCoreApplication::setApplicationName(QStringLiteral("ldm"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("3.0.0"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("3.0.1"));
 #if defined(Q_OS_LINUX)
     QGuiApplication::setDesktopFileName(QStringLiteral("ldm"));
 #endif
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         app.setStyle(fusion);
     app.setQuitOnLastWindowClosed(false);
+    if (!QSslSocket::supportsSsl())
+        std::fprintf(stderr, "[ldm] 警告：TLS 后端不可用（OpenSSL 1.1 运行库未加载），HTTPS 下载会失败。\n");
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
