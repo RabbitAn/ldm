@@ -241,7 +241,18 @@ jobs:
           stage="$(mktemp -d)"
           cp -R build/ldm.app "$stage/"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname LDM -srcfolder "$stage" -ov -format UDZO build/ldm.dmg
+          # hdiutil 在 runner 上偶发 "Resource busy"（残留挂载/Spotlight 占用），清理后重试
+          for attempt in 1 2 3; do
+            hdiutil detach /Volumes/LDM -force 2>/dev/null || true
+            if hdiutil create -volname LDM -srcfolder "$stage" -ov -format UDZO build/ldm.dmg; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "hdiutil 连续失败" >&2
+              exit 1
+            fi
+            sleep 5
+          done
           mkdir -p ../../dist
           cp build/ldm.dmg ../../dist/ldm-3.0.0-macos-x86_64.dmg
           (cd ../../dist && shasum -a 256 ldm-3.0.0-macos-x86_64.dmg > ldm-3.0.0-macos-x86_64.dmg.sha256)
