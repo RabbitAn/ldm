@@ -128,7 +128,7 @@ LDM 3.0.0 is the final name of Loofah Download Manager and supports upgrading fr
 
 ## Build
 
-Requirements: Qt 5.15 (Core / Gui / Widgets / Network / Concurrent; DBus on Linux; SVG image plugin), a C++17 compiler, qmake and `make` (or `nmake` on Windows). AES-128-CBC is implemented in-tree, so OpenSSL is no longer required.
+Requirements: Qt 5.15 (Core / Gui / Widgets / Network / Concurrent; DBus on Linux; SVG image plugin), a C++17 compiler, qmake and `make` (or `nmake` on Windows). AES-128-CBC is implemented in-tree, so OpenSSL is not needed to build or decrypt HLS; on Windows the Qt runtime still needs OpenSSL 1.1.1 DLLs for HTTPS (see the Windows build section).
 
 ### Linux
 
@@ -170,6 +170,8 @@ windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\
 ```
 
 Ensure `platforms\qwindows.dll`, `imageformats\qsvg.dll`, `Qt5Svg.dll` and `styles\qwindowsvistastyle.dll` are present (the release workflow copies any missing ones from the Qt installation).
+
+Qt 5.15 loads OpenSSL 1.1.1 dynamically for HTTPS, and `windeployqt` does not copy it (the Qt 5.15.2 packages ship without OpenSSL). Copy `libssl-1_1-x64.dll` and `libcrypto-1_1-x64.dll` (OpenSSL 1.1.1, x64) next to `ldm.exe` as well, otherwise every HTTPS download fails with a TLS error. The release workflow downloads a pinned OpenSSL 1.1.1w build (SHA-256 verified) and copies both DLLs plus its license into the package.
 
 ### macOS (Qt 5.15.2 clang_64, x86_64)
 

@@ -138,7 +138,7 @@ LDM 3.0.0 是 Loofah Download Manager 的正式名称，同时兼容从 Loofah 2
 
 ## 构建
 
-依赖：Qt 5.15（Core / Gui / Widgets / Network / Concurrent，Linux 另需 DBus，含 Qt SVG 图片插件）、g++（C++17）、qmake 与 `make`（Windows 为 `nmake`）。AES-128-CBC 已内置实现，不再依赖 OpenSSL。
+依赖：Qt 5.15（Core / Gui / Widgets / Network / Concurrent，Linux 另需 DBus，含 Qt SVG 图片插件）、g++（C++17）、qmake 与 `make`（Windows 为 `nmake`）。AES-128-CBC 已内置实现，构建与 HLS 解密都不依赖 OpenSSL；但 Windows 上的 Qt 运行时 HTTPS 仍需 OpenSSL 1.1.1 DLL（见 Windows 构建小节）。
 
 ### Linux
 
@@ -180,6 +180,8 @@ windeployqt --release --compiler-runtime --no-translations --dir <stage> <path>\
 ```
 
 确保 `platforms\qwindows.dll`、`imageformats\qsvg.dll`、`Qt5Svg.dll` 与 `styles\qwindowsvistastyle.dll` 存在（发布工作流会在缺失时从 Qt 安装目录复制）。
+
+Qt 5.15 的 HTTPS 在运行时动态加载 OpenSSL 1.1.1，而 `windeployqt` 不会复制它（Qt 5.15.2 安装包本身不含 OpenSSL）。必须把 `libssl-1_1-x64.dll` 与 `libcrypto-1_1-x64.dll`（OpenSSL 1.1.1，x64）也放到 `ldm.exe` 同目录，否则所有 HTTPS 下载都会报 TLS 错误。发布工作流会下载固定版本的 OpenSSL 1.1.1w（校验 SHA-256），把两个 DLL 及其许可证一并复制进安装包。
 
 ### macOS（Qt 5.15.2 clang_64，x86_64）
 

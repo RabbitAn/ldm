@@ -71,6 +71,19 @@ jobs:
           aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --archives qtbase qtsvg qttools -O C:\Qt
           Add-Content -Path $env:GITHUB_PATH -Value 'C:\Qt\5.15.2\msvc2019_64\bin' -Encoding Ascii
 
+      - name: 下载 OpenSSL 1.1.1（Qt5 HTTPS 运行时依赖）
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\openssl-1.1.1w.zip"
+          $expected = "1870b15bf6749e65ffbbadf52cdff3ee0e9f02943550bf4395574bb432af3eb8"
+          Invoke-WebRequest -Uri "https://download.firedaemon.com/FireDaemon-OpenSSL/openssl-1.1.1w.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+          if ($actual -ne $expected) { throw "OpenSSL 包 SHA-256 校验失败：$actual" }
+          Expand-Archive -Path $zip -DestinationPath C:\openssl-1.1 -Force
+          if (-not (Test-Path "C:\openssl-1.1\openssl-1.1\x64\bin\libssl-1_1-x64.dll")) {
+            throw "OpenSSL 解压后缺少 libssl-1_1-x64.dll"
+          }
+
       - name: 构建
         shell: pwsh
         run: |
@@ -115,6 +128,19 @@ jobs:
             }
           }
 
+          # Qt5 的 HTTPS 在运行时动态加载 OpenSSL 1.1.1，windeployqt 不会自动复制，必须显式部署
+          $sslRoot = "C:\openssl-1.1\openssl-1.1"
+          foreach ($dll in @("libssl-1_1-x64.dll", "libcrypto-1_1-x64.dll")) {
+            $src = Join-Path $sslRoot "x64\bin\$dll"
+            if (-not (Test-Path $src)) { throw "缺少 OpenSSL 运行时：$src" }
+            Copy-Item $src (Join-Path $stage $dll) -Force
+          }
+          Copy-Item (Join-Path $sslRoot "LICENSE") (Join-Path $stage "OpenSSL-LICENSE.txt") -Force
+          if (-not (Test-Path (Join-Path $stage "libssl-1_1-x64.dll")) -or
+              -not (Test-Path (Join-Path $stage "libcrypto-1_1-x64.dll"))) {
+            throw "OpenSSL 运行时未进入发布目录"
+          }
+
           $readme = @'
           LDM for Windows（ldm）
 
@@ -131,6 +157,7 @@ jobs:
 
           说明：
               本程序未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」。
+              本程序包含 OpenSSL 1.1.1w（Apache-2.0 许可），用于 HTTPS 下载，许可证见 OpenSSL-LICENSE.txt。
           '@
           Set-Content -Path (Join-Path $stage "README.txt") -Value $readme -Encoding UTF8
 
